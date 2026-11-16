@@ -44,6 +44,11 @@ def paragraph():
     return hits[0]
 
 
+def paragraph_of(sec_id, needle):
+    sec = find(json.loads(HELP.read_text(encoding="utf-8")))
+    return [p for p in sec["s"] if needle in p][0]
+
+
 JOINING = {"in", "edit", "opens", "takes", "a", "number", "or", "is"}
 
 
@@ -65,6 +70,13 @@ class HelpUsesApprovedWords(unittest.TestCase):
         src = WORDS.read_text(encoding="utf-8")
         for s in ("The count by status and the bar. Top or bottom of the list, or off.", "Viewers can scroll the list", "Configure use cases", "Number shown"):
             self.assertIn(s, src, s)
+
+    def test_the_heading_words_help_names_are_the_ones_the_list_draws(self):
+        # Help names the heading line "(Ref, Use case, Status, Commitment, Next steps)"; UseCases.jsx draws it. A reworded heading must turn this red.
+        named = re.search(r"heading line \(([^)]*)\)", paragraph_of("keep-the-use-cases", "heading line")).group(1).split(", ")
+        jsx = (SRC / "clark" / "page" / "src" / "components" / "UseCases.jsx").read_text(encoding="utf-8")
+        drawn = re.search(r'<div class=\{`ucheads[^`]*`\} aria-hidden="true">(.*?)</div>', jsx).group(1)
+        self.assertEqual(re.findall(r"<span>([^<]+)</span>", drawn), named)
 
 
 if __name__ == "__main__":
