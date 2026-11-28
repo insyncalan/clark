@@ -21,7 +21,7 @@ import logging
 import secrets
 import threading
 
-from clark import ai_menu, ask, ask_claude
+from clark import ai_menu, ask, ask_claude, slash_live
 
 LOG = logging.getLogger("clark.ai")
 FIELDS = {"option", "place", "text", "instruction", "project"}
@@ -169,3 +169,7 @@ class AiService:
             return 200, self.fail("failed", "The suggestion couldn't be used. Try again.")
         changes = [{"op": OPS[k], "text": t} for k, t in ai_menu.word_diff(req["original"], checked["text"])]
         return 200, {"ok": True, "html": html, "notes": checked["notes"], "changes": changes}
+
+    # ----- POST /api/ai/live (row 1425): the live test on the picked work items of one project; read only, see slash_live -----
+    def live(self, body):
+        return slash_live.live(self, body)
