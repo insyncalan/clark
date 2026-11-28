@@ -195,6 +195,8 @@ class Drop(Base):
                 self.assertEqual(len(json.loads(p.js("localStorage.getItem('clark.askChats.XYZ')"))), 2, "another project's chats stay")
                 p.js("location.hash = '#dashboard&p=XYZ'")
                 p.until("location.hash.indexOf('p=XYZ') >= 0", "on XYZ")
+                # The switch is still drawing when the address changes: a hash set now is put back to XYZ by that draw. Wait for ABC's rows to go.
+                p.until("!document.querySelector('[data-id]')", "XYZ is drawn, ABC's rows are gone")
                 p.js("location.hash = '#dashboard&p=ABC'")
                 p.until("location.hash.indexOf('p=ABC') >= 0", "back on ABC")
                 p.until("!!document.querySelector('[data-id]')", "the page is drawn")
