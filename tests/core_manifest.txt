@@ -1,4 +1,4 @@
-# Core test set: 8510 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 8511 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -8468,6 +8468,7 @@ basic	test_workflow.Workflow.test_the_merge_queue_trigger_and_its_full_run_plan_
 basic	test_workflow.Workflow.test_losing_the_merge_queue_trigger_or_its_full_plan_is_caught	-
 break	test_workflow.Workflow.test_never_pull_request_target_no_secrets_read_only	-
 fix	test_workflow.Workflow.test_a_newer_pull_request_run_cancels_the_older_and_a_main_or_release_run_never_is	bb49c0b6a
+break	test_workflow.Workflow.test_the_core_suite_is_off_until_the_repository_variable_says_so_and_never_on_the_nightly_or_a_release	-
 fix	test_workflow.Workflow.test_nine_shards_on_macos_and_the_macos_job_is_required_when_it_runs	2dc2bcf39
 break	test_workflow.Workflow.test_the_macos_matrix_is_never_empty_and_never_decides_whether_macos_runs	-
 break	test_workflow.Workflow.test_a_cut_runs_the_mac_smoke_set_and_reports_it_but_a_red_smoke_never_stops_it	-

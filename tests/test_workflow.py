@@ -218,7 +218,44 @@ class Workflow(unittest.TestCase):
         self.assertIn('echo "py39=$PY39" >> "$GITHUB_OUTPUT"', text)
 
     def test_a_pull_request_fetches_the_whole_history_so_the_base_is_there(self):
-        self.assertIn("fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}", self.jobs["tests"])
+        self.assertIn("fetch-depth: ${{ (github.event_name == 'pull_request' || needs.plan.outputs.core == '1') && '0' || '1' }}", self.jobs["tests"])
+
+    def test_the_core_suite_is_off_until_the_repository_variable_says_so_and_never_on_the_nightly_or_a_release(self):
+        """Shrink batch 3: --core only for a full-path pull request or the merge queue when vars.CLARK_CORE_PR is 'true', or a hand run
+        with core=true. The nightly, a release branch, a release cut and the full-ci label always run everything."""
+        def core(**env):
+            return self.plan_outputs(**env).get("core", "")
+        on = dict(CORE_PR="true")
+        self.assertEqual(core(EVENT="merge_group", BRANCH="main", **on), "1")
+        self.assertEqual(core(EVENT="pull_request", BRANCH="mergify/merge-queue/pr-1", BASE_REF="main", **on), "1")
+        self.assertEqual(core(EVENT="merge_group", BRANCH="main"), "")                              # the variable is not set: nothing changes
+        self.assertEqual(core(EVENT="merge_group", BRANCH="main", CORE_PR="false"), "")
+        self.assertEqual(core(EVENT="schedule", BRANCH="main", **on), "")                             # the nightly is always full
+        self.assertEqual(core(EVENT="merge_group", BRANCH="release-1.3", **on), "")
+        self.assertEqual(core(EVENT="merge_group", BRANCH="cut-v1.3.14", **on), "")
+        self.assertEqual(core(EVENT="pull_request", BRANCH="x", BASE_REF="release-1.3", LABELS="", **on), "")
+        self.assertEqual(core(EVENT="merge_group", BRANCH="main", LABELS="full-ci", **on), "")
+        self.assertEqual(core(EVENT="workflow_dispatch", BRANCH="main", CORE_INPUT="true"), "1")      # by hand, on request
+        self.assertEqual(core(EVENT="workflow_dispatch", BRANCH="main", CORE_INPUT="true", FILES_INPUT="test_x"), "")      # named files run whole
+        self.assertEqual(core(EVENT="workflow_dispatch", BRANCH="main", CORE_INPUT="false", **on), "")
+        self.assertEqual(core(EVENT="workflow_dispatch", BRANCH="release-1.3", CORE_INPUT="true"), "")
+
+    def test_the_tests_step_adds_core_after_the_existing_scope_lines(self):
+        tests = self.jobs["tests"]
+        self.assertIn("CORE: ${{ needs.plan.outputs.core }}", tests)
+        self.assertIn('if [ "$CORE" = "1" ]; then SCOPE="$SCOPE --core origin/main"; fi', tests)
+        self.assertLess(tests.index('SCOPE="--with-quarantined"'), tests.index('SCOPE="$SCOPE --core origin/main"'))
+        self.assertIn("core: ${{ steps.plan.outputs.core }}", WORKFLOW.read_text(encoding="utf-8"))
+        self.assertIn("core:", block(WORKFLOW.read_text(encoding="utf-8"), "on").split("workflow_dispatch:")[1].split("pull_request:")[0])
+
+    def test_the_nightly_also_runs_core_beside_the_full_run_and_the_gate_does_not_wait_for_it(self):
+        job = self.jobs["core-nightly"]
+        self.assertIn("if: ${{ github.event_name == 'schedule' }}", job)
+        self.assertIn("continue-on-error: true", job)
+        self.assertIn("python3 dev/run_tests.py -j 4 --core origin/main --shard", job)
+        self.assertNotIn("--with-quarantined", job)
+        needs = re.search(r"needs: \[([^\]]*)\]", self.jobs["passed"]).group(1)
+        self.assertNotIn("core-nightly", needs)
 
     def test_the_branch_and_base_reach_the_shell_only_through_env(self):
         for job, body in self.jobs.items():
@@ -295,7 +332,7 @@ class Workflow(unittest.TestCase):
         passed = self.jobs["passed"]
         self.assertIn("name: Tests passed", passed)
         needs = re.search(r"needs: \[([^\]]*)\]", passed).group(1)
-        self.assertEqual({n.strip() for n in needs.split(",")}, set(self.jobs) - {"passed", "shard-times"})      # the nightly's refreshed times never decide the gate
+        self.assertEqual({n.strip() for n in needs.split(",")}, set(self.jobs) - {"passed", "shard-times", "core-nightly"})      # the nightly's refreshed times and the advisory core run never decide the gate
         self.assertIn("if: ${{ !cancelled() }}", passed)         # a run cancelled by a newer one posts no red gate
         self.assertNotIn("always()", passed)
         for line in ("PLAN: ${{ needs.plan.result }}", "TESTS: ${{ needs.tests.result }}", "PY39: ${{ needs.tests-py39.result }}",
@@ -310,6 +347,8 @@ class Workflow(unittest.TestCase):
         for job, body in self.jobs.items():      # only the full macOS job may be advisory, and only on the plan's say-so
             if job == "macos":
                 self.assertIn("continue-on-error: ${{ needs.plan.outputs.advisory == '1' }}", body)
+            elif job == "core-nightly":      # the core run beside the nightly: advisory, not in the gate's needs
+                self.assertIn("continue-on-error: true", body)
             else:
                 self.assertNotIn("continue-on-error", body, job)
 
