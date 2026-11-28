@@ -11,6 +11,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -292,11 +293,11 @@ class Service(unittest.TestCase):
         self.assertEqual(self.store.con.execute("SELECT count(*) FROM change_log").fetchone()[0], before)
         self.assertEqual(sorted(p.name for p in self.folder.iterdir()), ["clark-20261119T200000Z-daily.db"])
 
-    def test_parallel_reads_all_answer_the_same_and_never_overlap_in_the_store(self):
-        self.make("AAA", publish_client="/c")
-        self.make("BBB")
-        want = self.svc.read()
-        inside, worst, errors, got = [0], [0], [], []
+    def count_overlap(self, hold=0.0, pause=0.0):
+        """Patch po.open_store so the count of readers inside the store is raised when it opens and dropped when it closes (inside the lock, so
+        a thread that has left the lock is never counted with the next one). `hold` sleeps inside open_store; `pause` sleeps in now(), after
+        the lock is released. Returns the worst overlap seen, in a one-item list."""
+        inside, worst = [0], [0]
         guard = threading.Lock()
         real = po.open_store
 
@@ -304,32 +305,75 @@ class Service(unittest.TestCase):
             with guard:
                 inside[0] += 1
                 worst[0] = max(worst[0], inside[0])
-            return real(*a, **k)
+            time.sleep(hold)
+            try:
+                store = real(*a, **k)
+            except BaseException:
+                with guard:
+                    inside[0] -= 1
+                raise
+            real_close = store.close
 
-        def done():
-            with guard:
-                inside[0] -= 1
+            def close():
+                try:
+                    real_close()
+                finally:
+                    with guard:
+                        inside[0] -= 1
+            store.close = close
+            return store
+        po.open_store = watched
+        self.addCleanup(setattr, po, "open_store", real)
+        orig_now = self.svc.now
 
-        orig_read = po.ProjectsOverview.read
+        def now():
+            time.sleep(pause)
+            return orig_now()
+        self.svc.now = now
+        return worst
+
+    def run_parallel(self, n):
+        errors, got = [], []
 
         def run():
             try:
                 got.append(self.svc.read())
             except Exception as e:  # noqa: BLE001
                 errors.append(e)
-        po.open_store = watched
-        self.addCleanup(setattr, po, "open_store", real)
-        orig_now = self.svc.now
-        self.svc.now = lambda: (done(), orig_now())[1]            # now() runs after the store is closed: the end of the locked part
-        threads = [threading.Thread(target=run) for _ in range(12)]
+        threads = [threading.Thread(target=run) for _ in range(n)]
         for t in threads:
             t.start()
         for t in threads:
             t.join(30)
+        return errors, got
+
+    def test_parallel_reads_all_answer_the_same_and_never_overlap_in_the_store(self):
+        self.make("AAA", publish_client="/c")
+        self.make("BBB")
+        want = self.svc.read()
+        orig_read = po.ProjectsOverview.read
+        worst = self.count_overlap()
+        errors, got = self.run_parallel(12)
         self.assertEqual(errors, [])
         self.assertEqual(got, [want] * 12)
         self.assertEqual(worst[0], 1, "one read at a time holds the store")
         self.assertIs(po.ProjectsOverview.read, orig_read)
+
+    def test_the_overlap_count_does_not_race_with_a_pause_after_the_store_closes(self):
+        self.make("AAA", publish_client="/c")
+        worst = self.count_overlap(pause=0.05)                   # the pause sits after the lock is released: the count must already be dropped
+        errors, got = self.run_parallel(8)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(got), 8)
+        self.assertEqual(worst[0], 1)
+
+    def test_two_reads_never_hold_the_store_together_with_a_hold_inside_open_store(self):
+        self.make("AAA", publish_client="/c")
+        worst = self.count_overlap(hold=0.05)                    # a hold inside open_store gives a second reader every chance to arrive
+        errors, got = self.run_parallel(2)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(got), 2)
+        self.assertEqual(worst[0], 1, "the lock keeps the second read out of the store")
 
     def test_a_now_that_reads_again_does_not_deadlock_because_now_is_called_outside_the_lock(self):
         self.make("AAA", publish_client="/c")
