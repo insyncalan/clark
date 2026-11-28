@@ -4,23 +4,58 @@ anywhere: the bytes are read from the request, turned into passages named by the
 Each file is {"name", "data"} (the bytes in base64). At most FILE_MAX files of FILE_BYTES each. A name is a plain file name (the same
 rule as a passage label, and no slash at all). A text, Markdown or CSV file is read as text; its text goes through the same key and
 password screen as every other passage, and one file that looks like it holds a key or a password refuses the whole question (nothing is
-sent), naming the file but never what matched. PDF, Word, Excel and picture files are not read yet (NEEDS RULING: a reader for them, and
-whether the command takes pictures); they are refused in plain words so nothing is sent without being screened.
+sent), naming the file but never what matched. Row 1415: a PDF (read in a separate process by `pdf_reader`), Word, Excel (.xlsx and
+.xlsm, hidden sheets skipped) or PowerPoint file is read to text by the same readers the index uses, cut into passages named by the file
+name, and screened the same way. A file of those kinds that is hostile, damaged, protected or has no text is refused in plain words,
+with the approved reason, and nothing is sent. Picture files are not read yet (NEEDS RULING: whether the command takes pictures); they
+are refused in plain words so nothing is sent without being screened.
 """
 import base64
 import binascii
 import re
 
-from clark import ask
+from clark import ask, ask_data, ask_extract, ask_index, ask_passages, docx_read, pdf_reader
 
 FILE_MAX = 5
 FILE_BYTES = 10 * 1024 * 1024
 TEXT_KINDS = re.compile(r"\.(txt|md|csv)$", re.IGNORECASE)
-NOT_YET = re.compile(r"\.(pdf|docx|xlsx|png|jpe?g)$", re.IGNORECASE)
+NOT_YET = re.compile(r"\.(png|jpe?g)$", re.IGNORECASE)
+PDF_KIND = re.compile(r"\.pdf$", re.IGNORECASE)
+WORD_KIND = re.compile(r"\.docx$", re.IGNORECASE)
+EXCEL_KIND = re.compile(r"\.(xlsx|xlsm)$", re.IGNORECASE)
+PPTX_KIND = re.compile(r"\.pptx$", re.IGNORECASE)
+OLE_HEAD = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"          # a password-protected Office file is not a zip but this container
+WHY_SCANNED = pdf_reader.why("scanned")                     # the approved reason for a file with no text in it
 
 
 def _refuse(message):
     raise ask.AskRefused(message)
+
+
+def _office_lines(name, raw):
+    """The text lines of a PDF, Word, Excel or PowerPoint file; ValueError(why) with the approved reason when it cannot be read."""
+    try:
+        if PDF_KIND.search(name):
+            got = pdf_reader.read(raw)
+            if got.status != "ok" or got.left_out:
+                raise ValueError(pdf_reader.why(got.reason or "too_big"))
+            return [line for n, t in got.pages for line in [f"page {n}"] + t.splitlines()]
+        if WORD_KIND.search(name):
+            return ask_passages._lines_of_word(raw, name)
+        if EXCEL_KIND.search(name):
+            return [line for part, lines in ask_index._excel_groups(raw, False) for line in [part] + lines]
+        return [line for part, lines in ask_extract.pptx_groups(raw) for line in [part] + lines]
+    except ask_index.TooLong as e:
+        raise ValueError(pdf_reader.why("too_big")) from e
+    except ValueError as e:
+        if str(e) in pdf_reader.WHY.values():
+            raise
+        why = pdf_reader.why("encrypted") if raw.startswith(OLE_HEAD) else pdf_reader.WHY_OTHER
+        raise ValueError(why) from e
+    except docx_read.WordRefused as e:
+        raise ValueError(pdf_reader.why("encrypted") if raw.startswith(OLE_HEAD) else pdf_reader.WHY_OTHER) from e
+    except (OSError, EOFError, RuntimeError, UnicodeError) as e:
+        raise ValueError(pdf_reader.WHY_OTHER) from e
 
 
 # Row 1294: the words when the Files switch is off (ruled by the design lead 20-11 10:30, NEW-WORDS.md): the file refusal is true here, the question is not sent either
@@ -55,10 +90,24 @@ def passages(files, allowed=True):
             _refuse(f"{name} could not be read. Nothing was sent.")
         if len(raw) > FILE_BYTES:
             _refuse(f"{name} is over 10 MB. Nothing was sent. Add a smaller one.")
-        if NOT_YET.search(name) or not TEXT_KINDS.search(name):
-            _refuse(f"{name} cannot be read yet. Nothing was sent. Add a text, Markdown or CSV file.")
-        text = raw.decode("utf-8", errors="replace")
+        office = any(k.search(name) for k in (PDF_KIND, WORD_KIND, EXCEL_KIND, PPTX_KIND))
+        if NOT_YET.search(name) or not (office or TEXT_KINDS.search(name)):
+            _refuse(f"{name} cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel or PowerPoint file.")
+        lines = None
+        if office:
+            try:
+                lines = _office_lines(name, raw)
+            except ValueError as e:
+                _refuse(f"{name} could not be read: {e}. Nothing was sent.")
+            if not any(x.strip() for x in lines):
+                _refuse(f"{name} could not be read: {WHY_SCANNED}. Nothing was sent.")
+            text = "\n".join(lines)
+        else:
+            text = raw.decode("utf-8", errors="replace")
         if ask._secret(text) or ask._secret(name):
             _refuse(f"{name} looks like it holds a password or a key. Nothing was sent. Take it out and ask again.")
-        out.append(ask.Passage(label=name, text=text))
+        if office:
+            out.extend(ask_data._cut(name, list(ask_passages._chunks(lines))))
+        else:
+            out.append(ask.Passage(label=name, text=text))
     return out
