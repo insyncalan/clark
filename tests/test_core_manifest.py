@@ -151,5 +151,33 @@ class TheTable(unittest.TestCase):
         self.assertRegex(body[1], r"\| beta \| 1 \| none \| none \| none \|")
 
 
+class TheClassesAreTestCases(unittest.TestCase):
+    """A manifest id must name a TestCase: a mixin that the real test classes borrow its methods from is not one (it is not run
+    by the loader: TypeError)."""
+
+    def pick(self, source):
+        d = tiny({"test_alpha.py": source})
+        self.addCleanup(d.cleanup)
+        return [t.id for t in cs.all_tests(Path(d.name))]
+
+    def test_a_mixin_without_a_testcase_base_is_left_out(self):
+        got = self.pick("import unittest\nclass Cases:\n    def test_m(self): pass\nclass Real(unittest.TestCase):\n    def test_r(self): pass\n")
+        self.assertEqual(got, ["test_alpha.Real.test_r"])
+
+    def test_a_class_with_a_testcase_in_its_bases_or_through_one_in_the_file_stays(self):
+        got = self.pick("import unittest\nfrom unittest import TestCase\nclass A(TestCase):\n    def test_a(self): pass\n"
+                        "class B(A):\n    def test_b(self): pass\nclass C(Mix, unittest.TestCase):\n    def test_c(self): pass\n")
+        self.assertEqual(got, ["test_alpha.A.test_a", "test_alpha.B.test_b", "test_alpha.C.test_c"])
+
+    def test_a_base_from_another_module_is_taken_as_a_testcase_and_object_is_not(self):
+        got = self.pick("from base import Page\nclass A(Page):\n    def test_a(self): pass\nclass B(object):\n    def test_b(self): pass\n")
+        self.assertEqual(got, ["test_alpha.A.test_a"])
+
+    def test_the_shipped_manifest_names_no_class_without_a_testcase_base(self):
+        have = {t.id for t in cs.all_tests(ROOT / "tests")}
+        for mixin in ("test_word_client_held_back.Cases", "test_tpl_raid3.CheckerBase", "test_e_key_no_shift.Walk"):
+            self.assertEqual([i for i in have if i.startswith(mixin + ".")], [], mixin)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -51,6 +51,25 @@ class Row(collections.namedtuple("Row", "tier id ref")):
     pass
 
 
+def _base_name(node):
+    return node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name) else ""
+
+
+def is_testcase(cls, classes, seen=()):
+    """Whether a class is a TestCase, read from the file: a base called ...TestCase, a base in the file that is one, or a base from
+    another module (taken as one). A class with no such base (a mixin, `object`) is not: the loader cannot load its tests."""
+    for b in cls.bases:
+        name = _base_name(b)
+        if name.endswith("TestCase"):
+            return True
+        if name in classes and name not in seen:
+            if is_testcase(classes[name], classes, seen + (name,)):
+                return True
+        elif name and name != "object" and name not in classes:
+            return True
+    return False
+
+
 def area_of(module):
     return module[len("test_"):].split("_")[0]
 
@@ -67,11 +86,13 @@ def _all(tests_dir):
         lines = text.splitlines()
         tree = ast.parse(text)
         mod = p.stem
+        classes = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
 
         def walk(body, prefix):
             for n in body:
                 if isinstance(n, ast.ClassDef):
-                    walk(n.body, prefix + [n.name])
+                    if is_testcase(n, classes):
+                        walk(n.body, prefix + [n.name])
                 elif isinstance(n, ast.FunctionDef) and n.name.startswith("test") and prefix:
                     first = n.body[0].lineno
                     same = "\n".join(x.strip() for x in lines[first - 1:n.end_lineno] if x.strip())
