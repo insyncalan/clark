@@ -55,6 +55,7 @@ on:
     inputs:
       files: {description: "Test files to run (empty: all)", required: false, default: ""}
       macos: {description: "Add the macOS job", type: boolean, required: false, default: false}
+      core: {description: "Run the core set (--core) instead of every test (ignored when files are named)", type: boolean, required: false, default: false}
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]   # labeled/unlabeled: full-ci starts (or stops) the full run
   schedule:
@@ -95,6 +96,7 @@ jobs:
       smoke: ${{ steps.plan.outputs.smoke }}
       advisory: ${{ steps.plan.outputs.advisory }}
       cut: ${{ steps.plan.outputs.cut }}
+      core: ${{ steps.plan.outputs.core }}
       shards: ${{ steps.plan.outputs.shards }}
       count: ${{ steps.plan.outputs.count }}
       py39: ${{ steps.plan.outputs.py39 }}
@@ -114,6 +116,8 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           FILES_INPUT: ${{ github.event.inputs.files }}
+          CORE_INPUT: ${{ github.event.inputs.core }}
+          CORE_PR: ${{ vars.CLARK_CORE_PR }}
         run: |
           FULL=""; MACOS=""; SMOKE=""; ADVISORY=""; REL=""; CUT=""; WIDE=""; NTESTS=0
           case "$EVENT" in
@@ -198,6 +202,17 @@ jobs:
           if [ -n "$FULL" ]; then SHARDS='[1,2,3,4,5,6,7,8,9,10]'; COUNT=10; fi
           if [ -z "$FULL" ] && [ -z "$WIDE" ]; then SHARDS='[1,2,3]'; COUNT=3; fi
           SHARDS39='[1,2,3]'; COUNT39=3      # Python 3.9, quick tier only (full path)
+          # The core suite (shrink, tests/core_manifest.txt): OFF unless the repository variable CLARK_CORE_PR is "true" (set after the nights
+          # of the core-nightly job agree with the full nightly), then a pull request on the full path and the merge queue run --core. The
+          # nightly, a release branch, a release cut and the label full-ci always run every test. A hand run asks with core=true and no files.
+          CORE=""
+          if [ "${CORE_PR:-}" = "true" ] && [ -n "$FULL" ]; then
+            case "$EVENT" in merge_group|pull_request) CORE=1 ;; esac
+          fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "${CORE_INPUT:-}" = "true" ] && [ -z "${FILES_INPUT:-}" ]; then CORE=1; fi
+          case ",$LABELS," in *,full-ci,*) CORE="" ;; esac
+          if [ -n "$REL" ] || [ -n "$CUT" ] || [ "$EVENT" = "schedule" ]; then CORE=""; fi
+          echo "core=$CORE" >> "$GITHUB_OUTPUT"
           echo "full=$FULL" >> "$GITHUB_OUTPUT"
           echo "macos=$MACOS" >> "$GITHUB_OUTPUT"
           echo "smoke=$SMOKE" >> "$GITHUB_OUTPUT"
@@ -218,7 +233,7 @@ jobs:
           set -f
           for W in $FILES_INPUT; do
             case "$PREV" in
-              -j|--changed|--push|--repeat|--stress|--file-timeout|--rerun-max|--results|--summarize|--job-status|--shard|--max-fail) PREV="$W"; continue ;;      # this word is that option's value, not a name
+              -j|--changed|--core|--push|--repeat|--stress|--file-timeout|--rerun-max|--results|--summarize|--job-status|--shard|--max-fail) PREV="$W"; continue ;;      # this word is that option's value, not a name
             esac
             case "$W" in
               -*) ;;
@@ -246,7 +261,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           # A pull request needs the whole history so the base branch is there for --push to diff against.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          fetch-depth: ${{ (github.event_name == 'pull_request' || needs.plan.outputs.core == '1') && '0' || '1' }}
           persist-credentials: false
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -276,6 +291,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.count }}
           FULL: ${{ needs.plan.outputs.full }}
+          CORE: ${{ needs.plan.outputs.core }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.base_ref }}
           CLARK_RESULTS: ${{ runner.temp }}/test-results.json
@@ -285,6 +301,7 @@ jobs:
           SCOPE=""
           if [ "$EVENT" = "pull_request" ] && [ -z "$FULL" ]; then SCOPE="--changed origin/$BASE"; fi
           if [ "$EVENT" = "schedule" ]; then SCOPE="--with-quarantined"; fi
+          if [ "$CORE" = "1" ]; then SCOPE="$SCOPE --core origin/main"; fi      # shrink: the core manifest's ids plus the test files this change edits, whole
           python3 dev/run_tests.py -j "$JOBS" $SCOPE --shard "$SHARD/$SHARDS" --max-fail 8 $FILES
 
       - name: Upload the classes
@@ -304,6 +321,52 @@ jobs:
           name: durations-${{ matrix.shard }}
           path: tests/.durations
           include-hidden-files: true
+          if-no-files-found: ignore
+
+  core-nightly:
+    # Shrink batch 3: the core suite beside the full nightly, to compare failures and wall time for 7 nights before pull requests switch
+    # (set the repository variable CLARK_CORE_PR to "true" then; drop it to roll back). Advisory: not in the gate, never red.
+    if: ${{ github.event_name == 'schedule' }}
+    name: ubuntu-24.04 · Python 3.x · core (nightly, advisory) · shard ${{ matrix.shard }}/4
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.x"
+
+      - name: Find Chrome
+        run: |
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME" || { echo "No Chrome on this runner"; exit 1; }
+          echo "CLARK_CHROME=$CHROME" >> "$GITHUB_ENV"
+
+      - name: Build the pages
+        run: python3 dev/tools/build_page.py
+
+      - name: Core tests
+        env:
+          SHARD: ${{ matrix.shard }}
+          CLARK_RESULTS: ${{ runner.temp }}/core-results.json
+        run: python3 dev/run_tests.py -j 4 --core origin/main --shard "$SHARD/4" --max-fail 8
+
+      - name: Upload the classes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: core-classes-ubuntu-${{ matrix.shard }}
+          path: ${{ runner.temp }}/core-results.json
           if-no-files-found: ignore
 
   named:
