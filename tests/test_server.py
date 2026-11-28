@@ -1619,11 +1619,17 @@ class _Pipe:
         msg = {"id": self.n, "method": method, "params": params or {}}
         if session:
             msg["sessionId"] = session
-        os.write(self.w, json.dumps(msg).encode() + b"\0")
+        raw_msg = json.dumps(msg).encode() + b"\0"
+        os.write(self.w, raw_msg)
         began = time.monotonic()
+        resends = self.SETUP_RESENDS if method in self.SETUP_METHODS else 0
         while True:
             self._deadline_check(began, method, session)
             while b"\0" not in self.buf:
+                if resends and not self._stuck_check(method, params, session, began, min(self.SETUP_STUCK_AFTER, self.STUCK_AFTER), False):
+                    resends -= 1
+                    os.write(self.w, raw_msg)             # the same id again: row 1753
+                    continue
                 self._stuck_check(method, params, session, began)
                 chunk = os.read(self.r, 1 << 16)
                 if not chunk:
@@ -1674,12 +1680,26 @@ class _Pipe:
             raise RuntimeError(f"Chrome gave no answer to call {self.n} {method} (session {session!r}) in {self.CALL_DEADLINE:.0f} s, "
                                f"though bytes kept coming; last events {last}")
 
-    def _stuck_check(self, method, params, session, began=None):
-        wait = self.STUCK_AFTER
+    # Row 1753: on the macOS runners a fresh page sometimes never answered one of its first set-up calls (CI run 46049115841, shard 2/9: call 5
+    # Page.enable of test_published_board_1533, call 5 Emulation.setDeviceMetricsOverride of test_use_cases_list; Chrome still running, no byte
+    # buffered, load 38) and the file then sat the whole STUCK_AFTER (300 s). These set-up calls only switch a setting on, so asking
+    # again with the SAME id is safe (Chrome answers one id once; a first answer that was only late is the one read). A set-up call that is silent
+    # for SETUP_STUCK_AFTER seconds is sent again, up to SETUP_RESENDS times, before the 300 s guard counts. Whether a second ask wakes a
+    # Chrome that is stuck for good is not proven off a Mac; it costs nothing when the answer comes.
+    SETUP_METHODS = frozenset({"Page.enable", "Emulation.setDeviceMetricsOverride", "Emulation.setEmulatedMedia",
+                               "Emulation.setFocusEmulationEnabled"})
+    SETUP_STUCK_AFTER = 30.0
+    SETUP_RESENDS = 2
+
+    def _stuck_check(self, method, params, session, began=None, wait=None, raise_on_silence=True):
+        """True once a byte can be read. Silent for `wait` (default STUCK_AFTER): raises, or returns False when raise_on_silence is off."""
+        wait = self.STUCK_AFTER if wait is None else wait
         if began is not None:
             wait = max(0.0, min(wait, began + self.CALL_DEADLINE - time.monotonic()))
         if os.name == "nt" or select.select([self.r], [], [], wait)[0]:
-            return
+            return True
+        if not raise_on_silence:
+            return False
         if began is not None:
             self._deadline_check(began, method, session)
         last = [(m.get("method"), str(m.get("params"))[:120]) for m in self.events[-5:]]
@@ -1789,6 +1809,55 @@ class PipeStuck(unittest.TestCase):
         p.STUCK_AFTER = 5
         os.write(w, json.dumps({"id": 1, "result": {"ok": 1}}).encode() + b"\0")
         self.assertEqual(p.call("Page.enable", {}, "S1"), {"ok": 1})
+
+
+class SetupCallsAskAgain(unittest.TestCase):
+    """Row 1753: a set-up call Chrome is silent on is asked again with the same id; any other call is not."""
+
+    def pipe(self, answer_on_send):
+        r, w = os.pipe()
+        sink_r, sink_w = os.pipe()
+        for fd in (r, w, sink_r, sink_w):
+            self.addCleanup(os.close, fd)
+        p = _Pipe(sink_w, r)
+        p.SETUP_STUCK_AFTER = 0.1
+        p.STUCK_AFTER = 0.5
+        stop = threading.Event()
+
+        def chrome_side():                         # reads what the test sends; answers the id only from the Nth copy on
+            seen = []
+            while not stop.is_set():
+                if select.select([sink_r], [], [], 0.05)[0]:
+                    seen.append(os.read(sink_r, 1 << 16))
+                    if len(seen) == answer_on_send:
+                        os.write(w, json.dumps({"id": 1, "result": {"ok": len(seen)}}).encode() + b"\0")
+        t = threading.Thread(target=chrome_side, daemon=True)
+        t.start()
+        self.addCleanup(lambda: (stop.set(), t.join(2)))      # runs before the fds are closed
+        return p
+
+    def test_a_silent_setup_call_is_sent_again_and_answered(self):
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        p = self.pipe(answer_on_send=3)
+        self.assertEqual(p.call("Page.enable", {}, "S1"), {"ok": 3})
+        self.assertEqual(p.n, 1, "the same id, not a new call")
+
+    def test_a_silent_setup_call_still_fails_after_the_resends(self):
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        p = self.pipe(answer_on_send=99)
+        with self.assertRaises(RuntimeError) as cm:
+            p.call("Page.enable", {}, "S1")
+        self.assertIn("gave no answer", str(cm.exception))
+
+    def test_another_call_is_not_sent_again(self):
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        p = self.pipe(answer_on_send=2)
+        with self.assertRaises(RuntimeError) as cm:
+            p.call("Runtime.evaluate", {"expression": "1"}, "S1")
+        self.assertIn("gave no answer", str(cm.exception))
 
 
 class PipeFocus(unittest.TestCase):
