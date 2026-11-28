@@ -271,6 +271,27 @@ class Header1543(glance.Published):
             p.js("document.querySelector('.rs-row').click()")
             p.until("!document.querySelector('dialog#report-search') && location.hash.startsWith('#milestones')", "the result's page opened and the box closed")
 
+    def test_published_search_milestones_result_opens_the_milestones_page_in_both_widths_and_themes(self):
+        """AP10: choosing the Milestones result does more than change the address: the box closes and the Milestones page is drawn, visible, with the
+        milestone's row in it, at 1400 and 900 px, light and dark."""
+        path = self.plant_search()
+        for width, dark in ((1400, False), (1400, True), (900, False), (900, True)):
+            with self.subTest(width=width, dark=dark), chrome() as cdp:
+                p = self.draw(cdp, path, width, dark)
+                self.open_box(p)
+                self.assertIn(["Pilot live", "milestones"], self.search(p, "Pilot live"))
+                mk = "(document.querySelector('header.top-file [role=tab][aria-selected=true]') || {dataset: {}}).dataset.view"      # the open tab
+                self.assertEqual((p.js(mk), p.js("location.hash.startsWith('#milestones')")), ('dashboard', False), "control: the Milestones page is not open before the choice")
+                p.js("document.querySelector('.rs-row[data-kind=milestones]').click()")
+                p.until("!document.querySelector('dialog#report-search') && document.querySelectorAll('main .msl-row').length > 0 && " + mk + " === 'milestones'", "the box closed and the Milestones page drew")
+                got = p.js("""(() => { const row = [...document.querySelectorAll('main .msl-row')].find((e) => e.textContent.includes('Pilot live')), r = row ? row.getBoundingClientRect() : null;
+                  return {hash: location.hash, found: !!row, tab: (document.querySelector('header.top-file [role=tab][aria-selected=true]') || {dataset: {}}).dataset.view, shown: !!r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth, dark: document.documentElement.dataset.theme === 'dark', w: innerWidth}; })()""")
+                self.assertTrue(got["hash"].startswith("#milestones"), f"the address names the page: {got}")
+                self.assertEqual(got["tab"], "milestones", f"the Milestones tab is the open one: {got}")
+                self.assertTrue(got["found"], f"the Milestones page carries the milestone's row: {got}")
+                self.assertTrue(got["shown"], f"the row is on the screen: {got}")
+                self.assertEqual((got["w"], got["dark"]), (width, dark), "the combination asked for is the one drawn")
+
     def test_published_search_hidden_item_not_found(self):
         path = self.plant_search()
         text = path.read_text(encoding="utf-8")
