@@ -239,7 +239,7 @@ BATCH_UNDO = "Undo several"           # #197: the src_ref of a step that undid s
 MAX_UNDO_MANY = 100                   # #197: the most steps one batch undo takes (the page asks a second time above 25)
 # /api/undo's body is held to 1 KB by server.py: 100 step numbers of up to 7 digits fit; 8-digit numbers over about 100 steps do not
 # (the server refuses the body as too big, in plain words). Raising either limit means raising both.
-REVERT_CREATED = ("actions", "raid", "decisions", "milestones", "use_cases", "links", "item_labels", "labels",
+REVERT_CREATED: tuple[str, ...] = ("actions", "raid", "decisions", "milestones", "use_cases", "links", "item_labels", "labels",
                   "report_sections", "source_folders", "people")      # #115: a person is never deleted; only the Undo of the step that made them takes the row away
 # a creation of these may be undone. clark: + use cases, and + links and labels, which creaite left to "undo last apply";
 # clark has only this one undo.
