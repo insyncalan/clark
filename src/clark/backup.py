@@ -40,7 +40,7 @@ from pathlib import Path
 try:
     import fcntl                       # macOS and Linux; not on Windows, where only the in-process flag guards a restore
 except ImportError:
-    fcntl = None
+    fcntl = None  # type: ignore[assignment]      # the name is None where the module does not exist
 
 from clark import platform, published_copies, settings, store as clark_store, timefmt, typed
 from clark.store import Invalid
@@ -638,7 +638,7 @@ def restore_over(store, name):
     return restore_path(store.path, name, store.backups_dir, store.onedrive_roots, store)
 
 
-_UNDER_WAY = set()                      # the databases a restore is working on in this process (a read must not finish it half-way)
+_UNDER_WAY: set[str] = set()                      # the databases a restore is working on in this process (a read must not finish it half-way)
 _UNDER_WAY_LOCK = threading.Lock()
 RESTORE_BUSY = "A restore is under way. Wait a moment and reload."
 LOCK_SUFFIX = ".restore.lock"           # clark.db.restore.lock: held exclusively by a restore; made by the restorer, never removed, never made by a reader

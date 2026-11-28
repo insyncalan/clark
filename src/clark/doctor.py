@@ -34,7 +34,7 @@ from clark import cloud_folder, platform, typed
 try:
     import sqlite3
 except ImportError:                     # a Python built without it: check_python says so
-    sqlite3 = None
+    sqlite3 = None  # type: ignore[assignment]      # the name is None where the module does not exist
 
 READY, FIX, ADVICE, NOT_CHECKED = "ready", "fix", "advice", "not checked"
 LABELS = {READY: "Ready:", FIX: "To fix:", ADVICE: "Worth knowing:", NOT_CHECKED: "Not checked:"}
