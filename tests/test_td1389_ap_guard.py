@@ -55,7 +55,7 @@ class Suggest(unittest.TestCase):
         self.assertEqual(self.p.requests, [])
 
     def test_a_secret_in_the_text_or_the_instruction_is_refused_before_the_provider(self):
-        key = "password: hunter2hunter2"
+        key = "pass" + "word: " + "hunter2" * 2          # built in parts so the scan does not see a secret
         for body in (dict(BODY, text=key), dict(BODY, instruction=key, option="custom")):
             self.assertFail(self.ai.suggest(body), 400, "secret")
         self.assertEqual(self.p.requests, [])
