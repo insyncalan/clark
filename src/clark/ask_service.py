@@ -54,7 +54,10 @@ MESSAGES = {
     "file_unavailable": "That file can't be opened from here.",
     "folders_unreadable": "Your folders couldn't be read just now, so nothing was sent. Try again, or remove a folder in Settings.",
 }
-FIELDS = {"project", "question", "earlier", "files"}
+FIELDS = {"project", "question", "earlier", "files", "run"}
+RUN_ID = re.compile(r"[0-9a-f]{16}")
+STAGES = ("passages", "folders", "sending", "checking")      # row 1419: clark's own four stages, in order; nothing for a step inside the model
+MAX_RUNS = 50
 DRY_FIELDS = {"project", "reply"}
 UNREADY = ("busy", "no_data")      # row 1293 line 10: a dry run refused for these saved nothing and read nothing, so the reply may be tried again
 PDF_START = b"%PDF-"      # #943: what a PDF file begins with
@@ -77,6 +80,37 @@ class Started(threading.Event):
     def is_set(self):
         self.started = True
         return super().is_set()
+
+
+class Progress:
+    """Row 1419: the progress record of the questions that are out. One entry per run id the server made: the stages clark has finished, in
+    order, each a stage id and at most a whole count. It never holds the question, a passage, a file name or the answer."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.runs = {}                               # run id -> [{"stage": id, "count": n}] (the count only when there is one)
+
+    def start(self):
+        run = secrets.token_hex(8)
+        with self.lock:
+            while len(self.runs) >= MAX_RUNS:        # a start that never got its question is the oldest: it goes first
+                del self.runs[next(iter(self.runs))]
+            self.runs[run] = []
+        return run
+
+    def done(self, run, stage, count=None):
+        with self.lock:
+            if run in self.runs and stage in STAGES:
+                self.runs[run].append({"stage": stage, **({"count": count} if isinstance(count, int) and not isinstance(count, bool) and count >= 0 else {})})
+
+    def read(self, run):
+        with self.lock:
+            got = self.runs.get(run)
+            return None if got is None else [dict(d) for d in got]
+
+    def end(self, run):
+        with self.lock:
+            self.runs.pop(run, None)
 
 
 class Run:
@@ -111,6 +145,7 @@ class AskService:
         self.today = datetime.date.today                    # a seam for tests
         self.replies = {}                            # reply ID -> Held: the changes an answer suggested, kept on the server
         self.replies_lock = threading.Lock()
+        self.progress = Progress()                   # row 1419
         self.runs = []                               # row 1306 test 7: the questions on their way to or at the provider, each a Run (its own, never shared)
         self.using_lock = threading.Lock()
         self.cancels = set()                         # one threading.Event per question being prepared or asked; Stop sets them all
@@ -239,6 +274,21 @@ class AskService:
                  "unreported": sum(p["unreported"] for p in out)}
         return 200, {"ok": True, "title": ask_usage.group_title(day), "asking": self.enabled(), "projects": out, "all": total, "note": ask_usage.READ_ONLY}
 
+    # ----- POST /api/ask/start and GET /api/ask/progress (row 1419) -----
+    def start(self, body=None):
+        """The run id, made here and returned at once; the page then sends the question with it. Nothing is read or sent."""
+        if body not in (None, {}):
+            return 400, self.fail("bad_request")
+        return 200, {"ok": True, "run": self.progress.start()}
+
+    def progress_read(self, query=None):
+        """The stages clark has finished for run id `query["run"]`, or the not-found answer with no data (an unknown or a finished run)."""
+        run = (query or {}).get("run")
+        got = self.progress.read(run) if isinstance(run, str) and RUN_ID.fullmatch(run) else None
+        if got is None:
+            return 404, None                         # the route says not found in its own words; nothing else goes with it
+        return 200, {"ok": True, "run": run, "done": got}
+
     # ----- POST /api/ask/stop -----
     def stop(self, body=None):
         if body not in (None, {}):
@@ -276,6 +326,9 @@ class AskService:
         try:
             return self.ask_one(body, cancel)
         finally:
+            run = body.get("run") if isinstance(body, dict) else None
+            if isinstance(run, str):
+                self.progress.end(run)               # row 1419: the record goes when the question ends, however it ended
             with self.cancels_lock:
                 self.cancels.discard(cancel)
 
@@ -284,6 +337,12 @@ class AskService:
         if got is None:
             return 400, self.fail("bad_request")
         code, question, earlier = got
+        mark = (lambda stage, count=None: None)
+        if "run" in body:                            # row 1419: the id the start request gave; one that is not such an id is a bad request
+            rid = body["run"]
+            if not (isinstance(rid, str) and RUN_ID.fullmatch(rid)):
+                return 400, self.fail("bad_request")
+            mark = lambda stage, count=None: self.progress.done(rid, stage, count)      # noqa: E731
         if not isinstance(code, str) or not PROJECT_CODE.fullmatch(code):
             return 400, self.fail("bad_project_code")
         if platform.container_mode():                # Row 1293: refused before anything is read or sent
@@ -325,6 +384,7 @@ class AskService:
                 standing = {"all": store.ask_instructions(), "project": store.ask_instructions(code)}      # row 1294: sent with the question, the one for all projects first
             finally:
                 store.close()
+        mark("passages", len(data.passages) + len(added))      # row 1419: a stage is marked only after clark finished it; a count, never a word
         used = sum(len(p.text) for p in data.passages)         # the folders get what the project's own data left of the budget
         try:
             room = max(0, ask.MAX_PASSAGES - len(added) - len(data.passages))
@@ -334,6 +394,7 @@ class AskService:
                 found = ask_passages.folder_data(folders, self.data_dir, question, budget_left - used, self.home, room, cut_subs, ask_data.ids_in_turns(earlier))
         except Exception:                            # noqa: BLE001 a folder that fails in a way not foreseen sends nothing
             return 200, self.fail("folders_unreadable")
+        mark("folders", len(found.passages))
         try:
             request = ask.build_request(question, tuple(data.passages) + tuple(found.passages) + tuple(added), earlier,
                                         today=data.today, partial=ask_data.partial_lines(data.counts), instructions=standing,
@@ -358,6 +419,7 @@ class AskService:
         finally:
             with self.using_lock:
                 self.runs.remove(run)                # only this question's own entry: another's is never touched
+        mark("sending")
         if isinstance(reply, ask.Failure):
             return 200, {"ok": False, "code": "no_answer", "message": reply.message, **({"held": True} if reply.message == ask.HELD_BACK else {})}
         self.usage.record(code, getattr(self.provider, "last_tokens", None), self.today())      # row 1294: one answered question, with the tokens the command reported
@@ -387,6 +449,7 @@ class AskService:
         folder_ids = {pid for (pid, _label), i in zip(request.passages, request.kept) if i >= len(data.passages)}
         texts = {pid: sent[i].text for (pid, _label), i in zip(request.passages, request.kept)}
         held = self.hold(code, reply, request, folder_ids, texts, bool(conn) or bool(on_connectors)) if reply.changes else None      # fail closed: a connector On and no Used line read (a second run reset it) still needs the Confirm
+        mark("checking")
         return 200, {**({"used": conn} if conn else {}), "ok": True, "answer": reply.answer, "parsed": reply.parsed, "cites": list(reply.cites),
                      "sources": [{"id": pid, "label": label, "page": page_of(sent[i]), "file": file_of(sent[i])}
                                  for (pid, label), i in zip(request.passages, request.kept) if pid in reply.cites],
