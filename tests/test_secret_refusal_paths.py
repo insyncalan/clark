@@ -217,7 +217,7 @@ class EveryRouteThatSendsText(unittest.TestCase):
         # #72 slice 4: the three /api/ai/* routes exist (off in the launcher: no ai=, so they answer 404); each is screened above
         routes = set(sv.GET_ROUTES) | set(sv.POST_ROUTES)
         self.assertEqual({r for r in routes if "suggest" in r or "edit" in r or r.startswith("/api/ai")},
-                         {"/api/ai/status", "/api/ai/suggest", "/api/ai/stop"})
+                         {"/api/ai/status", "/api/ai/suggest", "/api/ai/stop", "/api/ai/live"})
 
 
 class OneWordingForEveryLooksLikeAPasswordNote(unittest.TestCase):
