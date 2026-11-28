@@ -336,6 +336,76 @@ class Classes(unittest.TestCase):
         self.assertEqual((code, doc["complete"], doc["defects"], doc["counts"]["FLAKE"]), (1, True, ["test_bad_x.py"], 0))
 
 
+class Core(unittest.TestCase):
+    """--core (shrink batch 2): run only the test ids of tests/core_manifest.txt; a test file changed in this change runs whole."""
+
+    def folder(self, manifest, files=("test_a.py", "test_b.py", "test_c.py")):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        for f in files:
+            (Path(d.name) / f).write_text("import unittest\n", encoding="utf-8")
+        (Path(d.name) / "core_manifest.txt").write_text(manifest, encoding="utf-8")
+        return Path(d.name)
+
+    MANIFEST = "# header\nbasic\ttest_a.T.test_x\t-\nfix\ttest_a.T.test_y\tabc123\npin\ttest_c.T.test_z\tpin\n"
+
+    def test_the_manifest_is_read_into_test_ids_per_file_in_order(self):
+        d = self.folder(self.MANIFEST)
+        self.assertEqual(run_tests.core_set(d / "core_manifest.txt"),
+                         {"test_a.py": ["test_a.T.test_x", "test_a.T.test_y"], "test_c.py": ["test_c.T.test_z"]})
+
+    def test_only_the_manifest_files_run_and_each_with_its_own_ids(self):
+        d = self.folder(self.MANIFEST)
+        files = sorted(d.glob("test_*.py"))
+        got, ids = run_tests.apply_core(files, {}, run_tests.core_set(d / "core_manifest.txt"), set())
+        self.assertEqual([f.name for f in got], ["test_a.py", "test_c.py"])
+        self.assertEqual(ids, {"test_a.py": ["test_a.T.test_x", "test_a.T.test_y"], "test_c.py": ["test_c.T.test_z"]})
+
+    def test_a_test_file_changed_in_this_change_runs_whole_even_when_the_manifest_has_none_of_it(self):
+        d = self.folder(self.MANIFEST)
+        files = sorted(d.glob("test_*.py"))
+        got, ids = run_tests.apply_core(files, {}, run_tests.core_set(d / "core_manifest.txt"), {"test_a.py", "test_b.py"})
+        self.assertEqual([f.name for f in got], ["test_a.py", "test_b.py", "test_c.py"])
+        self.assertEqual(ids, {"test_c.py": ["test_c.T.test_z"]})
+
+    def test_a_test_named_on_the_command_line_keeps_the_name_not_the_manifest(self):
+        d = self.folder(self.MANIFEST)
+        files = sorted(d.glob("test_*.py"))
+        got, ids = run_tests.apply_core(files, {"test_a.py": ["test_a.T.test_other"]}, run_tests.core_set(d / "core_manifest.txt"), set())
+        self.assertEqual(ids["test_a.py"], ["test_a.T.test_other"])
+
+    def test_no_manifest_or_a_bad_line_stops_the_run_and_never_runs_everything_quietly(self):
+        d = self.folder("basic\tnot a test id\t-\n")
+        with self.assertRaises(SystemExit) as e:
+            run_tests.core_set(d / "core_manifest.txt")
+        self.assertIn("not a test id", str(e.exception))
+        with self.assertRaises(SystemExit) as e:
+            run_tests.core_set(d / "missing.txt")
+        self.assertIn("missing.txt", str(e.exception))
+
+    def test_core_with_list_names_the_core_files_and_quick_combines_with_it(self):
+        d = self.folder(self.MANIFEST)
+        for extra, want in (((), ["test_a.py", "test_c.py"]), (("--quick",), ["test_a.py", "test_c.py"])):
+            out = io.StringIO()
+            with mock.patch.object(run_tests, "TESTS", d), mock.patch.object(run_tests, "changed_paths", return_value=[]), \
+                    mock.patch.object(run_tests, "quarantined", return_value=set()), redirect_stdout(out):
+                self.assertEqual(run_tests.main(["--list", "--core", *extra]), 0)
+            names = [ln.split()[0] for ln in out.getvalue().splitlines() if ln.startswith("test_")]
+            self.assertEqual(names, want, extra)
+
+    def test_the_shards_still_cover_every_core_file_once(self):
+        d = self.folder(self.MANIFEST)
+        files = sorted(d.glob("test_*.py"))
+        core, _ = run_tests.apply_core(files, {}, run_tests.core_set(d / "core_manifest.txt"), set())
+        seen = [f.name for i in (1, 2) for f in run_tests.apply_shard(core, (i, 2))]
+        self.assertEqual(sorted(seen), ["test_a.py", "test_c.py"])
+
+    def test_the_shipped_manifest_parses_and_names_files_that_exist(self):
+        core = run_tests.core_set()
+        self.assertGreater(len(core), 100)
+        self.assertEqual([f for f in core if not (run_tests.TESTS / f).exists()], [])
+
+
 class ShardArgument(unittest.TestCase):
     def test_good_and_bad(self):
         self.assertEqual(run_tests.shard_arg("2/3"), (2, 3))

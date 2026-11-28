@@ -1,4 +1,4 @@
-# Core test set: 8524 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 8532 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -6294,6 +6294,14 @@ pin	test_run_tests.Classes.test_a_cancelled_shard_never_hides_files_that_had_fai
 pin	test_run_tests.Classes.test_a_missing_results_file_prints_unknown_not_zeros	pin
 pin	test_run_tests.Classes.test_a_failure_is_written_to_the_results_while_the_run_goes	pin
 pin	test_run_tests.Classes.test_run_all_writes_the_results_json	pin
+pin	test_run_tests.Core.test_the_manifest_is_read_into_test_ids_per_file_in_order	pin
+pin	test_run_tests.Core.test_only_the_manifest_files_run_and_each_with_its_own_ids	pin
+pin	test_run_tests.Core.test_a_test_file_changed_in_this_change_runs_whole_even_when_the_manifest_has_none_of_it	pin
+pin	test_run_tests.Core.test_a_test_named_on_the_command_line_keeps_the_name_not_the_manifest	pin
+pin	test_run_tests.Core.test_no_manifest_or_a_bad_line_stops_the_run_and_never_runs_everything_quietly	pin
+pin	test_run_tests.Core.test_core_with_list_names_the_core_files_and_quick_combines_with_it	pin
+pin	test_run_tests.Core.test_the_shards_still_cover_every_core_file_once	pin
+pin	test_run_tests.Core.test_the_shipped_manifest_parses_and_names_files_that_exist	pin
 pin	test_run_tests.ShardArgument.test_good_and_bad	pin
 pin	test_run_tests.FailedFirst.test_failed_files_start_first_and_a_partial_run_keeps_the_rest	pin
 pin	test_run_tests.SelectionErrors.test_a_name_that_matches_nothing_exits_1_even_with_a_shard_or_list	pin
