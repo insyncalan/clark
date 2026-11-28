@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -696,6 +697,12 @@ class Classic(Look):
             p.mouse("mouseMoved", x, y, buttons=1)
             if p.js("!!window.__drag") or i == steps:
                 break
+        if p.js(f"!!document.elementFromPoint({x0}, {y0}).closest('[draggable=true]')"):      # row 1756: the real dragstart can arrive after the last move on a slow machine; wait for it before the target is reached
+            for n in range(50):
+                if p.js("!!window.__drag"):
+                    break
+                p.mouse("mouseMoved", x1 + (n % 2), y1, buttons=1)
+                time.sleep(0.1)
         for kind in ("dragEnter", "dragOver"):
             p.cdp.call("Input.dispatchDragEvent", {"type": kind, "x": x1, "y": y1, "data": data}, p.sid)
         if release:
