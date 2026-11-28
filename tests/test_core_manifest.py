@@ -151,5 +151,50 @@ class TheTable(unittest.TestCase):
         self.assertRegex(body[1], r"\| beta \| 1 \| none \| none \| none \|")
 
 
+class TheFocusAreas(unittest.TestCase):
+    """Areas the review read as thin (updater, doctor, workflow, host, package, template, container, menus) get more: the
+    broad not/no words count as break and edge there, and a wider basic path."""
+
+    def pick(self, files, per_area=1, cap=100):
+        d = tiny(files)
+        self.addCleanup(d.cleanup)
+        tests = cs.all_tests(Path(d.name))
+        return cs.select(tests, {}, cap=cap, per_area=per_area, pins=())
+
+    def test_the_narrow_words_find_failures_and_repeats_in_every_area(self):
+        got = self.pick({"test_zeta.py": src("test_a", "test_a_failed_build_is_a_page_error", "test_a_duplicate_row_is_kept_once")}, per_area=0)
+        self.assertEqual({r.id.split(".")[-1]: r.tier for r in got},
+                         {"test_a_failed_build_is_a_page_error": "break", "test_a_duplicate_row_is_kept_once": "edge"})
+
+    def test_the_broad_words_count_only_in_a_focus_area(self):
+        names = ("test_a", "test_it_does_not_open", "test_no_second_copy")
+        focus = self.pick({"test_doctor.py": src(*names)}, per_area=0)
+        other = self.pick({"test_zeta.py": src(*names)}, per_area=0)
+        self.assertEqual({r.id.split(".")[-1]: r.tier for r in focus}, {"test_it_does_not_open": "break", "test_no_second_copy": "edge"})
+        self.assertEqual(other, [])
+
+    def test_a_focus_area_keeps_a_wider_basic_path(self):
+        names = [f"test_p{i}" for i in range(12)]
+        self.assertEqual(len(self.pick({"test_doctor.py": src(*names)}, per_area=2)), cs.FOCUS_BASIC)
+        self.assertEqual(len(self.pick({"test_zeta.py": src(*names)}, per_area=2)), 2)
+
+    def test_the_focus_areas_are_the_ones_named_in_the_review(self):
+        for area in ("update", "updater", "doctor", "workflow", "host", "package", "template", "container", "menus"):
+            self.assertIn(area, cs.FOCUS)
+        for area in ("mutants", "generated"):
+            self.assertNotIn(area, cs.FOCUS)
+
+
+class TheTableCountsByName(unittest.TestCase):
+    def test_a_break_named_test_kept_as_a_fix_still_counts_in_the_break_column(self):
+        d = tiny({"test_alpha.py": src("test_hostile_x")})
+        self.addCleanup(d.cleanup)
+        tests = cs.all_tests(Path(d.name))
+        rows = cs.select(tests, {"test_alpha.T.test_hostile_x": "abc"}, cap=100, per_area=0)
+        self.assertEqual([r.tier for r in rows], ["fix"])
+        line = [ln for ln in cs.area_table(tests, rows).splitlines() if ln.startswith("| alpha")][0]
+        self.assertRegex(line, r"\| alpha \| none \| none \| 1 \| 1 \|")
+
+
 if __name__ == "__main__":
     unittest.main()
