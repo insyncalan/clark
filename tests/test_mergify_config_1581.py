@@ -51,22 +51,22 @@ class MergifyConfig(unittest.TestCase):
         self.assertTrue(all(ln.startswith(" ") for ln in lines[1:]), "every line after the key is inside queue_rules")
         self.assertNotIn("\t", read(), "YAML takes no tab characters")
 
-    def test_queue_conditions_are_the_label_and_the_four_required_check_names(self):
+    def test_queue_conditions_are_base_main_not_draft_and_the_four_required_check_names(self):
         self.assertEqual(list_under("queue_conditions"),
-                         ["label = queue", "base = main", "-draft"] + ["check-success = " + c for c in CHECKS])
+                         ["base = main", "-draft"] + ["check-success = " + c for c in CHECKS])
         self.assertEqual(list_under("merge_conditions"), ["check-success = " + c for c in CHECKS])
 
-    def test_queue_merges_with_a_merge_commit_one_pr_per_combined_run_and_waits_1_minute(self):
+    def test_queue_merges_with_a_merge_commit_five_prs_per_combined_run_and_waits_1_minute(self):
         lines = code_lines()
-        for want in ("    merge_method: merge", "    batch_size: 1      # one PR per combined run: the sha Mergify tests is the sha it merges (Bifrost 2.0 P7)", "    batch_max_wait_time: 1 minute"):
+        for want in ("    merge_method: merge", "    batch_size: 5      # Fable review R1, 28-11: five PRs per combined run, no queue label", "    batch_max_wait_time: 1 minute"):
             self.assertEqual(lines.count(want), 1, want)
 
-    def test_pull_request_rule_queues_labelled_prs_into_default(self):
+    def test_pull_request_rule_queues_every_ready_pr_into_default_no_label(self):
         lines = all_code_lines()
         self.assertEqual(lines.count("pull_request_rules:"), 1)
         rest = lines[lines.index("pull_request_rules:") + 1:]
         self.assertEqual(rest, ["  - name: Queue PRs labelled queue", "    conditions:",
-                                "      - label = queue", "      - base = main", "      - -draft", "      - -closed",
+                                "      - base = main", "      - -draft", "      - -closed",
                                 "    actions:", "      queue:", "        name: default"])
 
 
