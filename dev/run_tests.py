@@ -6,7 +6,7 @@
     python3 dev/run_tests.py test_layout.LayoutTest.test_line_endings_are_lf_except_cmd   # one class or test
     python3 dev/run_tests.py --push origin/main    # before an ordinary push: the quick tier and the browser files reached
 
-Run: python3 dev/run_tests.py [-j N] [--quick] [--changed [BASE]] [--push BASE] [--deep] [--list] [--flaky]
+Run: python3 dev/run_tests.py [-j N] [--quick] [--core [BASE]] [--changed [BASE]] [--push BASE] [--deep] [--list] [--flaky]
                               [--repeat N [--stress N]] [--file-timeout S] [--rerun-max N] [--shard I/N] [--max-fail N]
                               [--with-quarantined]
                               [name ...]
@@ -14,6 +14,11 @@ Run: python3 dev/run_tests.py [-j N] [--quick] [--changed [BASE]] [--push BASE] 
              (test_layout.LayoutTest or test_layout.LayoutTest.test_x) runs just that class or test
   -j N       how many files run at once (default: half the processor cores, at least 2)
   --quick    only the quick tier: the files that never start Chrome, read from the files themselves (dev/tools/run_support.py)
+  --core [BASE]
+             only the test ids of tests/core_manifest.txt (at most 10,000, built by dev/tools/core_select.py: the basic path,
+             edge cases, break cases and defect-fix pins of each feature area), plus every test file added or edited since BASE
+             (default origin/main) in full. Combines with --quick, --changed, --push and --shard. A missing or broken manifest
+             stops the run; it never falls back to everything. The nightly and the release cut run without it. Rollback: drop --core
   --changed  only the test files that can reach a file changed since BASE (default: origin/main; the working tree and
              untracked files count). A test file is reached when it names a changed module of src/clark/ or dev/tools/
              (an import, or a string such as "esbuild.py"), directly or through a test helper it names (tests/_paths.py),
@@ -717,6 +722,37 @@ def pick(names):
     return sorted(chosen), ids
 
 
+def core_set(path=None):
+    """--core: {test file name: [test ids]} from tests/core_manifest.txt (one line: tier TAB id TAB ref; # lines are comments).
+    A missing manifest or a line that is not a test id stops the run: a core run never quietly becomes a full run."""
+    path = Path(path) if path else TESTS / "core_manifest.txt"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as e:
+        raise SystemExit(f"--core: cannot read {path}: {e.strerror}")
+    core = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 3 or not re.match(r"^test_\w+(\.\w+)+$", parts[1]):
+            raise SystemExit(f"--core: {path.name} line {n} is not 'tier<TAB>test id<TAB>ref': {line!r}")
+        core.setdefault(parts[1].split(".")[0] + ".py", []).append(parts[1])
+    return core
+
+
+def apply_core(files, ids, core, changed):
+    """(the files --core runs, {file name: test ids}): only the manifest's files with their ids; a file in `changed` (added or
+    edited in this change) runs whole; a test named on the command line keeps the name it was given."""
+    chosen = [f for f in files if f.name in core or f.name in changed]
+    out = dict(ids)
+    for f in chosen:
+        if f.name in changed or f.name in out:
+            continue
+        out[f.name] = core[f.name]
+    return chosen, {k: v for k, v in out.items() if k not in changed or k in ids}
+
+
 def summary(ok, count, secs):
     """The last line, as #28's runner printed it: "Python 3.9.6: pass, 97 tests in 1.3 s"."""
     version = sys.version.split()[0]
@@ -732,6 +768,7 @@ def main(argv):
     ap = argparse.ArgumentParser(prog="run_tests.py")
     ap.add_argument("-j", type=int, default=max(2, (os.cpu_count() or 4) // 2))
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--core", nargs="?", const="origin/main", metavar="BASE")
     ap.add_argument("--changed", nargs="?", const="origin/main", metavar="BASE")
     ap.add_argument("--push", metavar="BASE")
     ap.add_argument("--deep", action="store_true")
@@ -769,6 +806,10 @@ def main(argv):
         return 1
     if a.quick:
         files = [f for f in files if not support.is_chrome(f)]
+    if a.core:
+        edited = {Path(x).name for x in changed_paths(a.core) if x.startswith("tests/") and x.endswith(".py")}
+        files, ids = apply_core(files, ids, core_set(), edited)
+        print(f"--core: {len(files)} test files, {sum(len(v) for v in ids.values())} listed ids; {len(edited)} edited test files run whole.", flush=True)
     if not a.with_quarantined and not a.names:       # a file NAMED on the command line always runs: a ticket's named test is never left out
         held = quarantined()
         left_out = [f.name for f in files if f.name in held]
