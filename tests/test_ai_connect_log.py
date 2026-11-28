@@ -100,7 +100,7 @@ class ClaudeChecks(Base):
         with mock.patch.object(ask_claude, "run", return_value=("slow", b"", None)):
             self.connect()
         line = self.one("a check took too long")
-        self.assertTrue(line.endswith("ai: connect failed, a check took too long"), line)
+        self.assertTrue(line.endswith("ai: connect failed, a check took too long, reason slow"), line)
         self.assertNotIn("version or options", line)
 
     def test_not_signed_in_with_claude_ai(self):
@@ -185,7 +185,7 @@ class Hostile(Base):
                 got = self.cap.connect_lines()
                 self.assertEqual(len(got), 1, got)
                 said = re.search(r"ai: connect failed, (.*)$", got[0]).group(1)
-                self.assertRegex(said, r"^[A-Za-z' ]+$")
+                self.assertRegex(said, r"^[A-Za-z' ]+, reason [a-z_]+$")      # row 1626 (AP12): plain words, then the fixed reason code
                 self.assertFalse(any("INJECTED" in x or "<b>" in x for x in self.cap.lines()))
 
     def test_the_home_folder_never_appears_unshortened(self):
@@ -266,8 +266,8 @@ class CheckAgain(Base):
         self.assertEqual(len(said), 5, said)             # the log bridge shows a provider's name as a count of characters: the line is the provider and the result, nothing else
         self.assertEqual(len([x for x in said if x.endswith("checked, answered")]), 2)
         for line in said:
-            self.assertRegex(line, r"^<text, \d+ characters>( checked, (answered|<text, \d+ characters>))?$")
-        self.assertEqual(said[-1], "<text, 6 characters> checked, <text, 7 characters>", "the result is the code 'expired' (7 characters), never the sentence")
+            self.assertRegex(line, r"^<text, \d+ characters>( checked, (answered|[a-z_]+))?$")
+        self.assertEqual(said[-1], "<text, 6 characters> checked, expired", "row 1626 (AP12): the result is the fixed code 'expired', never the sentence and never its length")
         everything = "\n".join(self.cap.lines()) + (self.data / settings.FILE).read_text(encoding="utf-8")
         for never in ("ZEBRA", "hunter2", "Bearer", "abcdef0123", "/Users", "secret.json", ac.TEST_QUESTION, "Reply with", "password", "sk-", "token"):
             self.assertNotIn(never, everything)

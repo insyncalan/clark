@@ -75,33 +75,33 @@ def log_check(name, provider):
     except Exception:  # noqa: BLE001
         return
     if code == "not_found":
-        LOG.debug("ai: connect failed, the command was not found")
+        LOG.debug("ai: connect failed, the command was not found, reason %s", code)
     elif code == "not_mac":
-        LOG.debug("ai: connect failed, the command is not a Mac program")
+        LOG.debug("ai: connect failed, the command is not a Mac program, reason %s", code)
     elif code == "owner":
-        LOG.debug("ai: connect failed, the command has the wrong owner or can be changed by others")
+        LOG.debug("ai: connect failed, the command has the wrong owner or can be changed by others, reason %s", code)
     elif code == "unreadable":
-        LOG.debug("ai: connect failed, the command could not be read")
+        LOG.debug("ai: connect failed, the command could not be read, reason %s", code)
     elif code == "version_flags":
-        LOG.debug("ai: connect failed, the command's version or options are not supported")
+        LOG.debug("ai: connect failed, the command's version or options are not supported, reason %s", code)
     elif code == "untested":
-        LOG.debug("ai: connect failed, the command's version has not been tested with clark")
+        LOG.debug("ai: connect failed, the command's version has not been tested with clark, reason %s", code)
     elif code == "no_login":
-        LOG.debug("ai: connect failed, the command is not signed in with the account clark can use")
+        LOG.debug("ai: connect failed, the command is not signed in with the account clark can use, reason %s", code)
     elif code == "api_key":
-        LOG.debug("ai: connect failed, the command is signed in with an API key")
+        LOG.debug("ai: connect failed, the command is signed in with an API key, reason %s", code)
     elif code == "login_unreadable":
-        LOG.debug("ai: connect failed, the sign-in check gave no usable answer")
+        LOG.debug("ai: connect failed, the sign-in check gave no usable answer, reason %s", code)
     elif code == "container":
-        LOG.debug("ai: connect failed, clark is running in a container")
+        LOG.debug("ai: connect failed, clark is running in a container, reason %s", code)
     elif code == "not_mac_os":
-        LOG.debug("ai: connect failed, this computer is not a Mac")
+        LOG.debug("ai: connect failed, this computer is not a Mac, reason %s", code)
     elif code == "slow":
-        LOG.debug("ai: connect failed, a check took too long")
+        LOG.debug("ai: connect failed, a check took too long, reason %s", code)
     elif code == "odd_home":
-        LOG.debug("ai: connect failed, the home folder is not where macOS keeps it")
+        LOG.debug("ai: connect failed, the home folder is not where macOS keeps it, reason %s", code)
     elif code is not None:
-        LOG.debug("ai: connect failed, a check did not pass")
+        LOG.debug("ai: connect failed, a check did not pass, reason %s", code)
 
 
 class Pinned(ask.Provider):

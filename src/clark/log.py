@@ -66,6 +66,11 @@ PATH_LIKE = re.compile(r"(?<![\w/])(?:[A-Za-z]:[\\/]|~[\\/]|/|\\\\)[^\s]*")
 HOME_LIKE = re.compile(r"(?:/Users|/home|[A-Za-z]:[\\/]Users)[\\/][^\s]*", re.IGNORECASE)
 TOKEN = re.compile(r"[A-Za-z0-9_\-+=]{24,}")
 GONE = "…"
+# Row 1626 (AP12): why a check failed is written as one of these FIXED codes (words written in the code, holding no user data), never as a length.
+REASON_CODES = frozenset((
+    "dangling_link", "not_native", "flags_missing", "signed_out", "api_key", "slow",                   # the six the row names
+    "not_found", "not_mac", "owner", "unreadable", "version_flags", "untested", "no_login", "login_unreadable", "container", "not_mac_os",   # a command's own checks
+    "not_installed", "not_signed_in", "wrong_kind", "not_ready", "expired", "no_network", "busy", "limit", "cancelled", "no_answer"))
 METHODS = frozenset("GET POST HEAD OPTIONS".split())
 
 
@@ -159,7 +164,7 @@ def detail(value, routes=None):
     if value is None:
         return "none"
     s = str(value)
-    if ITEM_ID.match(s) or s in METHODS:
+    if ITEM_ID.match(s) or s in METHODS or s in REASON_CODES:
         return s
     if routes is not None and s in routes:
         return s

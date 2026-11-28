@@ -8,8 +8,8 @@ output. clark never sees, keeps or sends a key: the command holds its own sign-i
 
 The safety steps, each one tested in tests/test_ask_claude.py with a fake command:
 - MAC ONLY: on any other system nothing is started and one fixed sentence (`MAC_ONLY`) is the status.
-- FOUND IN FIXED PLACES ONLY (`PLACES`): an absolute path, never the PATH of whatever started clark, never a shell. The first place
-  that holds anything decides; a later place is never tried after a refused one.
+- FOUND IN FIXED PLACES ONLY (`PLACES`): an absolute path, never the PATH of whatever started clark, never a shell. The places are tried
+  in order: a place that fails any check is passed over with its reason, and the first that passes every check is used.
 - A NATIVE PROGRAM ONLY (`native_problem`): the place is followed to the file it names, and that file must be a Mac program (a
   Mach-O file, never a script such as an npm or nvm shim, which would need a PATH the run does not give), a plain file owned by
   this user, writable by nobody else, in a folder writable by nobody else, inside the person's home folder or Homebrew's folders.
@@ -295,7 +295,7 @@ def missing_case(name="claude"):
 
 
 def find_command(places=PLACES, roots=None):
-    """(the resolved absolute Path of the command, None), or (None, plain reason). The first place that holds anything decides."""
+    """(the resolved absolute Path of the command, None), or (None, plain reason). The places are tried in order: one that fails a check is passed over, and the first that passes every check is used."""
     path, why, _code = find_checked(places, roots)
     return path, why
 
