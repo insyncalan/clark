@@ -33,6 +33,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -151,8 +152,9 @@ LOCK = CACHE / "pages.lock"
 _checked = False
 LOCK_WAIT = 300          # seconds a process waits for another's build before giving up (PageError)
 _failed = None          # (source stamp, message) of the last failed build in this process
-_noted = set()          # one-time stderr notes already given
+_noted: set[str] = set()          # one-time stderr notes already given
 
+fcntl: Any                  # None on Windows
 try:
     import fcntl
 except ImportError:         # Windows: only the in-process lock

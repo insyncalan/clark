@@ -147,7 +147,7 @@ CONTAINER_REFUSED = "This connection was refused. clark is running in Docker and
 CONTAINER_REFUSED_PAGE = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>clark</title></head><body><p>{CONTAINER_REFUSED}</p></body></html>
 """
-_REFUSED_PEERS = set()          # each refused address is logged once; at most REFUSED_PEERS_KEPT of them, then no more lines
+_REFUSED_PEERS: set[str] = set()          # each refused address is logged once; at most REFUSED_PEERS_KEPT of them, then no more lines
 REFUSED_PEERS_KEPT = 256
 _REFUSED_LOCK = threading.Lock()
 
@@ -959,7 +959,7 @@ def sneak_route(handler, req):
 # Their own table, GET only, matched by exact path (the query is dropped), fixed bytes read once, no data and no token in them.
 # {route: (bytes, content type, extra headers)}. The server imports no other clark module (a guard test), so __main__ gives it
 # the table from clark.appfiles.open_files() with set_open_files(); until then the table is empty and nothing is open.
-OPEN_GET_ROUTES = {}
+OPEN_GET_ROUTES: dict[str, tuple] = {}
 
 
 def set_open_files(files):

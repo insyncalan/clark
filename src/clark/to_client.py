@@ -27,6 +27,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path, PurePath
+from typing import Optional
 
 from clark import platform, publish
 
@@ -499,14 +500,14 @@ class ClientResult:
     ok: bool
     action: str
     message: str
-    name: str = None
-    path: str = None
-    sha256: str = None
+    name: Optional[str] = None
+    path: Optional[str] = None
+    sha256: Optional[str] = None
     replaced: bool = False
     restored: bool = False           # an Overwrite that failed its check and the previous file was put back
     nothing_written: bool = True
-    clash: dict = None
-    log: dict = None
+    clash: Optional[dict] = None
+    log: Optional[dict] = None
 
 
 HELD_WORDS = {            # publish.outside_addresses' own labels, in the words a person reads
@@ -746,10 +747,10 @@ def plan_client_copy(fs, *, saved_folder, data, project, today, week_ending, dat
         return "stop", ClientResult(False, "refused", MESSAGES["refused_nothing_published"].format(reason=_reason(e)))
     digest = sha256_of(data)
     try:
-        existing = [dict(e) for e in fs.listdir(folder)]
+        existing = [dict(entry) for entry in fs.listdir(folder)]
         names = {_key(n) for n in (wanted, rename_target(new_name, folder)) if n}
-        for e in existing:           # only the names that could be written to are read, to see if the file is already there
-            e["same_content"] = e["kind"] == "file" and _key(e["name"]) in names and _same_content(fs, folder / e["name"], digest)
+        for entry in existing:           # only the names that could be written to are read, to see if the file is already there
+            entry["same_content"] = entry["kind"] == "file" and _key(entry["name"]) in names and _same_content(fs, folder / entry["name"], digest)
     except OSError as e:
         return "stop", ClientResult(False, "refused", MESSAGES["refused_nothing_published"].format(reason=_reason(e, "read")))
     plan = resolve_clash(wanted, existing, choice, new_name, folder)
