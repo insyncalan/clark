@@ -468,7 +468,7 @@ class ClaudeCommand(ask.Provider):
     """The Claude command as an ask.Provider. `places`, `roots`, `env`, `limit` and `max_out` are seams for the tests (a fake
     command); clark itself uses the defaults."""
     provider = PROVIDER
-    models = MODELS                            # what `model` may be; a command for another provider has its own list
+    models: tuple[str, ...] = MODELS                            # what `model` may be; a command for another provider has its own list
     command_name = "claude"
     not_found_words = NOT_FOUND_WORDS
 
