@@ -202,7 +202,7 @@ class CheapPathTest(unittest.TestCase):
     def test_the_tests_job_fetches_the_history_of_a_pull_request_and_has_no_job_level_if(self):
         j = jobs()
         t = j["tests"]
-        self.assertIn("fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}", t)
+        self.assertIn("fetch-depth: ${{ (github.event_name == 'pull_request' || needs.plan.outputs.core == '1') && '0' || '1' }}", t)      # a core run diffs against origin/main too (shrink), so it takes the history as a pull request does
         self.assertIn("      fail-fast: false", t.splitlines())
         self.assertEqual(re.findall(r"^    timeout-minutes: (.*)$", t, re.M), ["90"])
         self.assertIn("python3 dev/tools/build_page.py", t)
