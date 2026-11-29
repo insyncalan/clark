@@ -40,7 +40,7 @@ export function figuresEdit(type) {
     };
     return (
       <div class="tpl-edit" data-edit-only="" data-template={type}>
-        {shown.length ? <FigureRow list={shown} type={type} /> : <><StartPrompt id={type === "figures4" ? "figures-4" : "figures-3"} /><p class="quiet">Nothing to show yet. Fill in a figure below, or choose a live one.</p></>}
+        {shown.length ? <FigureRow list={shown} type={type} /> : <><StartPrompt id="figures-4" /><p class="quiet">Nothing to show yet. Fill in a figure below, or choose a live one.</p></>}
         <div class={`tpl-slots n${places}`}>
           {slots.map((s, i) => (
             <fieldset class="tpl-slot" key={i} data-slot={i}>

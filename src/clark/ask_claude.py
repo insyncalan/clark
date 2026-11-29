@@ -8,14 +8,16 @@ output. clark never sees, keeps or sends a key: the command holds its own sign-i
 
 The safety steps, each one tested in tests/test_ask_claude.py with a fake command:
 - MAC ONLY: on any other system nothing is started and one fixed sentence (`MAC_ONLY`) is the status.
-- FOUND IN FIXED PLACES ONLY (`PLACES`): an absolute path, never the PATH of whatever started clark, never a shell. The first place
-  that holds anything decides; a later place is never tried after a refused one.
+- FOUND IN FIXED PLACES ONLY (`PLACES`): an absolute path, never the PATH of whatever started clark, never a shell. The places are
+  tried in order: a broken or refused entry is passed over (with a short reason code, and never run) and the next place is tried;
+  the first one that passes every check is the command.
 - A NATIVE PROGRAM ONLY (`native_problem`): the place is followed to the file it names, and that file must be a Mac program (a
   Mach-O file, never a script such as an npm or nvm shim, which would need a PATH the run does not give), a plain file owned by
   this user, writable by nobody else, in a folder writable by nobody else, inside the person's home folder or Homebrew's folders.
   The run starts that exact file, so the file checked is the file run.
 - FAILS CLOSED ON VERSION AND FLAGS: `claude --version` must read as a version and `claude --help` must list every flag in
-  `NEEDED_FLAGS`; otherwise nothing is sent and the status says to update the command. Kept per file (path, size, time, inode).
+  `NEEDED_FLAGS`; otherwise nothing is sent and the status says to update the command. Remembered for each file (path, size, time,
+  inode), one entry per file; a check that ran out of time is not remembered.
 - FAILS CLOSED ON THE SIGN-IN (`login_problem`): before every question, `claude auth status` must report a Claude sign-in
   (`authMethod` "claude.ai"). An API key, an API key script, a token or another provider is refused, so a question can never move
   to paid use by accident; not signed in, or an answer that can't be read, sends nothing.
@@ -295,13 +297,16 @@ def missing_case(name="claude"):
 
 
 def find_command(places=PLACES, roots=None):
-    """(the resolved absolute Path of the command, None), or (None, plain reason). The first place that holds anything decides."""
+    """(the resolved absolute Path of the command, None), or (None, plain reason). The first place that passes the native checks
+    is answered; a broken or refused entry before it is passed over, and when none passes the plain reason is the first refusal's."""
     path, why, _code = find_checked(places, roots)
     return path, why
 
 
-def find_checked(places=PLACES, roots=None):
-    """find_command with a third item: the short code of the check that failed (None when it was found)."""
+def candidates(places=PLACES, roots=None):
+    """Row 1626: every place that holds anything, in order, as (place, real, code): `real` the resolved Path when it passes the native
+    checks, else None and the short code of the check it failed ("dangling_link" for a link to nothing, else native_reason's).
+    Nothing is run here; the caller passes over a refused entry and goes on to the next place."""
     roots = roots_for() if roots is None else tuple(roots)
     for place in _expand(places):
         p = Path(place)
@@ -310,11 +315,27 @@ def find_checked(places=PLACES, roots=None):
         try:
             real = p.resolve(strict=True)
         except (OSError, RuntimeError):
-            return None, NOT_NATIVE, "unreadable"
+            yield place, None, "dangling_link"
+            continue
         if native_problem(real, roots):
-            return None, NOT_NATIVE, native_reason(real, roots) or "owner"
-        return real, None, None
-    return None, NOT_INSTALLED, "not_found"
+            yield place, None, native_reason(real, roots) or "owner"
+        else:
+            yield place, real, None
+
+
+def find_checked(places=PLACES, roots=None, passed=None, skip=()):
+    """find_command with a third item: the short code of the check that failed (None when it was found). Row 1626: a refused or
+    broken entry is passed over (added to the list `passed` as (place, code), when one is given) and the next place is tried; a
+    path in `skip` is passed over too. When none passes, the first refusal is the answer."""
+    first = None
+    for place, real, code in candidates(places, roots):
+        if real is None:
+            if passed is not None and (place, code) not in passed:
+                passed.append((place, code))
+            first = first or code
+        elif real not in skip:
+            return real, None, None
+    return (None, NOT_NATIVE, first) if first else (None, NOT_INSTALLED, "not_found")
 
 
 def listed_flags(text):
@@ -481,8 +502,11 @@ class ClaudeCommand(ask.Provider):
         self.guard = threading.Lock()          # #284: a run is registered, and Stop looks at it and ends it, only under this
         self.owner = None                      # who asked for the run now going (ask.Request.owner), set and cleared under the guard
         self.model_listed = False              # #54: whether the checked command's --help lists MODEL_FLAG
-        self.checked = {}                      # (path, size, mtime, inode, device) -> the version and flag check, once per file
+        self.checked = {}                      # (path, size, mtime, inode, device) -> (passed, flag_code, model_listed): the version and flag check, once per file
         self.timed_out = False                 # row 1492: the version or flag check ran out of time (it says "took too long", not "update it")
+        self.passed_over = []                  # row 1626: (place, code) of each place the last search passed over
+        self.path_only = False                 # row 1626: the command is on the person's PATH only: reported, never run
+        self.flag_code = None                  # row 1626: why the last version or flag check failed
         self.failed = None                     # the short code of the check that last failed (see command and login_problem), None when none did
         self.connector_runner = None           # row 1306: the discovery command's seam for tests (None: the real one)
         self.last_used = ""                    # row 1306: the Used line of the last connector run (names only), "" when none was used
@@ -500,32 +524,58 @@ class ClaudeCommand(ask.Provider):
         if platform.system() != platform.MAC:           # the fixed places, the process handling and the sign-in are the Mac's
             self.failed = "container" if platform.container_mode() else "not_mac_os"
             return None, MAC_ONLY
-        path, why, code = find_checked(self.places, self.roots)
-        if path is None:
-            self.failed = code
-            return None, (self.not_found_words[missing_case(self.command_name)] if why == NOT_INSTALLED else why)
-        try:
-            st = path.stat()
-            key = (str(path), st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
-        except OSError:
-            self.failed = "not_found"
-            return None, NOT_INSTALLED
-        if key not in self.checked:
-            self.checked = {key: self._flags_ok(path)}
-        good = self.checked[key]
-        if not good:
-            if self.timed_out:
-                self.checked = {}                  # a check that ran out of time is not a verdict: Check again runs it again
-            self.failed = "slow" if self.timed_out else "version_flags"
-        return (path, None) if good else (None, CANT_USE)
+        self.passed_over, self.path_only, skip, bad = [], False, [], None
+        while True:
+            path, why, code = find_checked(self.places, self.roots, self.passed_over, skip)
+            if path is None or path in skip:
+                break
+            try:
+                st = path.stat()
+                key = (str(path), st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
+            except OSError:
+                self.passed_over.append((str(path), "unreadable"))     # the file went after a good resolve: not a link to nothing
+                skip.append(path)
+                continue
+            if key not in self.checked:
+                self.flag_code = None
+                ok = self._flags_ok(path)
+                if ok:
+                    self.flag_code = None
+                if self.timed_out:                 # a check that ran out of time is not a verdict: the next call runs it again
+                    self.checked.pop(key, None)
+                else:
+                    for old in [k for k in self.checked if k[0] == key[0]]:
+                        del self.checked[old]      # the same file, changed: only its own old memory goes
+                    self.checked[key] = (ok, self.flag_code, self.model_listed)
+            else:
+                ok, self.flag_code, self.model_listed = self.checked[key]
+                self.timed_out = False
+            if ok:
+                self.failed = None
+                return path, None
+            self.passed_over.append((str(path), self.flag_code or "version_flags"))
+            bad = "slow" if self.timed_out else (bad or "version_flags")
+            skip.append(path)
+        if bad:
+            self.failed = bad
+            return None, CANT_USE
+        if path is None and code != "not_found":
+            self.failed = "unreadable" if code == "dangling_link" else code     # the log (ai_connect.log_check) knows no dangling_link: the old code
+            return None, why
+        self.failed = code or "not_found"
+        case = missing_case(self.command_name)         # looked up once
+        self.path_only = case == "elsewhere"
+        return None, self.not_found_words[case] if why == NOT_INSTALLED else why
 
     def _flags_ok(self, path):
         status, out, _code = run([str(path), "--version"], b"", self.env, self.check_limit, 4096)
         self.timed_out = status == "slow"
+        self.flag_code = "slow" if self.timed_out else "version"
         if status != "ok" or not VERSION.match(out):
             return False
         status, out, _code = run([str(path), "--help"], b"", self.env, self.check_limit, MAX_HELP)
         self.timed_out = status == "slow"
+        self.flag_code = "slow" if self.timed_out else "flags_missing"
         if status != "ok":
             return False
         listed = listed_flags(out.decode("utf-8", "replace"))
