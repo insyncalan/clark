@@ -27,19 +27,24 @@ def load_seconds(load=None, cpus=None):
     return 20 + 25 * min(1.0, load / (cpus or os.cpu_count() or 1))
 
 
-def click_until(p, bar_expr, click_expr, done_expr, what, seconds=None, slice_seconds=5):
+def click_until(p, bar_expr, click_expr, done_expr, what, seconds=None, slice_seconds=5, shut_expr=None):
     """Row 1768: wait for the bar to be clickable, then click and wait for `done_expr`, clicking again when a slice passes with nothing open
-    (a click sent before the file's script bound it is lost, and no wait can help). One limit for the whole; same failure message as p.until."""
+    (a click sent before the file's script bound it is lost, and no wait can help). One limit for the whole; same failure message as p.until.
+    `shut_expr` (for a bar that toggles): the click is sent only while it is true, so a slow open is never clicked shut again."""
     seconds = load_seconds() if seconds is None else seconds
     end = time.time() + seconds
     p.t.assertTrue(wait(lambda: p.js(bar_expr), seconds), f"{what} (the bar never became clickable)")
     while True:
-        p.js(click_expr)
+        if shut_expr is None or p.js(shut_expr):
+            p.js(click_expr)
         left = end - time.time()
         if wait(lambda: p.js(done_expr), max(0.05, min(slice_seconds, left))):
             return
         if time.time() >= end:
             p.t.fail(what)
+
+
+UC_SHUT = "document.querySelector('.ucrow .ucbar').getAttribute('aria-expanded') !== 'true'"      # UseCases.jsx: the bar toggles, so click it only while it is shut
 
 
 def plant(self):
@@ -648,7 +653,8 @@ class Published(PublishedFile, Setup):
             self.assertNotIn(planted, text, "a Sensitive or client-off item is not in the file at all")
         with chrome() as cdp:
             p = self.draw(cdp, path)
-            click_until(p, "!!document.querySelector('.ucrow .ucbar')", "document.querySelector('.ucrow .ucbar').click()", "!!document.querySelector('.ucdetail')", "opened")
+            click_until(p, "!!document.querySelector('.ucrow .ucbar')", "document.querySelector('.ucrow .ucbar').click()", "!!document.querySelector('.ucdetail')", "opened",
+                        shut_expr=UC_SHUT)
             shown = p.js("document.querySelector('.ucdetail').innerText")
             self.assertIn("Pat Demo: Chase the supplier file", shown)
             self.assertNotIn("ZQ-", shown)
@@ -661,7 +667,8 @@ class Published(PublishedFile, Setup):
         path = self.publish()
         with chrome() as cdp:
             p = self.draw(cdp, path)
-            click_until(p, "!!document.querySelector('.ucrow .ucbar')", "document.querySelector('.ucrow .ucbar').click()", "!!document.querySelector('.ucdetail [data-stepid]')", "opened")
+            click_until(p, "!!document.querySelector('.ucrow .ucbar')", "document.querySelector('.ucrow .ucbar').click()", "!!document.querySelector('.ucdetail [data-stepid]')", "opened",
+                        shut_expr=UC_SHUT)
             self.assertEqual(p.js("[...document.querySelectorAll('.ucdetail .ucstepl li')].filter(e => /due/i.test(e.innerText)).length"), 0)
             self.assertEqual(p.js("document.querySelectorAll('.ucdetail .ucstepl li > .muted').length"), 0)
             self.assertEqual(p.js("[...document.querySelectorAll('.ucdetail [data-stepid]')].every(e => getComputedStyle(e).whiteSpace === 'nowrap')"), True)
