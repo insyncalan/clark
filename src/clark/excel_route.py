@@ -66,7 +66,7 @@ NO_UNDO = "That step can't be undone from here."
 UNDONE = "That step has been undone already."
 NOT_APPLIED = "Nothing was changed."
 
-PLANS = {}                           # plan id -> {"project", "plan", "dir", "at", "timer"}; used only under changes.LOCK
+PLANS: dict[str, dict] = {}                           # plan id -> {"project", "plan", "dir", "at", "timer"}; used only under changes.LOCK
 
 
 def _drop(held):

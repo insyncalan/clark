@@ -127,10 +127,10 @@ clock = time.time               # tests replace these two
 after_write = None              # called with the staged folder once the files are written, before they are checked again
 
 _mutex = threading.RLock()
-_reviews = {}                   # review_id -> (created, id, {rel: bytes})
+_reviews: dict[str, tuple] = {}                   # review_id -> (created, id, {rel: bytes})
 _state = threading.Lock()       # guards _users and _writing
-_users = {}                     # brand id -> number of in_use holders
-_writing = set()                # brand ids being installed, removed or put back
+_users: dict[str, int] = {}                     # brand id -> number of in_use holders
+_writing: set[str] = set()                # brand ids being installed, removed or put back
 
 
 # --- the brand lock -----------------------------------------------------------------------------------------------------

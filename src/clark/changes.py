@@ -64,7 +64,7 @@ PROJECT_FIELDS = ("health", "health_reason", "week_ending", "review_after_days")
 GANTT_FIELDS = ("name", "type", "parent", "start", "end", "pct", "health", "depends", "owner", "workstream", "priority",
                 "baseline_start", "baseline_end", "effort", "budget", "deliverable", "show", "note")     # row 926: what a request may give for a Gantt line; never its id, project, place or stamp
 ADDED_PAGE_FIELDS = ("name", "starter", "sort_order", "client", "hidden", "sections")      # row 1252: what a page takes (starter on a new page only)
-CHANGE_KINDS = {
+CHANGE_KINDS: dict[str, dict[str, tuple[str, ...]]] = {
     "report_sections": {NEW: ("type", "title", "body"), UPDATE: ("title", "hidden", "beside", "body"), MOVE: ("beside",), DELETE: ()},   # a body is written only for a needs or tracker section: see _section_body
     # #68: the work items board changes an item's fields, and nothing else. Only `update`: no new, move or delete for these kinds
     # (an item is closed or cancelled by its status, and archived only by archiving). priority is not in raid's list because the
@@ -93,7 +93,7 @@ CHANGE_KINDS = {
     "added_pages": {NEW: ADDED_PAGE_FIELDS, UPDATE: ADDED_PAGE_FIELDS, DELETE: ()},      # row 1252: add, change (name, place, flags, sections) and remove a page; each is one step with one Undo
     "gantt_lines": {NEW: GANTT_FIELDS, UPDATE: GANTT_FIELDS, MOVE: (), DELETE: ()},      # row 926: the eye is an update of `show`; each op is one step with one Undo
 }
-KIND_OP_KEYS = {"projects": {UPDATE: ("changes",)}, **{k: {NEW: ("values", "copy_of") if k in ("actions", "raid", "decisions") else ("values",)} for k in NEWABLE},   # per kind, the keys an op takes when they are not OP_KEYS' (a project has no id)
+KIND_OP_KEYS: dict[str, dict[str, tuple[str, ...]]] = {"projects": {UPDATE: ("changes",)}, **{k: {NEW: ("values", "copy_of") if k in ("actions", "raid", "decisions") else ("values",)} for k in NEWABLE},   # per kind, the keys an op takes when they are not OP_KEYS' (a project has no id)
                 "report_hidden": {NEW: ("id",), DELETE: ("id",), PICK: ("ids",)},
                 "report_sections": {NEW: ("values", "after", "beside")},
                 "added_pages": {NEW: ("values",), UPDATE: ("id", "changes"), DELETE: ("id",)},
@@ -2867,8 +2867,8 @@ def _do_undo(store, by_user, req):
     _name_use_cases(store, step_rows, names)                        # #164
     try:                                                            # still inside the caller's one lock
         done = store.undo(step, by_user, place=place)
-    except Invalid as e:
-        text = str(e)
+    except Invalid as err:
+        text = str(err)
         if "undone already" in text or "undid an undo" in text:
             raise Refused(UNDONE, 409, "undone") from None
         if text.startswith("clark's data is in use"):
@@ -3499,7 +3499,7 @@ ASK_OPS = (NEW, UPDATE)
 # The fields ask clark may give, per kind and op: narrower than CHANGE_KINDS (no use case link, no client wording, no state, no
 # Movement, no agreed date moved: that is a rebaseline). Checked here, the one guarded chokepoint; ask_apply reads it from here.
 # A RAID item's `type` is set from the suggestion's kind (risk, issue and so on), never named by it.
-ASK_FIELDS = {
+ASK_FIELDS: dict[str, dict[str, tuple[str, ...]]] = {
     "actions": {NEW: ("description", "owner", "priority", "due_date", "workstream", "milestone"),
                 UPDATE: ("description", "owner", "priority", "due_date", "status", "workstream", "milestone")},
     "raid": {NEW: ("type", "description", "owner", "impact", "likelihood", "due_date", "workstream", "milestone"),

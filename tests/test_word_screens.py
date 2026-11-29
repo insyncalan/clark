@@ -15,11 +15,13 @@ is not a Word file and one over the size limit are refused in words (the big one
 none of it.
 """
 import base64
+import inspect
 import json
 import re
 import sqlite3
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from _paths import SRC
@@ -91,6 +93,18 @@ class Screens(unittest.TestCase):
             p.js("document.querySelector('[data-mode=edit]').click()")
             p.until("document.querySelector('[data-mode=edit]').getAttribute('aria-pressed') === 'true'", "Edit")
         return p
+
+    DIALOG_STATE = ("(() => { const d = document.querySelector('#word-import-dialog'); "
+                    "return d ? 'dialog text: ' + d.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) : ''; })()")
+
+    def dialog_state(self, p):
+        """'' once the import box is gone, else its text (the state a failed wait reports; one read, no wait)."""
+        return p.js(self.DIALOG_STATE)
+
+    def dialog_closed(self, p, what, seconds=30):
+        """Wait (by state, polling, no fixed sleep) until the import box is gone; on a timeout the message names `what` and the box's state."""
+        if not wait(lambda: not self.dialog_state(p), seconds):
+            self.fail("%s: the import box is still open, %s" % (what, self.dialog_state(p) or "dialog text: (none)"))
 
     def menu(self, p):
         p.js("document.querySelector('#profile-btn').click()")
@@ -629,13 +643,36 @@ class Import(Screens):
             self.read_it(p)
             p.until("!!document.querySelector('#word-import-dialog [data-add]')", "the preview")
             p.key("Enter", code="Enter", vk=13)                          # Enter in the box is the Add button
-            p.until("!document.querySelector('#word-import-dialog')", "added")
+            self.dialog_closed(p, "added")
             self.assertEqual(self.sent[1][1]["accept"], "all")
             after = self.counts()
             self.assertEqual((after["actions"] - before["actions"], after["raid"] - before["raid"], after["decisions"] - before["decisions"]), (2, 1, 1))
             p.js("document.querySelector('.toast [data-undo]').click()")
             p.until("/Undone/.test(document.querySelector('.toast .toast-text').textContent)", "undone")
             self.assertEqual(self.counts(), before)
+
+    def test_dialog_state_helper_adds_no_wait_and_no_skip(self):
+        class Fake:
+            def __init__(self, state):
+                self.state, self.reads = state, 0
+
+            def js(self, expr):
+                self.reads += 1
+                return self.state
+
+        slept = []
+        with mock.patch("time.sleep", slept.append):
+            gone = Fake("")
+            self.dialog_closed(gone, "added")
+            self.assertEqual((gone.reads, slept), (1, []), "a closed box costs one read and no wait")
+            with self.assertRaises(AssertionError) as e:
+                self.dialog_closed(Fake("dialog text: Add 4 items"), "added", seconds=0.01)
+        said = str(e.exception)
+        self.assertIn("added", said, "the message names the missing condition")
+        self.assertIn("still open", said)
+        self.assertIn("dialog text: Add 4 items", said, "the message holds the box's state")
+        src = inspect.getsource(Screens.dialog_closed) + inspect.getsource(Screens.dialog_state)
+        self.assertNotRegex(src, r"skip|time\.sleep")
 
     def test_closing_the_preview_adds_nothing_and_the_same_file_can_be_read_again(self):
         with chrome() as cdp:

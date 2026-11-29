@@ -84,22 +84,16 @@ class Toolbar(GP.Page):
                 self.click(".modes [data-mode=edit]")
                 self.until("document.querySelector('#gantt-page').dataset.mode === 'edit'", "Edit")
 
-    def test_view_has_no_cover_and_edit_has_the_title_box_on_one_flat_line(self):
+    def test_view_has_no_cover_and_edit_has_the_title_box_on_one_flat_line(self):      # name kept (cited by the row); since TD 1471 it pins that Edit has NO title box
+        # TD 1471: the title is edited in Settings > Gantt, so Edit has no title box and no flat line; View is as it was.
         for width in (1400, 900):
             with self.subTest(width=width):
                 self.look(width)
                 self.mount()
                 self.assertEqual(self.count(".cover, #cover, [data-gp-flat], [data-g-title]"), 0, "View: no Cover, no title box")
                 self.mount(mode="edit")
-                m = self.val("""(() => { const q = s => document.querySelector(s), cs = e => getComputedStyle(e), r = e => e.getBoundingClientRect(), f = q('[data-gp-flat]');
-                  return {covers: document.querySelectorAll('.cover, #cover').length, box: !!(f && f.querySelector('[data-g-title]')), label: f ? f.querySelector('.gp-flat-l').textContent : null,
-                    bg: f ? cs(f).backgroundColor : null, text: f ? f.textContent : '', left: f ? r(f).left : -1, bar: r(q('[data-gantt] .gt-bar, .gt-bar')).left}; })()""")
-                self.assertEqual(m["covers"], 0)
-                self.assertTrue(m["box"], "Edit has the title box")
-                self.assertEqual(m["label"], "Title")
-                self.assertEqual(m["bg"], "rgba(0, 0, 0, 0)", "no band fill")
-                self.assertNotIn("Weekly report", m["text"])
-                self.assertAlmostEqual(m["left"], m["bar"], delta=1, msg="same left edge as the toolbar")
+                self.assertEqual(self.count(".cover, #cover"), 0, "Edit: no Cover")
+                self.assertEqual(self.count("[data-gp-flat], [data-g-title]"), 0, "Edit: no title box, no flat line (the title is edited in Settings)")
 
 
 class CardsPlain(GP.Page):

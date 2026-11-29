@@ -5,7 +5,7 @@ import { useRef, useState } from "preact/hooks";
 import { data } from "../stores/report.js";
 import { change } from "../stores/changes.js";
 import { editorOn, clientOn, tabName, nameOf, requestFor, NAME_MAX } from "../gantt/ganttTab.js";
-import { NAME_REFUSED } from "./ganttWords.js";
+import { NAME_REFUSED, TITLE_REFUSED, TITLE_MAX } from "./ganttWords.js";
 import { SettingRow, focusControl } from "./SettingRow.jsx";
 import { defaultOf } from "./settingsDefaults.js";
 import { BoardSetting } from "./BoardSetting.jsx";
@@ -15,6 +15,20 @@ export function GanttSetting() {
   const [typed, setTyped] = useState(null);          // null: the box shows the name in use
   const [said, setSaid] = useState("");
   const busy = useRef(false);
+  const titleNow = (p && typeof p.gantt_title === "string" ? p.gantt_title : "");      // TD 1471: the Gantt page's own title, kept as the project's own field
+  const [title, setTitle] = useState(null);
+  const [titleSaid, setTitleSaid] = useState("");
+  const saveTitle = async () => {
+    if (title === null || busy.current) return;
+    const t = title.replace(/\s+/g, " ").trim();
+    if (Array.from(t).length > TITLE_MAX) { setTitleSaid(TITLE_REFUSED); return; }
+    setTitleSaid("");
+    if (t === titleNow) { setTitle(null); return; }
+    busy.current = true;
+    await change({ kind: "projects", op: "update", changes: { gantt_title: t }, place: "menu" }, "Title changed.");
+    busy.current = false;
+    setTitle(null);
+  };
   const shown = typed === null ? now : typed;
   const tick = (which, was, words) => async (e) => {
     const next = e.currentTarget.checked;
@@ -61,6 +75,13 @@ export function GanttSetting() {
         <input id="gantt-name" type="text" placeholder="Gantt" value={shown} maxLength={NAME_MAX + 20} aria-describedby="gantt-name-line" aria-invalid={said ? "true" : undefined}
           onInput={(e) => setTyped(e.currentTarget.value)} onBlur={save}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") { setTyped(null); setSaid(""); } }} />
+      </SettingRow>
+      <SettingRow id="gantt-title" name="Gantt title" helpId="gantt-title-line" data-gantt-title
+        help={`The Gantt page's heading, up to ${TITLE_MAX} characters. Leave it empty to use the project's name.`}
+        bad={<p class="fld-bad" role="alert" data-gantt-title-bad>{titleSaid}</p>}>
+        <input id="gantt-title" type="text" placeholder={(p && p.name) || ""} value={title === null ? titleNow : title} aria-describedby="gantt-title-line" aria-invalid={titleSaid ? "true" : undefined}
+          onInput={(e) => setTitle(e.currentTarget.value)} onBlur={saveTitle}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveTitle(); } else if (e.key === "Escape") { setTitle(null); setTitleSaid(""); } }} />
       </SettingRow>
     </section>
     <BoardSetting />      {/* row 1533: its own card under the Gantt one, on the same Reports page */}

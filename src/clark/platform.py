@@ -24,7 +24,9 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
+fcntl: Any                       # None where there is no file lock
 try:
     import fcntl               # the Mac's and Linux's file lock; there is none on Windows
 except ImportError:
@@ -566,7 +568,7 @@ def private_file(path):
 # One clark to a data folder
 
 LOCK_NAME = ".clark-lock"       # in the data folder; empty, and never written to
-_HELD_LOCKS = {}                # data folder -> the open lock file; kept open for as long as this clark runs
+_HELD_LOCKS: dict[str, Any] = {}                # data folder -> the open lock file; kept open for as long as this clark runs
 
 
 def already_open(folder, restoring=False):

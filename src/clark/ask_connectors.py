@@ -11,6 +11,7 @@ starts programs (`platform.run_stoppable`). The runner is injected, so the parsi
 import re
 import threading
 import time
+from typing import Any
 
 from clark import ask_claude, platform
 
@@ -114,7 +115,7 @@ def list_fresh(run=None):
     return True, out
 
 
-_cache = {"at": None, "value": []}
+_cache: dict[str, Any] = {"at": None, "value": []}
 _lock = threading.Lock()
 
 
