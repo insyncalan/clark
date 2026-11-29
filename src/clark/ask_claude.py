@@ -663,6 +663,7 @@ class ClaudeCommand(ask.Provider):
         self.last_used = ""
         self.last_line = None
         self.last_tokens = None
+        raw = out                                  # row 1744: limit_reached and model_unavailable read the whole stream, before any reduction to the result line
         if screened and status == "ok":
             names = part_of()
             good, line, result = ask_connector_stream.inspect(out, {names[c] for c in connectors if c in names})
@@ -676,9 +677,9 @@ class ClaudeCommand(ask.Provider):
             out = result
         elif status == "ok":
             out = result_of(out)                   # row 1744: the plain run streams too; its answer is the result event, read as before
-        if status in ("ok", "failed") and limit_reached(out):
+        if status in ("ok", "failed") and limit_reached(out if screened else raw):          # screened: out is already the result by design
             return limit_failure(model)
-        if status in ("ok", "failed") and model is not None and model_unavailable(out):
+        if status in ("ok", "failed") and model is not None and model_unavailable(out if screened else raw):
             return ask.Failure(MODEL_UNAVAILABLE)
         if status == "stopped":
             return ask.Failure(ask.STOPPED)

@@ -108,6 +108,14 @@ class Limits(Fake):
             self.assertEqual(len(runs), 1, "no second run on another model")
             self.assertEqual(runs[0]["args"][runs[0]["args"].index("--model") + 1], "opus")
 
+    def test_a_rejected_limit_event_is_a_limit_even_when_a_good_result_line_follows_1744(self):
+        lines = [json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}}),
+                 json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "hi"}]}}),
+                 result("hi")]
+        self.limited("\n".join(lines))
+        got = self.provider.ask(self.request(), "opus")
+        self.assertIsInstance(got, ac.LimitReached)
+
     def test_a_failed_exit_with_a_limit_stream_is_still_a_limit(self):
         self.assertTrue(ac.limit_reached(LIMIT_LINES.encode("utf-8")))
 
@@ -155,6 +163,11 @@ class ModelGone(Fake):
         got = self.provider.ask(self.request(), "fable")
         self.assertEqual(got, ask.Failure(ac.MODEL_UNAVAILABLE))
         self.assertEqual(len([c for c in self.calls() if "--print" in c["args"]]), 1)
+
+    def test_a_model_gone_result_after_stream_events_is_still_model_unavailable_1744(self):
+        lines = [json.dumps({"type": "system", "subtype": "init", "tools": [], "model": "m"}), ALLOWED_EVENT, MODEL_GONE]
+        self.put("reply", "\n".join(lines))
+        self.assertEqual(self.provider.ask(self.request(), "fable"), ask.Failure(ac.MODEL_UNAVAILABLE))
 
     def test_an_answer_that_only_mentions_a_model_is_still_an_answer(self):
         ok = json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "The selected model is fine."})

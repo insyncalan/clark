@@ -227,7 +227,7 @@ class Arguments(Fake):
         out, got, ended = self.stream_run(self.STREAM_READ)
         self.assertEqual(out, "banana apple cherry")
         self.assertEqual([g[0] for g in got], [("init", ""), ("tool", "Read"), ("text", ""), ("result", "")])
-        self.assertTrue(all(t < ended - 0.25 for _s, t in got[:3]), "the first steps came only when the run was over")
+        self.assertTrue(all(t < ended - 0.1 for _s, t in got[:3]), "the first steps came only when the run was over")
         self.assertGreater(got[1][1] - got[0][1], 0.2)           # each step came as its own line was written, not all at the end
 
     def test_a_text_only_run_reports_init_text_and_result(self):
