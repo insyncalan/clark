@@ -529,7 +529,7 @@ export function AskPanel() {
           return (
             <>
               <ol class="ask-stages" id="ask-stages">
-                {rows.map((s) => <li key={s.id} data-stage={s.id} data-state={s.state}><span class="ask-stage-mark" aria-hidden="true">{s.state === W.STATE_DONE ? W.TICK : s.state === W.STATE_WORKING ? W.MOVING : ""}</span> <span class="ask-stage-name">{s.name}</span> <span class="ask-stage-state">{s.state}</span></li>)}
+                {rows.map((s) => <li key={s.id} data-stage={s.id} data-state={s.state}><span class="ask-stage-mark" aria-hidden="true">{s.state === W.STATE_DONE ? W.TICK : s.state === W.STATE_WORKING ? W.MOVING : ""}</span> <span class="ask-stage-name">{s.name}</span> <span class="ask-stage-dot" aria-hidden="true">·</span> <span class="ask-stage-state">{s.state}</span></li>)}
               </ol>
               <span class="ask-sr" role="status" aria-live="polite">{P.announce(rows)}</span>
             </>

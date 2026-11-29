@@ -117,6 +117,14 @@ class TickedList(unittest.TestCase):
         self.assertNotIn("aria-hidden=\"true\">{s.name", block)
         self.assertEqual(node("console.log(JSON.stringify([W.STATE_WAITING, W.STATE_WORKING, W.STATE_DONE]));"), ["waiting", "in progress", "done"])
 
+    def test_each_tick_row_keeps_the_dot_before_the_state_word_as_a_real_character_1400_and_900(self):
+        block = re.search(r'<ol class="ask-stages".*?</ol>', PANEL, re.S).group(0)
+        self.assertRegex(block, r'<span class="ask-stage-dot" aria-hidden="true">\u00b7</span> <span class="ask-stage-state">',
+                         "a middle dot span, hidden from readers, sits right before the state word; the same markup at 1400 and 900")
+        self.assertLess(block.index("ask-stage-name"), block.index("ask-stage-dot"))
+        self.assertNotIn("::before", CSS[CSS.index(".ask-stages {"):CSS.index("@keyframes ask-stage-pulse")], "the dot is text, not generated content")
+        self.assertNotIn("00b7", CSS)
+
 
 if __name__ == "__main__":
     unittest.main()
