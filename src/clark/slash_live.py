@@ -21,19 +21,23 @@ from clark import ask, ask_data, platform, publish
 
 LOG = logging.getLogger("clark.ai")
 FIELDS = {"project", "text", "items"}
+OPTIONAL = {"sections"}          # row 1610: the ids of the report sections picked (their text, as ask_data.section_passages reads it)
 ITEM_ID = re.compile(r"[A-Z][A-Z0-9]{2,6}-[A-Z]{1,3}-\d{1,6}")
 BAD = "That request could not be read. Nothing was sent. Reload the page and try again."
 NO_ITEMS = "Nothing was sent. None of the picked work items could be read."
 
 
 def read_body(body):
-    """(project, text, items) or None for a body of the wrong shape."""
-    if not isinstance(body, dict) or set(body) != FIELDS or not isinstance(body["project"], str) or not isinstance(body["text"], str):
+    """(project, text, items, sections) or None for a body of the wrong shape. At least one work item or one section is picked."""
+    if not isinstance(body, dict) or not FIELDS <= set(body) <= FIELDS | OPTIONAL or not isinstance(body["project"], str) or not isinstance(body["text"], str):
         return None
-    items = body["items"]
-    if not isinstance(items, list) or not items or not all(isinstance(i, str) and ITEM_ID.fullmatch(i) for i in items):
+    items, sections = body["items"], body.get("sections", [])
+    for picked_ids in (items, sections):
+        if not isinstance(picked_ids, list) or not all(isinstance(i, str) and ITEM_ID.fullmatch(i) for i in picked_ids):
+            return None
+    if not items and not sections:
         return None
-    return body["project"], body["text"], tuple(dict.fromkeys(items))
+    return body["project"], body["text"], tuple(dict.fromkeys(items)), tuple(dict.fromkeys(sections))
 
 
 def picked(passages, items):
@@ -54,7 +58,7 @@ def live(ai, body):
     got = read_body(body)
     if got is None:
         return 400, ai.fail("bad_request")
-    code, text, items = got
+    code, text, items, sections = got
     svc = ai.ask_service
     if not isinstance(code, str) or not re.fullmatch(r"[A-Z][A-Z0-9]{2,6}", code):
         return 400, ai.fail("bad_request")
@@ -80,18 +84,22 @@ def live(ai, body):
             if row is None or row.get("archived"):
                 return 404, ai.fail("bad_request")
             try:
-                data = ask_data.project_data(store, code, " ".join(items), ask.BUDGET, limit=10 ** 6)
+                data = ask_data.project_data(store, code, " ".join(items), ask.BUDGET, limit=10 ** 6) if items else None
+                sdata = ask_data.section_passages(store, code, sections) if sections else None
             except publish.PublishError:
                 return 404, ai.fail("bad_request")
         finally:
             store.close()
-    chosen = picked(data.passages, items)
+    chosen = picked(data.passages, items) if data else []
+    if sdata:
+        chosen += list(sdata.passages)
+    left_secret = (data.secret if data else 0) + (sdata.secret if sdata else 0)
     safe = [p for p in chosen if not ask._secret(p.text)]      # a picked line that looks like a key is left out, as ask leaves out a passage
     if not safe:
         LOG.info("live test sent nothing: items=%d read=%d", len(items), len(chosen))
-        return 400, ai.fail("secret", None) if len(chosen) > len(safe) or data.secret else ai.fail("bad_request", NO_ITEMS)
+        return 400, ai.fail("secret", None) if len(chosen) > len(safe) or left_secret else ai.fail("bad_request", NO_ITEMS)
     try:
-        request = ask.build_request(text, safe, today=data.today)
+        request = ask.build_request(text, safe, today=data.today if data else "")
     except ask.AskRefused as e:
         return 400, ai.fail("refused", str(e))
     with ai.guard:
@@ -102,7 +110,7 @@ def live(ai, body):
         if not svc.enabled() or svc.project_off(code):         # the switch again, just before anything leaves
             return 409, ai.fail("off")
         LOG.info("live test project=%s items=%d length=%d", code, len(request.passages), len(text))
-        facts = data.facts
+        facts = data.facts if data else {}
         reply = ask.ask_provider(ai.provider, replace(request, owner=ai.owner, cancel=ai.stopped), codes=(code,), exists=lambda ref: ref in facts,
                                  facts=lambda ref: facts.get(ref))
         stopped = ai.stopped.is_set()
