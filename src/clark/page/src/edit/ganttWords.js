@@ -30,6 +30,8 @@ import { EXAMPLE_DATE } from "../gantt/logic/ganttWords.js";
 import { NAME_MAX } from "../gantt/ganttTab.js";
 import { sayings } from "../stores/report.js";
 
+export const TITLE_MAX = 120;      // the store's own limit (schema.sql gantt_title)
+export const TITLE_REFUSED = `Give the page a title of at most ${TITLE_MAX} characters, or leave it empty for the project's name. Nothing was changed.`;
 export const NAME_REFUSED = `Give the tab a name of 1 to ${NAME_MAX} characters. Nothing was changed.`;
 
 const SAID = new Set([

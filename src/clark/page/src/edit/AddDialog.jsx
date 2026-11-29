@@ -9,6 +9,7 @@ import { ADD_SECTION_EVENT } from "./addDialog.js";
 import { inertBehind } from "./modalLayers.js";
 import { addFromTemplate } from "./actions.js";
 import { Icon } from "../components/Icon.jsx";
+import { metricsOffered } from "../templates/figures.js";
 import { classicTheme } from "../components/Contents.jsx";
 import { KINDS, RECENT, MESSAGES, SKETCHES, CLASSIC_SKETCHES, list, counts, find, available, besideState, remember, fitWords, fitList, noMatch } from "../logic/templates.js";
 
@@ -25,6 +26,12 @@ const readRecent = () => { try { const v = JSON.parse(localStorage.getItem(STORE
 const writeRecent = (v) => { try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch (e) { /* no storage: the box works without it */ } };
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Row 1337: a live figure is promised only while a section it counts is there (as Edit offers, figures.js metricsOffered); a new project has none.
+function holdsOf(t) {
+  const none = t.kind === "figures" && !metricsOffered(data.value).length;
+  return none ? t.holds.map((h) => (h === "Figure · live" ? "Figure · typed" : h)) : t.holds;
+}
 
 export function AddDialog() {
   const [open, setOpen] = useState(null);                           // null, or { after, opener }
@@ -182,7 +189,7 @@ function Box({ after, opener, onClose }) {
                 <p>{current.description}</p>
                 {current.more ? <p class="ad-more">{current.more}</p> : null}
                 <p class="ad-lbl">Holds</p>
-                <ul class="ad-els">{current.holds.map((h, i) => <li key={i}>{h}</li>)}</ul>
+                <ul class="ad-els">{holdsOf(current).map((h, i) => <li key={i}>{h}</li>)}</ul>
                 <p class="muted">{fitWords(current)}</p>
                 <button type="button" class="ad-help" data-help="ref-section-templates" onClick={() => help("ref-section-templates")}>See every template explained in Help</button>
                 {canPlace ? null : <p class="muted ad-later-prev" id="ad-later-prev">{MESSAGES.later}</p>}

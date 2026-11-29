@@ -206,7 +206,8 @@ class Counted(unittest.TestCase):
 
 
 class FakeCommand:
-    """Stands in for the Claude command: each answer is the command's own JSON result, read with the real read_answer and read_tokens, and the
+    """Stands in for the Claude command: its output is the stream of events (row 1744; one event per line, a lone result line is enough), the answer is
+    the result event, read with the real result_of, read_answer and read_tokens, and the
     count is kept in `last_tokens` as ClaudeCommand.ask does. No `last_tokens` is set by the test."""
     provider = ac.PROVIDER
     models = ("sonnet",)
@@ -219,10 +220,11 @@ class FakeCommand:
 
     def ask(self, request, model=None, prefer=False):
         self.last_tokens = None
-        reply = ac.read_answer(self.out)
+        out = ac.result_of(self.out)
+        reply = ac.read_answer(out)
         if reply is None:
             return ask.Failure("No answer.")
-        self.last_tokens = ac.read_tokens(self.out)
+        self.last_tokens = ac.read_tokens(out)
         return reply
 
     def stop(self, owner=None):

@@ -169,7 +169,7 @@ class Layering(unittest.TestCase):
         self.assertNotIn("--weight-medium); }\n.btn, .seg", plain)
 
     def test_the_classic_block_is_the_end_of_rules_and_reaches_the_page(self):
-        rules = (FOLDER / "rules.css").read_text(encoding="utf-8")
+        rules = ((FOLDER / "rules.css").read_text(encoding="utf-8") + (FOLDER / "rules-1b.css").read_text(encoding="utf-8"))
         lines = rules.rstrip("\n").split("\n")
         start = next(i for i, l in enumerate(lines) if l.startswith("/* Row 1319"))
         end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("/* Row ")), len(lines))

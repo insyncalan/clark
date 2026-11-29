@@ -44,7 +44,7 @@ class Sheets(unittest.TestCase):
         # Only ours (two classes, in rules-2.css, layered after shell.css) may set it; the title span is contenteditable="plaintext-only",
         # for which Chrome itself turns the computed value of nowrap into pre (still no wrap), so the browser test accepts both.
         sheets = [SHELL, (ROOT / "src" / "clark" / "page" / "src" / "edit" / "edit.css").read_text(encoding="utf-8"),
-                  (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8"), RULES2]
+                  ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8")), RULES2]
         hits = []
         for css in sheets:
             for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):

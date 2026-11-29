@@ -265,6 +265,23 @@ class View(unittest.TestCase):
             self.js(f"G.mount({json.dumps({'id': 'ABC-S-001', 'type': 'gallery', 'content': {'pictures': [{'image': bad, 'caption': 'Fictional'}]}})})")
             self.assertEqual(self.js("document.querySelectorAll('img, figure, button').length"), 0, bad)
 
+    def test_the_large_view_is_at_most_min_1100px_92vw_wide_and_the_caption_is_white(self):
+        """AP14 (regression pin: the code was already built): the large view is no wider than min(1100px, 92vw) and its caption is white."""
+        for width in (1400, 900):
+            for theme in ("light", "dark"):
+                with self.subTest(f"{width} {theme}"):
+                    self.draw(pictures(1, caps=(0,), size=(1600, 900)), width, theme)
+                    self.js("document.querySelector('.tpl-gal-open').click()")
+                    self.assertTrue(wait(lambda: self.js("!!document.querySelector('dialog.tpl-gal-large[open]')")))
+                    v = self.js("""(function(){var i=document.querySelector('.tpl-gal-large-in'),p=i.querySelector('p');
+                      return [getComputedStyle(i).maxWidth, i.getBoundingClientRect().width, innerWidth, getComputedStyle(p).color, p.textContent]})()""")
+                    self.assertEqual(v[0], f"{min(1100, v[2] * 0.92):g}px")
+                    self.assertLessEqual(v[1], min(1100, v[2] * 0.92) + 0.5)
+                    self.assertEqual(v[3], "rgb(255, 255, 255)")
+                    self.assertEqual(v[4], "Fictional caption 1")
+                    self.js("document.querySelector('.tpl-gal-x').click()")
+                    self.assertTrue(wait(lambda: not self.js("!!document.querySelector('dialog.tpl-gal-large[open]')")))
+
     def key(self, name, code):
         for kind in ("keyDown", "keyUp"):
             self.cdp.call("Input.dispatchKeyEvent", {"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": code, **({"text": "\r"} if name == "Enter" and kind == "keyDown" else {})}, self.sid)

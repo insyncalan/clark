@@ -18,7 +18,7 @@ import _testpage as testpage
 from clark import page, theme
 
 NAME = "prototype-2.0"
-RULES = (ROOT / "src" / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8")
+RULES = ((ROOT / "src" / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / NAME / "rules-1b.css").read_text(encoding="utf-8"))
 M1305 = "/* Row 1305"
 # the block runs to the next Row comment, whichever row that is (later rows land after it)
 PART_1305 = RULES[RULES.index(M1305):RULES.index("/* Row ", RULES.index(M1305) + 1)]

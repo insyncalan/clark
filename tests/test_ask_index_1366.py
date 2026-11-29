@@ -303,6 +303,45 @@ class QuestionNeedsNoPassages(RouteBase):
             self.assertNotIn("longer.txt", sent, index_path)
             self.assertNotIn("longer.txt", self.ask("and who owns it?"), "control: with no earlier turn the ID is not known")
 
+    def test_an_id_only_follow_up_sends_only_passages_with_an_id_of_the_last_four_turns(self):
+        """Row 1537 AP6: a follow-up that names no ID sends the passage of an ID named in the last four turns, nothing for an ID older than four turns,
+        and never a passage that holds only a piece of the ID (abc, 012); on the index path and on the direct folder-read path (the message path)."""
+        (self.box / "whole.txt").write_text("Item ABC-R-012 is the open one.", encoding="utf-8")
+        (self.box / "piece.txt").write_text("The abc plan runs 012 times.", encoding="utf-8")
+        (self.box / "old.txt").write_text("Item ABC-R-099 is the old one.", encoding="utf-8")
+        self.ix.start("ABC", [str(self.box)])
+        self.assertTrue(self.ix.wait_idle(20))
+        filler = [{"role": "user", "text": "and then?"}, {"role": "assistant", "text": "Nothing more."}]
+        recent = [{"role": "user", "text": "What is ABC-R-012?"}, {"role": "assistant", "text": "It is open."}] + filler
+        older = [{"role": "user", "text": "What is ABC-R-099?"}, {"role": "assistant", "text": "It is old."}] + filler + filler
+        for index_path in (True, False):
+            if not index_path:
+                self.service.indexer = None
+            sent = self.ask("and who owns it?", recent[-4:])
+            self.assertIn("whole.txt", sent, index_path)
+            self.assertNotIn("piece.txt", sent, f"{index_path}: a piece of the ID is not the ID")
+            self.assertNotIn("old.txt", sent, index_path)
+            sent = self.ask("and who owns it?", older)
+            self.assertNotIn("old.txt", sent, f"{index_path}: ABC-R-099 is in turn 1 of 6, older than the last four")
+            self.assertNotIn("whole.txt", sent, index_path)
+            self.assertNotIn("piece.txt", sent, index_path)
+
+    def test_a_piece_only_passage_is_not_sent_for_an_id_of_an_earlier_turn(self):
+        """Row 1537 AP6: with the ID only in an earlier turn, a file holding only "abc" or only "012" is not sent, on both read paths."""
+        (self.box / "whole.txt").write_text("Item ABC-R-012 is the open one.", encoding="utf-8")
+        (self.box / "abc.txt").write_text("The abc plan is old.", encoding="utf-8")
+        (self.box / "num.txt").write_text("It happened 012 times.", encoding="utf-8")
+        self.ix.start("ABC", [str(self.box)])
+        self.assertTrue(self.ix.wait_idle(20))
+        earlier = [{"role": "user", "text": "What is ABC-R-012?"}, {"role": "assistant", "text": "ABC-R-012 is open."}]
+        for index_path in (True, False):
+            if not index_path:
+                self.service.indexer = None
+            sent = self.ask("and who owns it?", earlier)
+            self.assertIn("whole.txt", sent, index_path)
+            self.assertNotIn("abc.txt", sent, index_path)
+            self.assertNotIn("num.txt", sent, index_path)
+
     def test_a_pictures_text_is_treated_like_a_text_files_passage_and_the_picture_never_is_sent(self):
         """Row 1616 AP1 (the first-run and Help sentence): text found in a picture in the folders is a passage like the text of a .txt file with the same words:
         sent for a question that matches, not otherwise; the picture file's own bytes are never sent."""
