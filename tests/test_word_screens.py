@@ -101,6 +101,11 @@ class Screens(unittest.TestCase):
         """'' once the import box is gone, else its text (the state a failed wait reports; one read, no wait)."""
         return p.js(self.DIALOG_STATE)
 
+    def preview_ready(self, p, what="the preview"):
+        """Row 1718: wait until the preview is shown AND the page has put focus on Add (it does so in an effect after the plan renders); an Enter sent before that goes nowhere. By state, no fixed sleep."""
+        p.until("!!document.querySelector('#word-import-dialog [data-add]')", what)
+        p.until("!!document.activeElement && document.activeElement.matches('#word-import-dialog [data-add]')", "focus is on Add")
+
     def dialog_closed(self, p, what, seconds=30):
         """Wait (by state, polling, no fixed sleep) until the import box is gone; on a timeout the message names `what` and the box's state."""
         if not wait(lambda: not self.dialog_state(p), seconds):
@@ -641,7 +646,7 @@ class Import(Screens):
             before = self.counts()
             self.open_import(p)
             self.read_it(p)
-            p.until("!!document.querySelector('#word-import-dialog [data-add]')", "the preview")
+            self.preview_ready(p)
             p.key("Enter", code="Enter", vk=13)                          # Enter in the box is the Add button
             self.dialog_closed(p, "added")
             self.assertEqual(self.sent[1][1]["accept"], "all")
@@ -650,6 +655,24 @@ class Import(Screens):
             p.js("document.querySelector('.toast [data-undo]').click()")
             p.until("/Undone/.test(document.querySelector('.toast .toast-text').textContent)", "undone")
             self.assertEqual(self.counts(), before)
+
+    def test_enter_before_focus_is_on_add_adds_nothing_and_preview_ready_waits_for_the_focus(self):
+        """Row 1718: the cause of the CI failure. Enter does nothing while focus is off Add (the page moves it there after the plan renders), so the tests wait for that focus.
+        Mutant: preview_ready drops its focus wait, or the page stops focusing Add: red."""
+        with chrome() as cdp:
+            self.start()
+            p = self.page(cdp, edit=True)
+            self.open_import(p)
+            self.read_it(p)
+            self.preview_ready(p)
+            p.js("document.activeElement.blur()")
+            self.assertFalse(p.js("document.activeElement.hasAttribute('data-add')"), "focus is off Add")
+            p.key("Enter", code="Enter", vk=13)
+            self.assertTrue(p.js("!!document.querySelector('#word-import-dialog [data-add]')"), "Enter with focus off Add leaves the preview open")
+            self.assertEqual(len(self.sent), 1, "and sends nothing to add")
+            p.js("document.querySelector('#word-import-dialog [data-add]').focus()")
+            p.key("Enter", code="Enter", vk=13)
+            self.dialog_closed(p, "added once focus is on Add")
 
     def test_dialog_state_helper_adds_no_wait_and_no_skip(self):
         class Fake:
@@ -767,7 +790,7 @@ class Import(Screens):
             p = self.page(cdp, edit=True)
             self.open_import(p)
             self.read_it(p)
-            p.until("!!document.querySelector('#word-import-dialog [data-add]')", "the preview")
+            self.preview_ready(p)
             p.key("Enter", code="Enter", vk=13)
             p.until("!document.querySelector('#word-import-dialog')", "added")
             self.open_import(p)
@@ -862,8 +885,7 @@ class Import(Screens):
             self.assertEqual(self.focus_is(p), "profile-btn")
             self.open_import(p)
             self.read_it(p)
-            p.until("!!document.querySelector('#word-import-dialog [data-add]')", "the preview")
-            self.assertTrue(p.js("document.activeElement.hasAttribute('data-add')"), "focus is on Add")
+            self.preview_ready(p)
             p.js("document.querySelector('.wi-item input[data-n=\"1\"]').focus()")
             p.key(" ", code="Space", vk=32)
             p.until("document.querySelector('#word-import-dialog [data-add]').innerText === 'Add 3 items'", "Space unticks an item")
