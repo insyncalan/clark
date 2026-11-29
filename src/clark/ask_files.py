@@ -26,7 +26,7 @@ EXCEL_KIND = re.compile(r"\.(xlsx|xlsm)$", re.IGNORECASE)
 PPTX_KIND = re.compile(r"\.pptx$", re.IGNORECASE)
 OLE_HEAD = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"          # a password-protected Office file is not a zip but this container (so is an old .doc or .xls)
 ENCRYPTED_STREAM = "EncryptedPackage".encode("utf-16-le")  # only a really encrypted new-format file names this stream in its container
-WHY_EMPTY = "it has no text in it"                          # ruled words for an empty Word, Excel or PowerPoint file (Jarvis 03:52 29-11)
+WHY_EMPTY = "it has no text in it"                          # ruled words for an empty Word, Excel or PowerPoint file
 WHY_SCANNED = pdf_reader.why("scanned")                     # the approved reason for a file with no text in it
 
 
@@ -36,7 +36,18 @@ def _refuse(message):
 
 def _ole_why(raw):
     """The reason for a file that is not a zip: protected with a password only when it is really an encrypted package, else not read safely."""
-    return pdf_reader.why("encrypted") if raw.startswith(OLE_HEAD) and ENCRYPTED_STREAM in raw else pdf_reader.WHY_OTHER
+    return pdf_reader.why("encrypted") if raw.startswith(OLE_HEAD) and _names_encrypted_stream(raw) else pdf_reader.WHY_OTHER
+
+
+def _names_encrypted_stream(raw):
+    """True when a 128-byte directory entry of the container is the stream: its name, then the name's length (with the end mark) and type 2."""
+    tail = len(ENCRYPTED_STREAM) + 2
+    at = raw.find(ENCRYPTED_STREAM)
+    while at >= 0:
+        if at % 128 == 0 and raw[at + 64:at + 67] == tail.to_bytes(2, "little") + b"\2" and not raw[at + len(ENCRYPTED_STREAM):at + 64].strip(b"\0"):
+            return True
+        at = raw.find(ENCRYPTED_STREAM, at + 1)
+    return False
 
 
 def _office_lines(name, raw):
