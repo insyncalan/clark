@@ -1,4 +1,4 @@
-# Core test set: 9988 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 9996 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -866,6 +866,11 @@ break	test_ask_files_cards_1294.Changes.test_a_change_the_server_cannot_save_say
 break	test_ask_files_cards_1294.Changes.test_the_next_change_clears_the_old_error	-
 break	test_ask_files_cards_1294.Changes.test_a_refusal_with_a_code_shows_the_servers_own_words	-
 break	test_ask_files_cards_1294.Changes.test_the_switch_and_the_undo_are_disabled_while_a_change_is_out_and_a_second_change_clears_the_old_error	-
+break	test_ask_files_hostile_1415.HostileFiles.test_a_hostile_file_of_each_kind_is_refused_and_nothing_is_sent	-
+break	test_ask_files_hostile_1415.HostileFiles.test_an_old_binary_file_named_as_a_new_office_file_is_not_called_password_protected	-
+break	test_ask_files_hostile_1415.HostileFiles.test_an_unprotected_old_file_that_only_holds_the_stream_name_is_not_called_password_protected	-
+break	test_ask_files_hostile_1415.HostileFiles.test_a_really_encrypted_office_file_is_called_password_protected	-
+break	test_ask_files_hostile_1415.HostileFiles.test_a_key_inside_a_pdf_word_excel_or_pptx_refuses_the_question	-
 edge	test_ask_files_logic.Limits.test_ten_mb_exactly_is_taken_one_byte_more_is_not	-
 break	test_ask_files_logic.Limits.test_a_refused_file_does_not_stop_the_ones_after_it	-
 break	test_ask_files_logic.Limits.test_a_zero_byte_file_is_refused	-
@@ -883,6 +888,7 @@ break	test_ask_files_panel_1294.Panel.test_a_read_that_cannot_tell_keeps_the_pap
 edge	test_ask_files_panel_1294.Panel.test_the_paperclip_is_there_at_once_and_does_not_flash_before_the_answer	-
 break	test_ask_files_panel_1294.Panel.test_a_denied_answer_empties_the_chips_that_waited	-
 break	test_ask_files_panel_1294.Panel.test_the_panel_asks_nothing_while_it_has_never_been_opened	-
+break	test_ask_files_pdf_1415.AttachedPdf.test_a_pdf_over_ten_mb_is_refused_as_before	-
 break	test_ask_files_route.Files.test_a_file_with_a_password_line_is_refused_and_nothing_is_sent	-
 break	test_ask_files_route.Files.test_a_private_key_block_is_refused	-
 break	test_ask_files_route.Files.test_a_name_that_is_a_path_is_refused	-
@@ -6983,6 +6989,8 @@ break	test_report_bar.Bar.test_a_refused_week_puts_the_old_date_back_and_says_wh
 break	test_report_bar.Bar.test_the_route_refuses_a_real_day_that_is_not_a_friday	-
 break	test_report_bar.Bar.test_the_route_refuses_a_date_that_is_not_one	-
 edge	test_report_bar.HookOrder.test_no_hook_comes_after_the_early_return_null	-
+edge	test_report_editor.Modes.test_view_clicks_again_when_the_first_click_is_lost	-
+break	test_report_editor.Modes.test_view_fails_loudly_when_view_never_lands	-
 fix	test_report_editor.Modes.test_view_is_read_only	68d3de4c3
 break	test_report_editor.Modes.test_a_report_with_no_sections_shows_none_and_does_not_crash	-
 fix	test_report_editor.Sections.test_hide_is_dropped_in_view_dimmed_in_edit_and_undo_shows_it	ab7f1defb
