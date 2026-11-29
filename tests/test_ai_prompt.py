@@ -235,6 +235,10 @@ class TheRulesHoldNoNames(unittest.TestCase):
         mutated = am.SUGGEST_RULES + " Quinn Vale owns it."
         self.assertNotEqual(set(re.findall(r"\b[A-Z][A-Za-z]*\b", mutated)) - self.WORDS, set())
 
+    def test_the_request_template_add_no_facts_line_is_pinned(self):
+        line = "- Work only from the text below. Add no facts: no date, number, name, item or claim that the text doesn't hold.\n"
+        self.assertEqual(am.TEMPLATE.count(line), 1, "the request prompt's Add no facts rule changed")
+
 
 class TheNotice(unittest.TestCase):
     def test_the_notice_says_the_selection_goes_to_claude_and_counts_towards_the_plan(self):
