@@ -282,6 +282,20 @@ export const STEP_ASKING = "Asking Claude";
 export const workingFor = (secs) => `Working ${Math.max(0, Math.floor(secs))}s`;
 export const workingLine = (who, secs) => `${named(STEP_ASKING, who)} · ${workingFor(secs)}`;
 
+// Row 1419 (slice 1, Classic only): the ticked list under the working line. Each line is a stage clark itself finished, never a step inside the model.
+// The sentences and the three state words are the ones approved in the ticket (24-11 00:39). The count is a whole number
+// the server sends once the stage is done; until then the stage has no count to say.
+// Ruled 01:47: before the count is known the first line reads "Reading folders" (state "waiting"); once it is known, "Reading N passages" or "Reading 1 passage".
+export const STAGE_FOLDERS = "Reading folders";
+export const STAGE_PASSAGES = (n) => (Number.isInteger(n) && n >= 0 ? (n === 1 ? "Reading 1 passage" : `Reading ${n} passages`) : STAGE_FOLDERS);
+export const STAGE_SENDING = "Sending to Claude";
+export const STAGE_CHECKING = "Checking the answer";
+export const STATE_WAITING = "waiting";
+export const STATE_WORKING = "in progress";
+export const STATE_DONE = "done";
+export const TICK = "\u2713";            // a check mark, drawn with the word "done"
+export const MOVING = "\u2026";          // a moving mark (animated by the theme), drawn with the words "in progress"
+
 // A change an answer suggests (#47e). The before and after come from the saved data, never from the answer's words.
 export const CHANGE_HEAD = "Suggested change";
 export const NEW_HEAD = "Suggested new item";
