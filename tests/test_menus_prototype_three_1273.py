@@ -8,7 +8,7 @@ import unittest
 
 from _paths import ROOT
 
-RULES = re.sub(r"/\*.*?\*/", "", (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-2.css").read_text(encoding="utf-8"), flags=re.S)
+RULES = re.sub(r"/\*.*?\*/", "", ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8")) + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-2.css").read_text(encoding="utf-8"), flags=re.S)
 BOARD = (ROOT / "src" / "clark" / "page" / "src" / "edit" / "Board.jsx").read_text(encoding="utf-8")
 GROUP = "#viewMenuList.ddmenu"
 MOVE = '.ddmenu[aria-label^="Move "][aria-label$=" to"]'
