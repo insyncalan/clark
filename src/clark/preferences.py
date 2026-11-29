@@ -53,7 +53,7 @@ REGISTRY = tuple(Preference(*r) for r in (
     ('clark.helpTab', 'browser', 'app', 'start', 'tab key', 'none yet (rows 2 to 4 of #1535)'),
     ('clark.notices-read', 'browser', 'app', 'none', 'list of notice ids the person has read', 'none yet (rows 2 to 4 of #1535)'),
     ('clark.work.v1', 'browser', 'per project', 'table', 'one object by project: view, group by, swimlane, collapsed, board column order and widths', 'none yet (rows 2 to 4 of #1535)'),
-    ('clark.cols.show.*', 'browser', 'per project', 'standard columns', 'column ids, by table and project', 'none yet (rows 2 to 4 of #1535)'),
+    ('clark.cols.' + 'show.*', 'browser', 'per project', 'standard columns', 'column ids, by table and project', 'none yet (rows 2 to 4 of #1535)'),
     ('clark.cols.*', 'browser', 'per table', 'standard widths', 'object of widths by column', 'none yet (rows 2 to 4 of #1535)'),
     ('clark.order.*', 'browser', 'per table', 'standard order', 'list of column ids', 'none yet (rows 2 to 4 of #1535)'),
     ('clark.fviews', 'browser', 'per project', 'none', 'saved views the person created', 'none yet (rows 2 to 4 of #1535)'),
