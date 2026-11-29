@@ -1,9 +1,9 @@
-"""Row 1382 (v1.3, delta 1577): the audit workflow (.github/workflows/audit.yml) stays pinned and report only.
+"""Row 1382 (v1.3, delta 1577): the audit workflow (.github/workflows/audit.yml) stays pinned; pip-audit, bandit and ruff report only, mypy fails the run (owner decision 29-11).
 Run: python3 dev/run_tests.py test_audit_workflow_1382   (quick tier)
 
 Read as text (standard library only, no YAML library), the way tests/test_workflow.py reads tests.yml: the four tools pinned to exact versions,
-the Python minor pinned, no push trigger (hand and schedule only, never pull_request or pull_request_target), report only (the job cannot fail
-a run; each of the four commands ends in `|| true` or `--exit-zero`; the output is uploaded for 30 days), and requirements-audit.txt in the repo.
+the Python minor pinned, no push trigger (hand and schedule only, never pull_request or pull_request_target), pip-audit, bandit and ruff report only (each ends in `|| true` or `--exit-zero`), mypy fails the run (its exit code is
+kept in audit-out/mypy.rc and a last step exits with it; no job-level continue-on-error; the upload step has `if: always()`; the output is uploaded for 30 days), and requirements-audit.txt in the repo.
 The workflow file is only read here, never edited.
 """
 import re
@@ -14,7 +14,7 @@ from _paths import ROOT
 WORKFLOW = ROOT / ".github" / "workflows" / "audit.yml"
 REQUIREMENTS = ROOT / "requirements-audit.txt"
 TOOLS = ("pip-audit", "bandit", "mypy", "ruff")
-RUNS = ("pip-audit", "bandit", "ruff", "mypy")
+RUNS = ("pip-audit", "bandit", "ruff")
 
 
 def code(text):
@@ -72,16 +72,29 @@ def trigger_problems(text):
 
 
 def report_problems(text):
-    """What is wrong with the report-only rule: continue-on-error on the job, each run ends harmless, the output is uploaded for 30 days."""
+    """What is wrong with the rule: pip-audit/bandit/ruff harmless, mypy fails the run, the output is uploaded (always) for 30 days."""
     bad = []
-    if not re.search(r"^    continue-on-error: true\s*$", text, re.M):
-        bad.append("the job has no continue-on-error: true")
+    if re.search(r"^    continue-on-error:", text, re.M):
+        bad.append("the job has continue-on-error, so it can never show red")
     for tool in RUNS:
         line = next((ln for ln in text.splitlines() if re.match(rf"^\s+{re.escape(tool)}\s", ln)), None)
         if line is None:
             bad.append(f"no {tool} command")
         elif not (line.rstrip().endswith("|| true") or "--exit-zero" in line):
             bad.append(f"{tool} can fail the run: {line.strip()}")
+    line = next((ln for ln in text.splitlines() if re.search(r"\bmypy src/clark\b", ln)), None)
+    if line is None:
+        bad.append("no mypy command")
+    elif "|| true" in line or "audit-out/mypy.txt" not in line:
+        bad.append(f"mypy exit code is swallowed or its report is not written: {line.strip()}")
+    if not re.search(r"audit-out/mypy\.rc", text):
+        bad.append("the mypy exit code is not kept in audit-out/mypy.rc")
+    steps = re.split(r"^      - ", text, flags=re.M)
+    upload = next((st for st in steps if "upload-artifact@" in st), "")
+    if not re.search(r"^\s+if: always\(\)\s*$", upload, re.M):
+        bad.append("the upload step has no if: always()")
+    if not re.search(r'exit "?\$\(cat audit-out/mypy\.rc\)"?\s*$', steps[-1].strip()):
+        bad.append("the last step does not exit with the mypy exit code")
     if not re.search(r"upload-artifact@[0-9a-f]{40}", text) or not re.search(r"path: audit-out/", text) or not re.search(r"retention-days: 30\b", text):
         bad.append("the output is not uploaded from audit-out/ for 30 days")
     return bad
@@ -107,9 +120,9 @@ class Audit(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^  \w+:", on, re.M)), 2)
         self.assertNotIn("pull_request_target", self.text)
 
-    def test_the_audit_is_report_only_and_uploads_its_output(self):
+    def test_mypy_fails_the_run_and_the_output_is_still_uploaded(self):
         self.assertEqual(report_problems(self.text), [])
-        self.assertIn("continue-on-error: true", self.text)
+        self.assertNotIn("continue-on-error", self.text)
         self.assertIn("retention-days: 30", self.text)
 
     def test_requirements_audit_txt_exists_and_pins_the_two_packages(self):
@@ -125,7 +138,10 @@ class Audit(unittest.TestCase):
                 (trigger_problems, "  workflow_dispatch:", "  push:\n  workflow_dispatch:"),
                 (trigger_problems, "  workflow_dispatch:", "  pull_request_target:\n  workflow_dispatch:"),
                 (report_problems, "bandit -r src/clark -q -f txt -o audit-out/bandit.txt || true", "bandit -r src/clark -q -f txt -o audit-out/bandit.txt"),
-                (report_problems, "    continue-on-error: true", "    continue-on-error: false"),
+                (report_problems, "    timeout-minutes: 20", "    timeout-minutes: 20\n    continue-on-error: true"),
+                (report_problems, "audit-out/mypy.txt 2>&1 ||", "audit-out/mypy.txt 2>&1 || true; x ||"),
+                (report_problems, "if: always()", "if: success()"),
+                (report_problems, 'exit "$(cat audit-out/mypy.rc)"', "true"),
                 (report_problems, "retention-days: 30", "retention-days: 1")):
             with self.subTest(old=old, new=new):
                 self.assertEqual(check(self.text), [], "the real file passes")
