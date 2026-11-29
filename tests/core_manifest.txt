@@ -1,4 +1,4 @@
-# Core test set: 9985 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 9988 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -1424,6 +1424,7 @@ break	test_ask_scroll_hold.Hold.test_wheel_over_an_empty_panel_never_moves_the_p
 break	test_ask_scroll_hold.Hold.test_wheel_over_a_long_answer_at_its_top_and_bottom_never_moves_the_page	-
 break	test_ask_scroll_hold.Hold.test_keys_in_the_panel_never_move_the_page	-
 edge	test_ask_scroll_hold.Source.test_none_sets_a_sideways_containment	-
+edge	test_ask_section_text_1610.Read.test_a_sections_text_is_read_with_the_work_item_limits_and_the_store_is_unchanged	-
 break	test_ask_settings.Settings.test_asking_reads_as_off_when_the_server_cannot_say	-
 break	test_ask_settings.Settings.test_a_file_that_cannot_keep_the_switch_reads_as_off_and_turning_it_on_is_refused_in_plain_words	-
 break	test_ask_settings.Settings.test_choose_refuse_and_remove_a_folder	-
@@ -7946,6 +7947,7 @@ edge	test_slash_list_1294.ProjectTab.test_a_server_without_the_route_shows_no_no
 edge	test_slash_list_1294.Singular.test_zero_slash_commands_and_zero_actions	-
 edge	test_slash_live_1425.Live.test_a_work_item_picked_twice_is_sent_once	-
 break	test_slash_live_1425.Injection.test_a_hostile_work_item_text_makes_no_change_in_the_live_run	-
+break	test_slash_live_sections_1610.Injection.test_a_hostile_section_text_makes_no_change_in_the_live_run	-
 edge	test_slash_menu_4c_1288.Slash.test_classic_menu_has_the_filter_box_first_and_ask_ai_last_with_the_ticket_values	-
 edge	test_slash_menu_4c_1288.Slash.test_the_filter_box_shows_what_was_typed_and_the_rows_narrow	-
 edge	test_sneak_commit_words_edges.CommitWordEdges.test_each_word_alone_is_the_flag	-
@@ -8400,6 +8402,7 @@ break	test_theme_host_1269b.Classic.test_5_sections_are_numbered_and_nothing_ove
 break	test_theme_layer.ThemeReading.test_a_file_over_the_size_limit_is_refused_and_one_just_under_passes	-
 edge	test_theme_layer.ThemeReading.test_the_limit_is_128_kilobytes	-
 edge	test_theme_layer.ThemeReading.test_every_shipped_theme_file_is_under_the_limit	-
+edge	test_theme_layer.ThemeReading.test_no_shipped_theme_file_is_over_three_quarters_of_the_limit	-
 break	test_theme_layer.ThemeReading.test_a_symlinked_theme_file_is_refused	-
 edge	test_theme_layer.ThemeLayering.test_theme_alone_adds_one_block_and_no_brand_block	-
 edge	test_theme_milestones_1315.Source.test_the_block_is_exactly_these_lines	-
