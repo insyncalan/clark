@@ -18,7 +18,7 @@ from test_theme_callout_1272 import Shared
 SEC = "document.querySelector('[data-id=%s]')"
 EDIT = (SRC / "clark" / "page" / "src" / "edit" / "edit.css").read_text(encoding="utf-8")
 RULES2 = (SRC / "clark" / "themes" / "prototype-2.0" / "rules-2.css").read_text(encoding="utf-8")
-RULES = (SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+RULES = ((SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (SRC / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
 EDGE = """(() => { const probe = (c) => { const d = document.createElement('div'); d.style.cssText = 'border:1px solid ' + c; document.body.appendChild(d); const v = getComputedStyle(d).borderTopColor; d.remove(); return v; };
   const f = (s) => getComputedStyle(document.querySelector(s)).borderTopColor;
   return { title: f('[data-id=%s] .tpl-edit-callout .cb-title'), cat: f('[data-id=%s] .tpl-edit-callout .cb-in'), control: probe('var(--control-edge)'), grey: probe('var(--grey-300)') }; })()"""

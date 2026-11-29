@@ -22,7 +22,7 @@ from test_server import chrome
 PAGE_Y = "Math.round(window.scrollY)"
 MS = ".msv[data-place^=sec-] .msl-scroll"
 UC = ".ucrows"
-RULES = (SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+RULES = ((SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (SRC / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
 SHELL = (SRC / "clark" / "page" / "shell.css").read_text(encoding="utf-8")
 
 

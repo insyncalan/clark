@@ -68,7 +68,7 @@ class RulesCssTh(unittest.TestCase):
 
     def test_rules_css_th_rule_has_no_font_weight_700(self):
         import pathlib
-        css = (pathlib.Path(__file__).resolve().parent.parent / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+        css = ((pathlib.Path(__file__).resolve().parent.parent / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (pathlib.Path(__file__).resolve().parent.parent / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
         rules = [ln for ln in css.splitlines() if ln.startswith(".projects table.proj-table th {")]
         self.assertEqual(len(rules), 1, "one th rule in rules.css")
         self.assertNotIn("font-weight", rules[0])

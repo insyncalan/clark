@@ -50,7 +50,7 @@ def page_html():
             assert done.returncode == 0, done.stderr
             script = out.read_text(encoding="utf-8").replace("</script", "<\\/script")
         THEME = ROOT / "src" / "clark" / "themes" / "prototype-2.0"
-        css = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "clark" / "brand" / "tokens.css", PAGE / "shell.css", PAGE / "src" / "edit" / "edit.css", THEME / "rules.css", THEME / "rules-2.css") if p.is_file())
+        css = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "clark" / "brand" / "tokens.css", PAGE / "shell.css", PAGE / "src" / "edit" / "edit.css", THEME / "rules.css", THEME / "rules-1b.css", THEME / "rules-2.css") if p.is_file())
         _HTML["html"] = ('<!doctype html>\n<html lang="en-GB"><head><meta charset="utf-8"><title>t</title>'
                          f'<style id="theme">{css}</style></head>\n<body><script id="clark-boot" type="application/json">{{"token":"t"}}</script>'
                          f'<div id="root"></div>\n<script>{script}</script>\n</body></html>\n')
@@ -182,7 +182,7 @@ class Page(unittest.TestCase):
         self.assertEqual(self.val("(function(){ const r = document.querySelector('[data-focus-dot]').getBoundingClientRect(); return [r.width, r.height]; })()"), [28, 28])
         shared = (PAGE / "src" / "edit" / "edit.css").read_text(encoding="utf-8")
         self.assertIn(".fi-dot { position: absolute; width: 22px; height: 22px;", shared, "the Full width image dot stays 22 px")
-        rules = (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+        rules = ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
         self.assertIn(".tpl-sbs-edit-frame .fi-dot{", rules, "the 28 px dot is scoped under .tpl-sbs-")
 
     # -- names and keys --

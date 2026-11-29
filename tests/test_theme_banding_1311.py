@@ -19,7 +19,7 @@ from test_server import chrome
 
 FOLDER = ROOT / "src" / "clark" / "themes" / "prototype-2.0"
 TOKENS = (FOLDER / "tokens.css").read_text(encoding="utf-8")
-RULES = (FOLDER / "rules.css").read_text(encoding="utf-8")
+RULES = ((FOLDER / "rules.css").read_text(encoding="utf-8") + (FOLDER / "rules-1b.css").read_text(encoding="utf-8"))
 BRAND = (ROOT / "src" / "clark" / "brand" / "tokens.css").read_text(encoding="utf-8")
 LOGIC = ROOT / "src" / "clark" / "page" / "src" / "logic" / "banding.js"
 SEL = ".secs > .sec.band"

@@ -24,7 +24,7 @@ import test_use_cases_list as ucl
 
 PAGE = SRC / "clark" / "page"
 SHELL = (PAGE / "shell.css").read_text(encoding="utf-8")
-RULES = (SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")      # the Classic look; shell.css and edit.css hold none of it (Cards is unchanged)
+RULES = ((SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (SRC / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))      # the Classic look; shell.css and edit.css hold none of it (Cards is unchanged)
 TAB = (PAGE / "src" / "components" / "UseCasesTab.jsx").read_text(encoding="utf-8")
 LIST = (PAGE / "src" / "edit" / "UseCasesPage.jsx").read_text(encoding="utf-8")
 LONG = "Committed for the second quarter of the coming year once the supplier file format and the bank sign-off are agreed"

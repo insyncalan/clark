@@ -88,7 +88,7 @@ class Source(unittest.TestCase):
         self.assertIn(":root[data-theme=auto] { " + dark + " } }", two)
         tokens = (base / "tokens.css").read_text(encoding="utf-8")
         self.assertIn("--pri-high-sheet-bg: #F4DEDB; --pri-high-sheet-fg: #B3392F;", tokens)
-        self.assertNotIn("F4DEDB", (base / "rules.css").read_text(encoding="utf-8").upper())
+        self.assertNotIn("F4DEDB", ((base / "rules.css").read_text(encoding="utf-8") + (base / "rules-1b.css").read_text(encoding="utf-8")).upper())
 
 
 if __name__ == "__main__":
