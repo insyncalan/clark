@@ -6,7 +6,9 @@
 
 Around each feature area (the first word after test_ in the file name) keep: the basic path (a few tests of the feature's own
 files), the edge cases next to it, the break cases (hostile, refuse, malformed), and the test that pins each defect fix (a test
-whose lines were written by a fix commit). A test whose body is the same as an earlier one in its area is dropped. The files that
+whose lines were written by a fix commit). A test whose body is the same as an earlier one in its area is dropped. An edge test whose
+body AND data match another core test in any area is dropped too (see copy_key): the twin stays, and the twin in the file with the most
+tests is the one kept. The files that
 read every tracked file (test_no_real_names and the other ls-files readers) are pinned whole. Nothing is deleted: the nightly and
 the release cut run every test; dropping --core is the rollback.
 
@@ -16,6 +18,7 @@ else -).
 """
 import argparse
 import ast
+import builtins
 import collections
 import concurrent.futures
 import functools
@@ -50,7 +53,7 @@ class TooMany(Exception):
     pass
 
 
-class T(collections.namedtuple("T", "file id area ticket hash line end hostile")):
+class T(collections.namedtuple("T", "file id area ticket hash line end hostile key", defaults=(None,))):
     pass
 
 
@@ -85,27 +88,179 @@ def is_ticket(module):
     return bool(re.search(r"\d{3,}|row|_pr\d", module))
 
 
+BUILTINS = set(dir(builtins))
+DEPTH = 4
+
+
+def _md5(text):
+    return hashlib.md5(text.encode()).hexdigest()
+
+
+class _Mod:
+    """One test file read for copy_key: its module-level definitions and its classes."""
+
+    def __init__(self, tests_dir, name):
+        self.dir, self.name = tests_dir, name
+        path = Path(tests_dir) / f"{name}.py"
+        self.text = path.read_text(encoding="utf-8")
+        self.tree = ast.parse(self.text)
+        self.classes = {n.name: n for n in ast.walk(self.tree) if isinstance(n, ast.ClassDef)}
+        self.defs = collections.defaultdict(list)       # module-level name -> definitions (nodes)
+        for n in self.tree.body:
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+                self.defs[n.name].append(n)
+            elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+                for tg in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                    for x in ast.walk(tg):
+                        if isinstance(x, ast.Name):
+                            self.defs[x.id].append(n)
+            elif isinstance(n, (ast.Import, ast.ImportFrom)):
+                for a in n.names:
+                    self.defs[(a.asname or a.name).split(".")[0]].append(n)
+
+
+class Copies:
+    """copy_key for the tests of one folder: what a test body reads, so that two bodies count as one test only when both the code and
+    the data are the same. Names are resolved from the files themselves, never run."""
+
+    def __init__(self, tests_dir):
+        self.dir = str(tests_dir)
+        self.mods, self.memo = {}, {}
+
+    def mod(self, name):
+        if name not in self.mods:
+            ok = (Path(self.dir) / f"{name}.py").is_file()
+            self.mods[name] = _Mod(self.dir, name) if ok else None
+        return self.mods[name]
+
+    def refs(self, node, skip=()):
+        """(global names, self attributes) a function or assignment reads that it does not bind itself."""
+        local, names, attrs = set(skip), set(), set()
+        for x in ast.walk(node):
+            if isinstance(x, ast.arg):
+                local.add(x.arg)
+            elif isinstance(x, ast.Name) and isinstance(x.ctx, (ast.Store, ast.Del)):
+                local.add(x.id)
+        for x in ast.walk(node):
+            if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load) and x.id not in local and x.id not in BUILTINS:
+                names.add(x.id)
+            elif isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in ("self", "cls"):
+                attrs.add(x.attr)
+        return names, attrs
+
+    def name_sig(self, mod, name, depth):
+        """What a module-level name is: the dumps of its definitions (and what they read), an import followed into another test file."""
+        key = (mod.name, name, depth)
+        if key in self.memo:
+            return self.memo[key]
+        self.memo[key] = ("cycle", name)
+        out = []
+        for d in mod.defs.get(name, []):
+            if isinstance(d, ast.ImportFrom) and d.module and d.level == 0 and self.mod(d.module):
+                real = next(a.name for a in d.names if (a.asname or a.name) == name)
+                out.append(self.name_sig(self.mod(d.module), real, depth))
+            elif isinstance(d, (ast.Import, ast.ImportFrom)):
+                out.append(("import", getattr(d, "module", None), name))
+            else:
+                out.append(self.node_sig(mod, d, None, depth))
+        sig = _md5(repr(out)) if out else "unresolved " + name
+        self.memo[key] = sig
+        return sig
+
+    def node_sig(self, mod, node, cls, depth):
+        k = ("node", id(node), id(cls), depth)
+        if k not in self.memo:
+            dump = ast.dump(node)
+            if depth <= 0 or isinstance(node, ast.ClassDef):
+                self.memo[k] = _md5(dump)
+            else:
+                names, attrs = self.refs(node)
+                parts = [self.name_sig(mod, n, depth - 1) for n in sorted(names)]
+                parts += [self.attr_sig(mod, cls, a, depth - 1) for a in sorted(attrs)] if cls is not None else []
+                self.memo[k] = _md5(dump + repr(parts))
+        return self.memo[k]
+
+    def members(self, cls):
+        """attr -> the nodes that give a class that attribute: a method, a class attribute, or a `self.attr = ...` anywhere in it."""
+        k = ("members", id(cls))
+        if k not in self.memo:
+            out = collections.defaultdict(list)
+            for n in cls.body:
+                if isinstance(n, ast.FunctionDef):
+                    out[n.name].append(n)
+                elif isinstance(n, ast.Assign):
+                    for t in n.targets:
+                        if isinstance(t, ast.Name):
+                            out[t.id].append(n)
+            for x in ast.walk(cls):
+                if isinstance(x, ast.Assign):
+                    for t in x.targets:
+                        if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self":
+                            out[t.attr].append(x)
+            self.memo[k] = out
+        return self.memo[k]
+
+    def attr_sig(self, mod, cls, attr, depth):
+        """What self.attr is for a class: its members of that name, and those of its bases (followed into other test files)."""
+        k = ("attr", id(cls), attr, depth)
+        if k not in self.memo:
+            self.memo[k] = "cycle"
+            found = [self.node_sig(mod, n, cls, depth) for n in self.members(cls)[attr]]
+            for b in cls.bases:
+                base = self.class_of(mod, _base_name(b))
+                if base:
+                    found.append(self.attr_sig(base[0], base[1], attr, depth))
+            self.memo[k] = _md5(repr(found)) if found else "inherited " + attr
+        return self.memo[k]
+
+    def class_of(self, mod, name):
+        """(module, ClassDef) a base-class name stands for in this file, following an import into another test file."""
+        if name in mod.classes:
+            return mod, mod.classes[name]
+        for d in mod.defs.get(name, []):
+            if isinstance(d, ast.ImportFrom) and d.module and d.level == 0 and self.mod(d.module):
+                return self.class_of(self.mod(d.module), next(a.name for a in d.names if (a.asname or a.name) == name))
+        return None
+
+    def key(self, mod, cls, fn):
+        """None for a small body; else the md5 of the normalised body plus the signature of the data it reads."""
+        body = list(fn.body)
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+            body = body[1:]
+        if not body:
+            return None
+        if len(body) < 2 and len(ast.get_source_segment(mod.text, body[0]) or "") <= 60:
+            return None
+        code = ast.dump(ast.Module(body=body, type_ignores=[])) + ast.dump(ast.List(elts=fn.decorator_list, ctx=ast.Load())) \
+            + ast.dump(fn.args)
+        names, attrs = self.refs(ast.Module(body=body, type_ignores=[]), skip={a.arg for a in fn.args.args})
+        data = [self.name_sig(mod, n, DEPTH) for n in sorted(names)] + [self.attr_sig(mod, cls, a, DEPTH) for a in sorted(attrs)]
+        return hashlib.md5((code + repr(data)).encode()).hexdigest()
+
+
 @functools.lru_cache(maxsize=None)
 def _all(tests_dir):
     out = []
+    copies = Copies(tests_dir)
     for p in sorted(Path(tests_dir).glob("test_*.py")):
         text = p.read_text(encoding="utf-8")
         lines = text.splitlines()
         tree = ast.parse(text)
         mod = p.stem
         classes = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
+        me = copies.mod(mod)
 
-        def walk(body, prefix):
+        def walk(body, prefix, cls=None):
             for n in body:
                 if isinstance(n, ast.ClassDef):
                     if is_testcase(n, classes):
-                        walk(n.body, prefix + [n.name])
+                        walk(n.body, prefix + [n.name], n)
                 elif isinstance(n, ast.FunctionDef) and n.name.startswith("test") and prefix:
                     first = n.body[0].lineno
                     same = "\n".join(x.strip() for x in lines[first - 1:n.end_lineno] if x.strip())
                     digest = hashlib.md5(same.encode()).hexdigest()
                     out.append(T(mod, ".".join([mod] + prefix + [n.name]), area_of(mod), is_ticket(mod), digest,
-                                 n.lineno, n.end_lineno, "hostile" in mod))
+                                 n.lineno, n.end_lineno, "hostile" in mod, copies.key(me, cls, n) if cls else None))
         walk(tree.body, [])
     return tuple(out)
 
@@ -146,6 +301,25 @@ def is_broad_edge(t):
     return t.area in FOCUS and bool(set(_words(t.id)) & BROAD_EDGE)
 
 
+def drop_edge_copies(tests, tier):
+    """Edge tests that are a copy (same body, same data, any area) of another core test leave `tier`; the twin stays. A twin of any
+    other tier always stays. Among edge twins only, the one in the file with the most tests stays (the later id on a tie)."""
+    groups = collections.defaultdict(list)
+    size = collections.Counter(t.file for t in tests)
+    for t in tests:
+        if t.key and t.id in tier:
+            groups[t.key].append(t)
+    for group in groups.values():
+        edges = [t for t in group if tier[t.id] == "edge"]
+        if len(group) < 2 or not edges:
+            continue
+        if len(edges) == len(group):
+            keep = max(enumerate(group), key=lambda p: (size[p[1].file], p[0]))[1]
+            edges = [t for t in edges if t is not keep]
+        for t in edges:
+            del tier[t.id]
+
+
 def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
     """The core rows for these tests; fixes maps test id -> commit. Raises TooMany when pins and fixes alone pass the cap."""
     tier, ref, seen, unique = {}, {}, set(), []
@@ -171,6 +345,7 @@ def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
         feature = [t for t in ts if not t.ticket] or ts
         for t in feature[:max(per_area, FOCUS_BASIC) if area in FOCUS and per_area else per_area]:
             tier[t.id] = "basic"
+    drop_edge_copies(tests, tier)
     for dropping in ("edge", "break"):
         if len(tier) <= cap:
             break

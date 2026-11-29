@@ -226,3 +226,116 @@ class TheTableCountsByName(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+WAIT = "import unittest\nWAITING = %s\n"
+LOOP = """
+class Tables(unittest.TestCase):
+    def test_an_empty_waiting_list_is_named(self):
+        for item, check in WAITING:
+            self.assertRegex(check, r"^PR [0-9]+$")
+            self.assertEqual(item.strip(), item)
+"""
+NOTES = """
+from pathlib import Path
+VERSION = "%s"
+def read_notes():
+    return Path("notes") / (VERSION + "-plain.md")
+class Notes(unittest.TestCase):
+    def setUp(self):
+        self.text = read_notes()
+    def test_a_date_in_the_notes_is_empty_or_day_first(self):
+        self.assertTrue(str(self.text).endswith("-plain.md"))
+        self.assertNotIn("  ", str(self.text))
+"""
+
+
+class TheDuplicateRule(unittest.TestCase):
+    """Row 1761: an edge test whose normalised body and data match another core test is dropped (any area); the twin stays."""
+
+    def pick(self, files, fixes=None, cap=100, per_area=0):
+        d = tiny(files)
+        self.addCleanup(d.cleanup)
+        tests = cs.all_tests(Path(d.name))
+        return cs.select(tests, fixes or {}, cap=cap, per_area=per_area, pins=cs.pin_files(Path(d.name)))
+
+    def ids(self, files, **kw):
+        return {r.id: r.tier for r in self.pick(files, **kw)}
+
+    def test_the_same_body_on_the_same_data_in_two_areas_keeps_one_and_the_twin_stays(self):
+        files = {"test_alpha.py": WAIT % "[]" + LOOP, "test_beta.py": WAIT % "[]" + LOOP}
+        got = self.ids(files)
+        self.assertEqual(list(got), ["test_beta.Tables.test_an_empty_waiting_list_is_named"])
+
+    def test_eleven_copies_leave_one_and_the_same_bytes_every_time(self):
+        files = {f"test_v{i:03d}.py": WAIT % "[]" + LOOP for i in range(11)}
+        a = cs.render(self.pick(files))
+        self.assertEqual(a.count("\n"), 4)
+        self.assertEqual(a, cs.render(self.pick(dict(reversed(list(files.items()))))))
+        self.assertIn("test_v010.", a)
+
+    def test_the_same_body_on_other_data_is_not_a_copy(self):
+        files = {"test_alpha.py": WAIT % "[]" + LOOP, "test_beta.py": WAIT % "[('a', 'PR 1')]" + LOOP}
+        self.assertEqual(len(self.ids(files)), 2)
+
+    def test_a_per_version_notes_file_read_through_a_helper_and_setup_is_other_data(self):
+        files = {"test_v070.py": "import unittest" + NOTES % "v070", "test_v080.py": "import unittest" + NOTES % "v080"}
+        self.assertEqual(len(self.ids(files)), 2)
+        same = {"test_v070.py": "import unittest" + NOTES % "v070", "test_v080.py": "import unittest" + NOTES % "v070"}
+        self.assertEqual(len(self.ids(same)), 1)
+
+    def test_a_class_attribute_the_body_reads_through_self_is_data_too(self):
+        body = "class T(unittest.TestCase):\n    ROUTE = %r\n    def test_empty_route(self):\n        self.assertTrue(self.ROUTE)\n        self.assertEqual(self.ROUTE, self.ROUTE)\n"
+        files = {"test_alpha.py": "import unittest\n" + body % "/a", "test_beta.py": "import unittest\n" + body % "/b",
+                 "test_gamma.py": "import unittest\n" + body % "/a"}
+        self.assertEqual(sorted(self.ids(files)), ["test_beta.T.test_empty_route", "test_gamma.T.test_empty_route"])
+
+    def test_a_base_class_from_another_test_file_is_the_same_helper_for_both(self):
+        base = "import unittest\nclass Case(unittest.TestCase):\n    def setup(self, **kw):\n        return kw\n"
+        use = "import unittest\nfrom test_base import Case\nclass M(Case):\n    def test_empty_env(self):\n        env = {}\n        self.assertIs(self.setup(environ=env)['environ'], env)\n"
+        own = base + "class S(Case):\n    def test_empty_env_again(self):\n        env = {}\n        self.assertIs(self.setup(environ=env)['environ'], env)\n    def test_other(self):\n        self.assertTrue(1)\n"
+        got = self.ids({"test_base.py": own, "test_use.py": use})
+        self.assertEqual(sorted(got), ["test_base.S.test_empty_env_again"])
+
+    def test_a_small_body_is_never_grouped(self):
+        one = "import unittest\nclass T(unittest.TestCase):\n    def test_empty(self):\n        self.assertEqual(1, 1)\n"
+        self.assertEqual(len(self.ids({"test_alpha.py": one, "test_beta.py": one})), 2)
+
+    def test_a_docstring_and_the_function_name_do_not_make_two_bodies_differ(self):
+        a = WAIT % "[]" + LOOP
+        b = (WAIT % "[]" + LOOP).replace("is_named(self):", 'is_named_too(self):\n        """Other words."""')
+        self.assertEqual(len(self.ids({"test_alpha.py": a, "test_beta.py": b})), 1)
+
+    def test_a_basic_pin_or_fix_twin_is_never_dropped_and_the_edge_copy_goes(self):
+        for tier_setup in ("basic", "fix", "pin"):
+            files = {"test_alpha.py": WAIT % "[]" + LOOP, "test_beta.py": WAIT % "[]" + LOOP.replace("is_named(", "is_named_too(")}
+            fixes = {}
+            per_area = 0
+            if tier_setup == "basic":
+                files["test_alpha.py"] = files["test_alpha.py"].replace("test_an_empty_waiting_list_is_named", "test_plain")
+                per_area = 1
+            if tier_setup == "fix":
+                fixes = {"test_alpha.Tables.test_an_empty_waiting_list_is_named": "abc1234"}
+            if tier_setup == "pin":
+                files = {"test_no_real_names.py": files["test_alpha.py"] + "\n# ls" + "-files\n", "test_beta.py": files["test_beta.py"]}
+            got = self.ids(files, fixes=fixes, per_area=per_area)
+            self.assertEqual(len(got), 1, (tier_setup, got))
+            self.assertIn(next(iter(got.values())), ("basic", "fix", "pin"))
+
+    def test_an_edge_copy_of_a_break_test_goes_and_the_break_stays(self):
+        a = (WAIT % "[]" + LOOP).replace("test_an_empty_waiting_list_is_named", "test_a_bad_check_fails")
+        b = WAIT % "[]" + LOOP
+        for files in ({"test_alpha.py": a, "test_beta.py": b}, {"test_alpha.py": b, "test_beta.py": a}):
+            self.assertEqual(self.ids(files), {"test_alpha.Tables.test_a_bad_check_fails" if "bad" in files["test_alpha.py"]
+                                               else "test_beta.Tables.test_a_bad_check_fails": "break"})
+
+    def test_two_edge_copies_keep_the_one_in_the_file_with_most_tests(self):
+        small = WAIT % "[]" + LOOP
+        big = WAIT % "[]" + LOOP + "    def test_other(self):\n        self.assertTrue(1)\n"
+        got = self.ids({"test_alpha.py": big, "test_beta.py": small})
+        self.assertIn("test_alpha.Tables.test_an_empty_waiting_list_is_named", got)
+        self.assertNotIn("test_beta.Tables.test_an_empty_waiting_list_is_named", got)
+
+    def test_a_filled_waiting_list_in_one_file_brings_its_copy_back(self):
+        files = {"test_alpha.py": WAIT % "[]" + LOOP, "test_beta.py": WAIT % "[]" + LOOP, "test_gamma.py": WAIT % "[('a', 'PR 1')]" + LOOP}
+        self.assertEqual(sorted(self.ids(files)), ["test_beta.Tables.test_an_empty_waiting_list_is_named", "test_gamma.Tables.test_an_empty_waiting_list_is_named"])
