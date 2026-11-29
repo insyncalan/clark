@@ -84,6 +84,7 @@ AUTH_ARGS = ("--setting-sources", "", "auth", "status")   # the sign-in check re
 LOGIN_REUSE = 2.0                                   # seconds a status() sign-in check stands for the question that follows it
 TIME_LIMIT = 120.0                                  # seconds for one answer
 CHECK_LIMIT = 15.0                                  # seconds for --version, --help or auth status
+SEARCH_CHECKS = 3                                   # row 1626: one whole search may spend this many CHECK_LIMITs on version and flag checks (a hanging entry, then a full check of the next)
 MAX_OUT = 4 * ask.MAX_REPLY + 65536                 # bytes read back: the reply as UTF-8, in its JSON wrapping
 MAX_HELP = 512 * 1024
 MAX_AUTH = 64 * 1024
@@ -492,6 +493,8 @@ class ClaudeCommand(ask.Provider):
 
     def __init__(self, places=PLACES, env=None, limit=TIME_LIMIT, max_out=MAX_OUT, check_limit=CHECK_LIMIT, roots=None):
         self.places, self.limit, self.max_out, self.check_limit = tuple(places), limit, max_out, check_limit
+        self.search_limit = SEARCH_CHECKS * check_limit      # row 1626: the time budget of one whole search
+        self.deadline = None                   # row 1626: when the search now going runs out of budget (time.monotonic)
         self.roots = roots
         self.env = env if env is not None else child_env()
         self.lock = threading.Lock()           # one run at a time
@@ -499,7 +502,8 @@ class ClaudeCommand(ask.Provider):
         self.guard = threading.Lock()          # #284: a run is registered, and Stop looks at it and ends it, only under this
         self.owner = None                      # who asked for the run now going (ask.Request.owner), set and cleared under the guard
         self.model_listed = False              # #54: whether the checked command's --help lists MODEL_FLAG
-        self.checked = {}                      # (path, size, mtime, inode, device) -> the version and flag check, once per file
+        self.check_codes = {}                  # row 1626: the same keys -> why that check failed (None when it passed)
+        self.checked = {}                      # (path, size, mtime, inode, device) -> the version and flag check, once per file; a changed file's new key replaces its old one
         self.timed_out = False                 # row 1492: the version or flag check ran out of time (it says "took too long", not "update it")
         self.passed_over = []                  # row 1626: (place, code) of each place the last search passed over
         self.path_only = False                 # row 1626: the command is on the person's PATH only: reported, never run
@@ -522,6 +526,7 @@ class ClaudeCommand(ask.Provider):
             self.failed = "container" if platform.container_mode() else "not_mac_os"
             return None, MAC_ONLY
         self.passed_over, self.path_only, skip, bad = [], False, [], None
+        self.deadline = time.monotonic() + self.search_limit
         while True:
             path, why, code = find_checked(self.places, self.roots, self.passed_over, skip)
             if path is None or path in skip:
@@ -530,19 +535,26 @@ class ClaudeCommand(ask.Provider):
                 st = path.stat()
                 key = (str(path), st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
             except OSError:
-                self.passed_over.append((str(path), "dangling_link"))
+                self.passed_over.append((str(path), "unreadable"))     # the file was resolved a moment ago and can no longer be looked at: the same code native_reason gives for a failed stat
                 skip.append(path)
                 continue
             if key not in self.checked:
                 self.flag_code = None
-                self.checked = {key: self._flags_ok(path)}
-            if self.checked[key]:
+                ok = self._flags_ok(path)
+                if not self.timed_out:             # a check that ran out of time is not a verdict: Check again runs it again
+                    for old in [k for k in self.checked if k[0] == key[0]]:
+                        del self.checked[old]      # the file changed: its old verdict goes, the other files' stay
+                        self.check_codes.pop(old, None)
+                    self.checked[key] = ok         # each checked file is remembered once, whatever the others did
+                    self.check_codes[key] = self.flag_code
+            else:
+                ok, self.timed_out = self.checked[key], False
+                self.flag_code = self.check_codes.get(key)
+            if ok:
                 self.failed = None
                 return path, None
-            if self.timed_out:
-                self.checked = {}                  # a check that ran out of time is not a verdict: Check again runs it again
             self.passed_over.append((str(path), self.flag_code or "version_flags"))
-            bad = bad or ("slow" if self.timed_out else "version_flags")
+            bad = "slow" if self.timed_out or bad == "slow" else "version_flags"    # a check that ran out of time shows as slow, whatever came first
             skip.append(path)
         if bad:
             self.failed = bad
@@ -555,13 +567,20 @@ class ClaudeCommand(ask.Provider):
         self.path_only = case == "elsewhere"
         return None, self.not_found_words[case] if why == NOT_INSTALLED else why
 
+    def _check_run(self, args, max_out):
+        """One version or flag run, held to the search's time budget: with none left it is not started and counts as slow."""
+        left = self.deadline - time.monotonic() if self.deadline is not None else self.check_limit
+        if left <= 0:
+            return "slow", b"", None
+        return run(args, b"", self.env, min(self.check_limit, left), max_out)
+
     def _flags_ok(self, path):
-        status, out, _code = run([str(path), "--version"], b"", self.env, self.check_limit, 4096)
+        status, out, _code = self._check_run([str(path), "--version"], 4096)
         self.timed_out = status == "slow"
         self.flag_code = "slow" if self.timed_out else "version"
         if status != "ok" or not VERSION.match(out):
             return False
-        status, out, _code = run([str(path), "--help"], b"", self.env, self.check_limit, MAX_HELP)
+        status, out, _code = self._check_run([str(path), "--help"], MAX_HELP)
         self.timed_out = status == "slow"
         self.flag_code = "slow" if self.timed_out else "flags_missing"
         if status != "ok":

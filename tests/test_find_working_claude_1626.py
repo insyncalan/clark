@@ -83,3 +83,61 @@ class Search(base.NativeProgram):
                 path, why = provider.command()
             self.assertEqual((path, why, provider.path_only), (None, ac.NOT_ELSEWHERE, True))
             self.assertEqual(self.calls_of(path_only), [], "0 runs")
+
+    def test_each_checked_file_is_remembered_once(self):
+        bad = self.make_fake("badversion", mode="badversion")
+        good = self.make_fake("good")
+        provider = self.make(places=(str(bad), str(good)))
+        with mock.patch.object(platform, "system", return_value=platform.MAC), mock.patch.object(ac, "native_problem", return_value=None):
+            self.assertEqual(provider.command(), (good, None))
+            self.assertEqual(provider.command(), (good, None))
+        self.assertEqual(len(self.calls_of(bad)), 1, "the broken command is run once, not at every call")
+        self.assertEqual(sorted(provider.checked.values()), [False, True])
+        self.assertEqual([c for _p, c in provider.passed_over], ["version"], "the cached refusal keeps its reason")
+
+    def test_one_search_has_one_time_budget(self):
+        files = [self.make_fake(f"hang{i}") for i in range(5)]
+        now = [1000.0]
+        runs = []
+
+        def fake_run(args, data, env, limit, max_out, stop=None):
+            runs.append(limit)
+            now[0] += limit
+            return "slow", b"", None
+
+        provider = self.make(places=tuple(str(f) for f in files), check_limit=15)
+        with mock.patch.object(platform, "system", return_value=platform.MAC), mock.patch.object(ac, "native_problem", return_value=None), \
+                mock.patch.object(ac, "run", fake_run), mock.patch.object(ac.time, "monotonic", lambda: now[0]):
+            path, why = provider.command()
+        self.assertEqual((path, why, provider.failed), (None, ac.CANT_USE, "slow"))
+        self.assertEqual(len(runs), 3, "3 runs of 15 seconds, not 10")
+        self.assertLessEqual(sum(runs), 3 * 15)
+        self.assertEqual([c for _p, c in provider.passed_over], ["slow"] * 5, "every entry is still reported")
+        self.assertEqual(provider.checked, {}, "a check that did not finish is no verdict")
+
+    def test_a_race_after_resolving_is_unreadable_not_dangling(self):
+        gone = self.d / "raced" / "claude"          # resolved a moment ago, gone when it is looked at
+        provider = self.make(places=(str(gone),))
+
+        def found(places, roots, passed, skip):
+            return (None, ac.NOT_INSTALLED, "not_found") if gone in skip else (gone, None, None)
+
+        with mock.patch.object(platform, "system", return_value=platform.MAC), mock.patch.object(ac, "find_checked", found):
+            provider.command()
+        self.assertEqual(provider.passed_over, [(str(gone), "unreadable")])
+        self.assertIn("unreadable", ac.log.REASON_CODES if hasattr(ac, "log") else __import__("clark.log").log.REASON_CODES)
+
+    def test_a_later_slow_entry_shows_as_slow(self):
+        bad = self.make_fake("badversion", mode="badversion")
+        slow = self.make_fake("slowone")
+        real = ac.run
+
+        def fake_run(args, data, env, limit, max_out, stop=None):
+            return ("slow", b"", None) if args[0] == str(slow) else real(args, data, env, limit, max_out, stop=stop)
+
+        provider = self.make(places=(str(bad), str(slow)))
+        with mock.patch.object(platform, "system", return_value=platform.MAC), mock.patch.object(ac, "native_problem", return_value=None), \
+                mock.patch.object(ac, "run", fake_run):
+            self.assertEqual(provider.command(), (None, ac.CANT_USE))
+        self.assertEqual(provider.failed, "slow")
+        self.assertEqual([c for _p, c in provider.passed_over], ["version", "slow"])
