@@ -96,8 +96,8 @@ class Pg:
         self.until("document.querySelector('#report').dataset.mode === 'edit'", "Edit mode")
 
     def view(self):
-        """Click View and wait for it; click again every half second while it is not View, so one click the page lost (the click that
-        ends a column drag is swallowed once, colWidths.jsx; a re-render can replace the button) never fails a test. Clicking View in View does nothing."""
+        """Click View and wait for it; click again every half second while it is not View, so one lost click does not fail a test (a suspected cause, not proven: the
+        click that ends a column drag may be swallowed once, colWidths.jsx; a re-render may replace the button). Clicking View in View does nothing."""
         mode = "document.querySelector('#report').dataset.mode"
         t0 = time.time()
         while time.time() - t0 < 10:
@@ -304,29 +304,32 @@ class Modes(OldBase):
             self.assertNotIn("edit", p.js("location.hash"))
 
     def test_view_clicks_again_when_the_first_click_is_lost(self):
-        """Row 1534 (Tech Debt 1756): after a column drag the page swallows the next click once (colWidths.jsx 'quiet'); on a slow
-        runner that click is the one view() sent. A capture listener that eats the first click stands in for it: view() must still land."""
+        """Row 1534 (Tech Debt 1756): a capture listener swallows the first two clicks on the View button, counted in the page. They are
+        view()'s own clicks (the test never clicks View itself). A view() that clicks once (the old one) stays in Edit and fails;
+        one that clicks again lands in View on the third click."""
         with chrome() as cdp:
             p = self.visit(cdp)
             p.edit()
-            p.js("window.__eaten = 0; document.addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault(); window.__eaten++; }, { capture: true, once: true })")
-            p.js("document.querySelector('[data-mode=view]').click()")
-            self.assertEqual(p.js("window.__eaten"), 1, "the first click was lost")
-            self.assertFalse(wait(lambda: p.js("document.querySelector('#report').dataset.mode === 'view'"), 1), "the eaten click changed nothing: still Edit")
-            self.assertEqual(p.js("document.querySelector('#report').dataset.mode"), "edit")
+            p.js("window.__seen = 0; document.addEventListener('click', (c) => { if (c.target.closest('[data-mode=view]') && ++window.__seen <= 2) { c.stopPropagation(); c.preventDefault(); } }, true)")
             p.view()
             self.assertEqual(p.js("document.querySelector('#report').dataset.mode"), "view")
+            self.assertGreaterEqual(p.js("window.__seen"), 3, "view() clicked again after its first two clicks were lost")
 
     def test_view_fails_loudly_when_view_never_lands(self):
-        """Row 1534: view() must raise 'View mode' on a timeout, never pass silently. A page whose mode never becomes View stands in
-        (no browser needed). view() waits its 10 s of clicks plus 1 s, so this test takes about 11 s."""
+        """Row 1534: a page whose mode never becomes View (no browser): view() keeps clicking (the old one clicked once) and then
+        raises 'View mode', never passes silently. Takes about 11 s."""
+        clicks = []
+
         class NeverView(Pg):
             def js(self, expr):
+                if "click" in expr:
+                    clicks.append(expr)
                 return False
 
         with self.assertRaises(AssertionError) as raised:
             NeverView(self, None, None).view()
         self.assertIn("View mode", str(raised.exception))
+        self.assertGreaterEqual(len(clicks), 5, "view() clicked again while View had not landed")
 
     def test_view_is_read_only(self):
         """View has none of the finder's elements (absent, not hidden); typing changes nothing; Edit has them all."""
