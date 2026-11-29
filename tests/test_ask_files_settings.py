@@ -109,7 +109,7 @@ class FilesCards(unittest.TestCase):
                 " const names = ['title', 'alt', 'placeholder', 'aria-label', 'value'].map(a => e.getAttribute(a) || '').join(' ').trim();"
                 " return [own, names].filter(x => /picture|image|photo|screenshot/i.test(x));}))")
         sections = "JSON.stringify([...document.querySelectorAll('section.setting')].map(s => s.id))"
-        line = "Files: text, Markdown and CSV (5 files of 10 MB, for that question only). A project can turn these off for itself."
+        line = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself."
         cases = (("all", "#ask-files-all", "[data-files-switch]", ALL_SECTIONS,
                   {"controls": ["BUTTON/switch/Files", "DIV/alert/"], "text": "Files" + line, "names": ["Files"]}),
                  ("project", "#ask-files-project", "[data-files-here]", PROJECT_SECTIONS,
