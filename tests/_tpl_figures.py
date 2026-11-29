@@ -454,15 +454,9 @@ def make_cases(TYPE, PLACES):
             self.hide("actions", "raid", "decisions")
             self.assertEqual(self.picker_holds("figures-4"), ["Heading", "Figure · typed", "Figure · typed", "Figure · typed", "Figure · typed", "Caption"])
 
-        def test_picker_key_figures_three_lists_no_live_for_a_new_project(self):
-            """Row 1337 (AP2): the same for the three-number template."""
-            self.hide("actions", "raid", "decisions")
-            self.assertEqual(self.picker_holds("figures-3"), ["Heading", "Figure · typed", "Figure · typed", "Figure · typed"])
-
         def test_picker_lists_live_figures_when_all_sections_exist(self):
             """Row 1337 (AP3): a project with the three sections is told what it is told today."""
             self.assertEqual(self.picker_holds("figures-4"), ["Heading", "Figure · live", "Figure · live", "Figure · typed", "Figure · typed", "Caption"])
-            self.assertEqual(self.picker_holds("figures-3"), ["Heading", "Figure · live", "Figure · live", "Figure · typed"])
 
         def test_picker_lists_live_when_one_section_exists(self):
             """Row 1337 (AP4): one section of the three is enough to offer a live figure."""

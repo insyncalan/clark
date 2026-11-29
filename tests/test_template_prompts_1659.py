@@ -34,7 +34,7 @@ EXEMPT = {
 NOT_IN_BOX = {"raid-3": "raid-3 sections are only older ones; the box makes raid4 (raid-cards), which is checked as raid-4"}
 # Today's truth, pinned: the words Edit draws for each box template (any piece of the starting text; Text with image shows "Write here." and one sample, the row 1251 v2 ruling).
 SHOWN = {
-    "text": "Write here.", "text-image": "Write here.", "figures-4": "Pick what each number shows.", "figures-3": "Pick what each number shows.",
+    "text": "Write here.", "text-image": "Write here.", "figures-4": "Pick what each number shows.",
     "table": "Add the first row.", "raid-cards": "Choose the items to show.", "work-items": "Say what the list shows.", "docs-links": "Add a file or a link.",
     "callout": "Write the one thing the reader must see.", "quote": "Write what they said.", "contacts": "Add a person.",
     "checklist": "Link the work items to tick off.", "key-dates": "No milestones to show yet.", "link-preview": "Paste the link.",
@@ -112,7 +112,7 @@ class Prompts(Base):
 
     def test_every_starting_text_id_is_added_with_its_prompt_and_stores_nothing(self):
         ids = list(listed())
-        self.assertEqual(len(ids), 21, "the list on main has 21 ids")
+        self.assertEqual(len(ids), 20, "the list on main has 20 ids")
         mapped = {BOX.get(i, i) for i in ids if i not in NOT_IN_BOX}
         with chrome() as cdp:
             p = self.visit(cdp)
