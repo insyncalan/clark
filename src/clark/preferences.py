@@ -4,7 +4,7 @@ A preference is a choice a person made that clark keeps: in the database (clark.
 browser's own storage. Each entry states its key, the place it is stored, its scope ("per project", "app" or "this browser"), its
 default, its shape, its version and how it migrates. This step only lists what is there today (the audit in 1535, version one):
 nothing is moved, migrated or changed. tests/test_preferences_1535.py scans the page and the Python for storage keys and settings
-and fails when one is neither listed here nor in NOT_PREFERENCES. docs/preferences-registry.md is made from this list by
+and fails when one is neither listed here nor in NOT_PREFERENCES. dev/preferences-registry.md is made from this list by
 document(); `python3 -m clark.preferences` rewrites it. A key written <name> stands for any value there (a project code, a table).
 Standard library only, Python 3.9.
 """
@@ -141,7 +141,7 @@ def keys():
 
 
 def document():
-    """The text of docs/preferences-registry.md: one row for each entry, in the order of ENTRIES."""
+    """The text of dev/preferences-registry.md: one row for each entry, in the order of ENTRIES."""
     out = ["# Preference registry", "",
            "Made from `src/clark/preferences.py` by `python3 -m clark.preferences`; `tests/test_preferences_1535.py` fails when this file and the code differ, "
            "or when the page or the Python names a storage key or settings key that is not in the list (row 1764, step 1 of 1535). "
@@ -155,6 +155,6 @@ def document():
 
 
 if __name__ == "__main__":
-    target = Path(__file__).resolve().parents[2] / "docs" / "preferences-registry.md"
+    target = Path(__file__).resolve().parents[2] / "dev" / "preferences-registry.md"
     target.write_text(document(), encoding="utf-8")
     print(f"wrote {target}", file=sys.stderr)

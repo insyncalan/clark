@@ -17,7 +17,7 @@ from clark import preferences  # noqa: E402
 
 PAGE = ROOT / "src" / "clark" / "page" / "src"
 PYTHON = ROOT / "src" / "clark"
-DOC = ROOT / "docs" / "preferences-registry.md"
+DOC = ROOT / "dev" / "preferences-registry.md"
 
 # Every key of audit tables 1, 2 and 3 in ticket 1535 (read 29-11-2026), by the name the registry gives it.
 AUDIT_DB = ["clark.db/app_settings", "clark.db/projects", "clark.db/report_sections", "clark.db/glance_tiles",
