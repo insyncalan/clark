@@ -23,7 +23,7 @@ class OneMaroon(unittest.TestCase):
     def test_page_chip_word_and_excel_read_the_same_token(self):
         read = lambda p: (SRC / p).read_text(encoding="utf-8")
         self.assertRegex(read("page/shell.css"), r"\.ico\.u\s*\{\s*background:\s*var\(--tone-urgent\)")
-        self.assertIn("--pri-urgent-bg: var(--tone-urgent)", read("themes/prototype-2.0/rules.css"))
+        self.assertIn("--pri-urgent-bg: var(--tone-urgent)", read("themes/prototype-2.0/rules.css") + read("themes/prototype-2.0/rules-1b.css"))
         self.assertIn('"tone-urgent"', read("excel_colours.py"))
         self.assertIn('ctx.tok["tone-urgent"]', read("docx_build.py"))
         # no second maroon hex anywhere under src/clark (the dark tile values are the dark theme's own)
