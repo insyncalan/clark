@@ -47,12 +47,12 @@ class TimedOut(Base):
     def test_a_version_that_is_not_read_is_version_flags_and_remembered(self):
         self.command([("ok", b"not a version", 0)])
         self.assertEqual(self.p.failed, "version_flags")
-        self.assertEqual(list(self.p.checked.values()), [False])
+        self.assertEqual([entry[0] for entry in self.p.checked.values()], [False])
 
     def test_help_failing_without_timeout_is_version_flags(self):
         self.command([("ok", VERSION_OK, 0), ("failed", b"", 1)])
         self.assertEqual(self.p.failed, "version_flags")
-        self.assertEqual(list(self.p.checked.values()), [False])
+        self.assertEqual([entry[0] for entry in self.p.checked.values()], [False])
 
     def test_a_version_not_tested_is_untested_not_slow(self):
         self.command([("ok", b"codex-cli 9.0.0\n", 0)])
