@@ -1,4 +1,4 @@
-# Core test set: 9990 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 9989 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -464,7 +464,6 @@ edge	test_ask_actions_1292.Logic.test_missing_clipboard_item_with_write_present_
 edge	test_ask_actions_1292.Cards.test_up_arrow_in_an_empty_box_recalls_nothing_under_cards_at_1400_and_900	-
 edge	test_ask_actions_1292.More.test_modifiers_and_composing_leave_the_box_alone_at_1400_and_900	-
 edge	test_ask_actions_1292.More.test_a_send_starts_the_walk_again_even_through_the_duplicate_at_1400_and_900	-
-fix	test_ask_actions_1292.More.test_ask_again_waits_while_a_question_is_being_answered_at_1400_and_900	53132d64b
 break	test_ask_actions_1292.More.test_the_failure_notice_is_shown_at_1400_and_900	-
 edge	test_ask_apply.FoldWords.test_fold_of_nothing_is_empty_and_html_is_read_as_plain_text	-
 basic	test_ask_apply.WorkItems.test_create_an_action_dry_run_then_apply_then_undo	-
