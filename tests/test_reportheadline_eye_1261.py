@@ -315,7 +315,7 @@ class Eye(Base):
             self.assertGreater(p.js(f"document.querySelector('[data-id=\"{self.on}\"] > .sec-head').getBoundingClientRect().width"), 50, "Cards is unchanged")
 
     def test_the_published_page_hides_the_heading_the_same_way(self):
-        css = "".join((Path(page.__file__).parent.parent / "themes" / "prototype-2.0" / f).read_text(encoding="utf-8") for f in ("rules.css", "rules-2.css"))
+        css = "".join((Path(page.__file__).parent.parent / "themes" / "prototype-2.0" / f).read_text(encoding="utf-8") for f in ("rules.css", "rules-1b.css", "rules-2.css"))
         self.assertIn('#report[data-mode="view"] .sec[data-type="reportheadline"] > .sec-head', css, "one rule for View and the published page (both draw #report in view mode)")
         self.assertLess(css.index('.sec[data-type="reportheadline"] > .sec-head'), css.index("/* Row 1314"), "Classic CSS before the Row 1314 block")
 

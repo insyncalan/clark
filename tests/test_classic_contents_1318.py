@@ -261,7 +261,7 @@ class Cards(Base):
 
 class Source(unittest.TestCase):
     def test_the_column_css_is_in_the_theme_and_not_in_the_shell(self):
-        rules = (theme.THEMES / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+        rules = ((theme.THEMES / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (theme.THEMES / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
         shell = (page.__file__ and __import__("pathlib").Path(page.__file__).parent / "shell.css").read_text(encoding="utf-8")
         self.assertIn(".cnt-grid", rules)
         self.assertIn("168px", rules)
@@ -269,7 +269,7 @@ class Source(unittest.TestCase):
         self.assertNotIn(".cnt", shell)
 
     def test_print_and_print_all_leave_the_column_out(self):
-        rules = (theme.THEMES / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+        rules = ((theme.THEMES / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (theme.THEMES / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
         self.assertRegex(rules, r"@media print \{ \.cnt \{ display: none; \} \.cnt-grid \{ display: block; \} \}")      # M14
         self.assertIn("html.print-all .cnt { display: none; }", rules)
 
