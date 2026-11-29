@@ -203,7 +203,8 @@ class Classic(Base):
                 p.until(f"!!document.querySelector('{self.sec(three, '[data-slot]')}')", "Edit")
                 self.assertEqual(p.js(f"document.querySelectorAll('{self.sec(three, '[data-slot]')}').length"), 3, "Edit follows the count")
                 self.assertEqual(self.cols(p, self.sec(three, ".tpl-slots")), 3)
-                self.assertEqual(p.js(f"[...document.querySelectorAll('{self.sec(three, '[aria-label=\"How many numbers\"] button')}')].map(b => b.getAttribute('aria-pressed'))"), ["true", "false"])
+                buttons = self.sec(three, '[aria-label="How many numbers"] button')
+                self.assertEqual(p.js(f"[...document.querySelectorAll('{buttons}')].map(b => b.getAttribute('aria-pressed'))"), ["true", "false"])
 
     def test_each_number_has_a_typed_live_switch_then_its_fields(self):
         ref = self.add("figures4", body(*FOUR[:3], count=3), 990)
