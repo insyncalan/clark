@@ -176,14 +176,14 @@ class Killers(Dash):
 
 class Text(unittest.TestCase):
     def test_the_block_is_one_comment_then_these_lines(self):
-        rules = (theme_folder() / "rules.css").read_text(encoding="utf-8")
+        rules = ((theme_folder() / "rules.css").read_text(encoding="utf-8") + (theme_folder() / "rules-1b.css").read_text(encoding="utf-8"))
         block = rules[rules.index(MARK):rules.index(MARK2)]
         lines = [l for l in block.split("\n")[1:] if l.strip()]
         self.assertEqual(rules.count(MARK), 1)
         self.assertEqual(lines, LINES)
 
     def test_the_title_block_rules_are_these_lines(self):
-        rules = (theme_folder() / "rules.css").read_text(encoding="utf-8")
+        rules = ((theme_folder() / "rules.css").read_text(encoding="utf-8") + (theme_folder() / "rules-1b.css").read_text(encoding="utf-8"))
         block = rules[rules.index(MARK2):rules.index("/* Row 1345 layout rows")]
         self.assertEqual(rules.count(MARK2), 1)
         self.assertEqual([l for l in block.split("\n")[1:] if l.strip()], HEAD_LINES)

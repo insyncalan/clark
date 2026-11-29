@@ -35,7 +35,7 @@ class Padding(unittest.TestCase):
 
     def test_the_shared_frame_keeps_its_rule(self):
         self.assertIn("padding: var(--space-3) var(--space-5) var(--space-5); }", SHELL)
-        self.assertNotIn("padding", " ".join(re.findall(r"(?m)^\.peek \{[^}]*\}", (T / "rules.css").read_text(encoding="utf-8"))))
+        self.assertNotIn("padding", " ".join(re.findall(r"(?m)^\.peek \{[^}]*\}", ((T / "rules.css").read_text(encoding="utf-8") + (T / "rules-1b.css").read_text(encoding="utf-8")))))
 
 
 class WordsBox(Peeks):
