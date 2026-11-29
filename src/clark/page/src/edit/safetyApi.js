@@ -21,3 +21,5 @@ export const previewBackup = (name) => call("POST", "/api/backups/preview", { na
 export const restoreBackup = (name, lastStep) => call("POST", "/api/backups/restore", { name, last_step: lastStep });
 // #622: the optional folder each backup is also copied into ("" turns it off). The server decides and checks; a refusal is plain words.
 export const setCopyFolder = (folder) => call("POST", "/api/backups/copy-folder", { folder });
+// Row 1781: Reset all preferences empties the data folder's preferences file (the browser's own keys are removed by the page).
+export const resetPreferences = () => call("POST", "/api/preferences", { reset: true });

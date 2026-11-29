@@ -139,6 +139,24 @@ NOT_PREFERENCES = {
 }
 
 
+# Row 1781 (step 5): the Settings items added under #1294, as seven groups of registry keys (every key is an entry above, with its own place and
+# scope). The ask clark settings are kept by the app, so they are registered from the start and a later change to one is caught by the scan.
+GROUPS_1294 = {
+    "models": ("settings.json:ai_model", "settings.json:ai_accepted", "settings.json:ask_size_value"),
+    "connectors": ("settings.json:ai_claude_off", "settings.json:ai_chatgpt_on"),
+    "standing instructions": ("clark.db/app_settings",),
+    "folders": ("ask_folders_all.json", "clark.db/source_folders"),
+    "slash commands": ("ask-commands/",),
+    "files and pictures": ("clark.db/app_settings",),
+    "chats kept": ("clark.askChatsKeep", "clark.askChats.<project>"),
+}
+
+
+def group_of(key):
+    """The #1294 group a registered key belongs to (the first, when a key serves two), or None."""
+    return next((g for g, ks in GROUPS_1294.items() if key in ks), None)
+
+
 def keys():
     """Every registered key."""
     return [e.key for e in ENTRIES]
