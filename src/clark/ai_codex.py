@@ -235,7 +235,7 @@ class CodexCommand(ask_claude.ClaudeCommand):
         self.passed = (path, ask_claude.time.monotonic()) if path is not None else None
         return {"connected": path is not None, "why": READY if path is not None else why}
 
-    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person=""):    # connectors: accepted and ignored (row 1306: only the Claude provider reads account connectors)
+    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person="", on_step=None):    # on_step (row 1744): accepted and ignored, only the Claude provider passes steps on. connectors: accepted and ignored (row 1306: only the Claude provider reads account connectors)
         args = arguments(path, canary, system, model, person=person)
         if not self.walled:
             args = args[args.index(str(path)):]
