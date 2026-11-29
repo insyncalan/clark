@@ -93,8 +93,8 @@ class Progress:
     def start(self):
         run = secrets.token_hex(8)
         with self.lock:
-            while len(self.runs) >= MAX_RUNS:        # a start that never got its question is the oldest: it goes first
-                del self.runs[next(iter(self.runs))]
+            while len(self.runs) >= MAX_RUNS:        # a start that never got its question (no stage yet) goes first, the oldest of those; a run with a stage done is live
+                del self.runs[next((r for r, done in self.runs.items() if not done), next(iter(self.runs)))]
             self.runs[run] = []
         return run
 
@@ -419,9 +419,9 @@ class AskService:
         finally:
             with self.using_lock:
                 self.runs.remove(run)                # only this question's own entry: another's is never touched
-        mark("sending")
         if isinstance(reply, ask.Failure):
             return 200, {"ok": False, "code": "no_answer", "message": reply.message, **({"held": True} if reply.message == ask.HELD_BACK else {})}
+        mark("sending")                              # a stage is marked only when it worked: a failed send is not "sent"
         self.usage.record(code, getattr(self.provider, "last_tokens", None), self.today())      # row 1294: one answered question, with the tokens the command reported
         if cancel.is_set():                          # row 1293 line 7: a Stop that came while the provider was finishing: the answer is not given and nothing is held (the tokens were spent, so they stay counted)
             return 200, {"ok": False, "code": "no_answer", "message": ask.STOPPED}

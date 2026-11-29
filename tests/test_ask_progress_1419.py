@@ -110,6 +110,31 @@ class Progress(Base):
         for status, got in watcher.seen:
             self.assertTrue(re.fullmatch(r"[0-9a-f]{16}", got["run"]))
 
+    def test_a_failed_send_does_not_mark_the_sending_stage(self):
+        run = self.start()[1]["run"]
+        marked = []
+        real = ask_service.Progress.done
+
+        def spy(book, run_id, stage, count=None):
+            marked.append(stage)
+            return real(book, run_id, stage, count)
+
+        with mock.patch.object(ask_service.Progress, "done", spy), mock.patch.object(ask, "ask_provider", lambda *a, **k: ask.Failure("It did not answer.")):
+            status, got = self.question(run=run)
+        self.assertEqual((status, got["ok"]), (200, False), got)
+        self.assertEqual(marked, ["passages", "folders"], "sending and checking are marked only for a send that worked")
+
+    def test_a_full_book_drops_a_start_with_no_stage_before_a_run_that_is_under_way(self):
+        book = ask_service.Progress()
+        live = book.start()
+        book.done(live, "passages", 3)                 # the oldest, but a stage of it is done
+        idle = [book.start() for _ in range(ask_service.MAX_RUNS - 1)]
+        newest = book.start()
+        self.assertIsNotNone(book.read(live), "the run that is under way stays")
+        self.assertIsNone(book.read(idle[0]), "the oldest start with no stage goes")
+        self.assertIsNotNone(book.read(newest))
+        self.assertEqual(len(book.runs), ask_service.MAX_RUNS)
+
     def test_a_question_that_ends_early_leaves_no_record(self):
         run = self.start()[1]["run"]
         self.set_switch(False)
