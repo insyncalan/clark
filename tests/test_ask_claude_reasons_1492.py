@@ -96,7 +96,7 @@ class TimedOut(unittest.TestCase):
     def test_wrong_version_text_is_version_flags_and_remembered(self):
         self.command([("ok", b"not a version", 0)])
         self.assertEqual(self.p.failed, "version_flags")
-        self.assertEqual(list(self.p.checked.values()), [False])
+        self.assertEqual([entry[0] for entry in self.p.checked.values()], [False])
 
     def test_help_failing_without_timeout_is_version_flags(self):
         self.command([("ok", b"2.1.0\n", 0), ("failed", b"", 1)])
