@@ -35,7 +35,7 @@ ARCHIVE_SUFFIXES = (".zip", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".7z", ".rar",
                     ".pptx", ".exe", ".dll", ".so", ".dylib", ".pyc", ".pyd", ".class", ".bin", ".dmg", ".pkg", ".app")
 PROTECTED = (".github/", "dev/tools/ci_scan.py", "dev/tools/publish_public.py", "tests/test_ci_scan.py", "tests/test_workflow.py",
              "tests/test_no_real_names.py", "tests/test_publish_public.py", "tests/test_publish_public_slow.py")       # the rules a change could loosen
-NOREPLY = re.compile(r"^(?:\d+\+)?[A-Za-z0-9-]+@users\.noreply\.github\.com$|^noreply@github\.com$")
+NOREPLY = re.compile(r"^(?:\d+\+)?[A-Za-z0-9-]+(?:\[bot\])?@users\.noreply\.github\.com$|^noreply@github\.com$")      # the optional [bot] is a GitHub app's no-reply form (row 1758)
 TRAILER_OK = re.compile(NOREPLY.pattern + r"|^noreply@anthropic\.com$")      # also fine in a message: the Co-Authored-By trailer
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 RISKY_CONTEXT = re.compile(r"\$\{\{[^}]*(?:github\.head_ref|\.title|\.body|\.head\.ref|\.head\.label|\.message|\.email|"
