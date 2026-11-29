@@ -70,7 +70,7 @@ def page_html():
             assert done.returncode == 0, done.stderr
             script = out.read_text(encoding="utf-8").replace("</script", "<\\/script")
         THEME = ROOT / "src" / "clark" / "themes" / "prototype-2.0"
-        css = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "clark" / "brand" / "tokens.css", PAGE / "shell.css", PAGE / "src" / "edit" / "edit.css", THEME / "rules.css", THEME / "rules-2.css") if p.is_file())
+        css = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "clark" / "brand" / "tokens.css", PAGE / "shell.css", PAGE / "src" / "edit" / "edit.css", THEME / "rules.css", THEME / "rules-1b.css", THEME / "rules-2.css") if p.is_file())
         _HTML["html"] = ('<!doctype html>\n<html lang="en-GB"><head><meta charset="utf-8"><title>t</title>'
                          f'<style id="theme">{css}</style></head>\n<body><script id="clark-boot" type="application/json">{{"token":"t"}}</script>'
                          f'<div id="root"></div>\n<script>{script}</script>\n</body></html>\n')
@@ -556,6 +556,34 @@ class Tools(Page):         # AP7, AP8, AP10, AP12, AP15 (the moves, the bins, th
                     self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-tile')].map(e => e.dataset.slot)"), ["1", "3"])
                     self.assertEqual(self.toast_text(), "Image removed.")
                     self.assertTrue(self.toast_now()["undo"], "the toast offers Undo")
+
+    def test_undo_after_a_move_puts_the_image_back_in_its_slot(self):
+        self.mount(many(3, DESCRIBED), 1400)
+        order = "[...document.querySelectorAll('.tpl-gal-tile')].map(e => e.dataset.slot).join()"
+        caps = "[...document.querySelectorAll('.tpl-gal-tcap')].map(e => e.textContent)"
+        self.assertEqual(self.val(order), "1,2,3")
+        was, saved = self.val(caps), self.body()
+        self.drag(".tpl-gal-tile:nth-child(1) .tpl-gal-move", ".tpl-gal-tile:nth-child(3) .tpl-gal-frame")
+        self.until(f"{order} === '2,3,1'", "the tiles are in the new order")
+        self.assertTrue(self.toast_now()["undo"])
+        self.val("F.undo()")
+        self.until(f"{order} === '1,2,3'", "Undo put the first image back in its slot")
+        self.assertEqual(self.val(caps), was, "the captions are back with their images")
+        self.assertEqual(self.body(), saved, "the saved section is as it was before the move")
+        self.assertEqual(self.calls()[-1]["path"], "/api/undo")
+
+    def test_undo_after_a_remove_brings_the_image_back_with_its_description(self):
+        self.mount(many(3, DESCRIBED), 1400)
+        tiles = "[...document.querySelectorAll('.tpl-gal-tile')].map(e => e.dataset.slot).join()"
+        was = self.body()
+        self.val("document.querySelector('.tpl-gal-tile:nth-child(2) .tpl-gal-bin').click()")
+        self.until("document.querySelectorAll('.tpl-gal-tile').length === 2", "the image is gone")
+        self.assertTrue(self.toast_now()["undo"])
+        self.val("F.undo()")
+        self.until(f"{tiles} === '1,2,3'", "Undo brought the image back into its slot")
+        self.assertEqual(self.body(), was, "the picture and its description are as they were")
+        self.assertEqual(self.body()["items"], DESCRIBED["items"])
+        self.assertEqual(self.calls()[-1]["path"], "/api/undo")
 
     def test_toolbar_bin_and_delete_key_remove_the_image_and_delete_in_a_box_does_nothing(self):
         press = "new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})"

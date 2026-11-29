@@ -253,7 +253,7 @@ class Cards(Page):
                 self.assertNotIn(HEAD, js("document.body.innerText"))
         for name in ("shell.css",):
             self.assertNotIn("ask-left-folders", (Path(page.PAGE).parent / name).read_text(encoding="utf-8"), name)
-        self.assertIn("ask-left-folders", (Path(page.PAGE).parent.parent / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8"))
+        self.assertIn("ask-left-folders", ((Path(page.PAGE).parent.parent / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (Path(page.PAGE).parent.parent / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8")))
 
 
 class OnTheRoute(tr.Base):

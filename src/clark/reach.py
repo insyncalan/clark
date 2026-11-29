@@ -478,110 +478,133 @@ def readable_files(folders, data, reasons=None, home_dir=None, leave_out=None):
     given by the caller (ask_passages, from ask_exclude) so this module stays standard library and clark.platform only. A folder that is not
     among the saved ones is ignored.
     The UI shows the count so a file that never appears is explained."""
-    files, seen, skipped = [], set(), [0]
-    total = 0
-    cut = False                                              # a cap was reached: the list is not everything
-    entries, began = 0, CLOCK()
+    return _Lister(folders, data, reasons, home_dir, leave_out).run()
 
-    def over():
+
+class _Lister:
+    """The state and steps of one readable_files listing (TD 1389: one function held all of it). `run` is the whole walk."""
+
+    def __init__(self, folders, data, reasons, home_dir, leave_out):
+        self.folders, self.data, self.reasons, self.home_dir = folders, data, reasons, home_dir
+        self.files, self.seen, self.skipped, self.total = [], set(), 0, 0
+        self.cut = False                                     # a cap was reached: the list is not everything
+        self.stopped = False                                 # the walk ends now (a cap was reached)
+        self.entries, self.began = 0, CLOCK()
+        self.saved = roots(folders, home_dir)
+        self.cuts = self.left_out(leave_out)
+
+    def left_out(self, leave_out):
+        """[(the parts of a saved folder, its test)]: a cut holds wherever that folder is walked, also from a saved folder above it."""
+        cuts = []
+        for f, gone in (leave_out or {}).items():
+            try:
+                base = real(f, self.home_dir)
+            except (BadPath, OSError, ValueError, RuntimeError):
+                continue
+            if base in self.saved:
+                cuts.append((base.parts, gone))
+        return cuts
+
+    def cut_out(self, above, name):
+        full = (*above, name)
+        return any(full[:len(b)] == b and gone(full[len(b):]) for b, gone in self.cuts)
+
+    def skip(self, why):
+        self.skipped += 1
+        if self.reasons is not None:
+            self.reasons[why] = self.reasons.get(why, 0) + 1
+
+    def over(self):
         """The reason to stop now, if more than MAX_ENTRIES things have been looked at or TIME_BUDGET has run out."""
-        nonlocal entries
-        entries += 1
-        if entries > MAX_ENTRIES:
+        self.entries += 1
+        if self.entries > MAX_ENTRIES:
             return TOO_MANY_ENTRIES
-        return TOO_SLOW if CLOCK() - began > TIME_BUDGET else None
+        return TOO_SLOW if CLOCK() - self.began > TIME_BUDGET else None
 
-    def skip(why):
-        skipped[0] += 1
-        if reasons is not None:
-            reasons[why] = reasons.get(why, 0) + 1
+    def stop_at(self, why):
+        self.skip(why)
+        self.stopped = self.cut = True
 
-    saved = roots(folders, home_dir)
-    cuts = []                                                # (the parts of a saved folder, its test): a cut holds wherever that folder is walked, also from a saved folder above it
-    for f, gone in (leave_out or {}).items():
-        try:
-            base = real(f, home_dir)
-        except (BadPath, OSError, ValueError, RuntimeError):
-            continue
-        if base in saved:
-            cuts.append((base.parts, gone))
+    def judge(self, path, what):
+        return _judge(path, "read", self.folders, self.data, self.home_dir, what, self.saved)
 
-    def failed(e):
-        skip("a folder couldn't be opened")
-
-    for root in saved:
-        kind, why, _p, _r = _judge(root, "read", folders, data, home_dir, "folder", saved)
-        if kind != "ordinary":                               # the saved folder is itself, or is inside, a never place
-            skip(why)
-            continue
-        stopped = False
-        for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=failed):
-            depth = len(Path(dirpath).parts) - len(root.parts)
-            keep = []
-            above = Path(dirpath).parts
-
-            def cut_out(name):
-                full = (*above, name)
-                return any(full[:len(b)] == b and gone(full[len(b):]) for b, gone in cuts)
-
-            for name in sorted(dirnames):
-                full = os.path.join(dirpath, name)
-                if is_noise(name):
-                    continue
-                if cuts and cut_out(name):
-                    continue
-                why = over()
-                if why:
-                    skip(why)
-                    stopped = cut = True
-                    break
-                if os.path.islink(full):
-                    skip(LINK)
-                    continue
-                kind, why, _p, _r = _judge(full, "read", folders, data, home_dir, "folder", saved)
-                if kind != "ordinary":
-                    skip(why)
-                elif depth + 1 > MAX_DEPTH:
-                    skip(TOO_DEEP)
-                    cut = True
-                else:
-                    keep.append(name)
-            dirnames[:] = keep
-            if stopped:
+    def run(self):
+        for root in self.saved:
+            kind, why, _p, _r = self.judge(root, "folder")
+            if kind != "ordinary":                           # the saved folder is itself, or is inside, a never place
+                self.skip(why)
+                continue
+            self.walk(root)
+            if self.stopped:
                 break
-            for name in sorted(filenames):
-                if is_noise(name):
-                    continue
-                if cuts and cut_out(name):
-                    continue
-                why = over()
-                if why:
-                    skip(why)
-                    stopped = cut = True
-                    break
-                kind, why, p, _r = _judge(os.path.join(dirpath, name), "read", folders, data, home_dir, "file", saved)
-                if kind != "ordinary":
-                    skip(why)
-                elif p not in seen:
-                    try:
-                        size = os.lstat(p).st_size
-                    except OSError:
-                        skip(NOT_THERE)
-                        continue
-                    if len(files) >= MAX_FILES:
-                        skip(TOO_MANY)
-                        stopped = cut = True
-                    elif total + size > MAX_TOTAL_BYTES:
-                        skip(TOO_BIG)
-                        stopped = cut = True
-                    if stopped:
-                        break
-                    total += size
-                    seen.add(p)
-                    files.append(p)
-            if stopped:
+        return Listing(sorted(self.files), self.skipped, self.cut)
+
+    def walk(self, root):
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=lambda e: self.skip("a folder couldn't be opened")):
+            above = Path(dirpath).parts
+            dirnames[:] = self.look_dirs(dirpath, dirnames, len(above) - len(root.parts), above)
+            if self.stopped:
+                break
+            self.look_files(dirpath, filenames, above)
+            if self.stopped:
                 dirnames[:] = []
                 break
-        if stopped:
-            break
-    return Listing(sorted(files), skipped[0], cut)
+
+    def left_alone(self, above, name):
+        """A name that is noise or that the person left out: not entered, listed or counted."""
+        return is_noise(name) or bool(self.cuts and self.cut_out(above, name))
+
+    def look_dirs(self, dirpath, dirnames, depth, above):
+        keep = []
+        for name in sorted(dirnames):
+            if self.left_alone(above, name):
+                continue
+            why = self.over()
+            if why:
+                self.stop_at(why)
+                break
+            full = os.path.join(dirpath, name)
+            if os.path.islink(full):
+                self.skip(LINK)
+                continue
+            kind, why, _p, _r = self.judge(full, "folder")
+            if kind != "ordinary":
+                self.skip(why)
+            elif depth + 1 > MAX_DEPTH:
+                self.skip(TOO_DEEP)
+                self.cut = True
+            else:
+                keep.append(name)
+        return keep
+
+    def look_files(self, dirpath, filenames, above):
+        for name in sorted(filenames):
+            if self.left_alone(above, name):
+                continue
+            why = self.over()
+            if why:
+                self.stop_at(why)
+                break
+            kind, why, p, _r = self.judge(os.path.join(dirpath, name), "file")
+            if kind != "ordinary":
+                self.skip(why)
+            elif p not in self.seen:
+                self.take(p)
+                if self.stopped:
+                    break
+
+    def take(self, p):
+        """List the file `p` unless it is gone or a cap is reached (then the walk stops, the cap counted once with its reason)."""
+        try:
+            size = os.lstat(p).st_size
+        except OSError:
+            self.skip(NOT_THERE)
+            return
+        if len(self.files) >= MAX_FILES:
+            self.stop_at(TOO_MANY)
+        elif self.total + size > MAX_TOTAL_BYTES:
+            self.stop_at(TOO_BIG)
+        else:
+            self.total += size
+            self.seen.add(p)
+            self.files.append(p)
