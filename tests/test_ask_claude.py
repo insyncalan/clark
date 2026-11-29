@@ -599,14 +599,16 @@ class NativeProgram(Fake):
         self.assertEqual(self.found(link, roots=(str(self.d),)), (None, ac.NOT_NATIVE))
         self.assertEqual(self.found(link, roots=(str(outside),)), (target, None))
 
-    def test_the_first_place_that_holds_anything_decides(self):
+    def test_a_refused_or_broken_entry_is_passed_over_for_a_later_good_one(self):   # row 1626 (was: the first place decides)
         good = self.program()
-        self.assertEqual(ac.find_command((str(self.cmd), str(good)), roots=(str(self.d),)), (None, ac.NOT_NATIVE),
-                         "a refused command is never passed over for another one")
+        self.assertEqual(ac.find_command((str(self.cmd), str(good)), roots=(str(self.d),)), (good, None),
+                         "a refused command is passed over for a later good one")
+        self.assertEqual(ac.find_command((str(self.cmd),), roots=(str(self.d),)), (None, ac.NOT_NATIVE), "all refused: still refused")
         self.assertEqual(ac.find_command((str(self.d / "none"), str(good)), roots=(str(self.d),)), (good, None))
         broken = self.d / "broken"
         broken.symlink_to(self.d / "gone")
-        self.assertEqual(ac.find_command((str(broken), str(good)), roots=(str(self.d),)), (None, ac.NOT_NATIVE))
+        self.assertEqual(ac.find_command((str(broken), str(good)), roots=(str(self.d),)), (good, None))
+        self.assertEqual(ac.find_command((str(broken),), roots=(str(self.d),)), (None, ac.NOT_NATIVE))
 
     def test_a_folder_further_up_that_others_can_change_is_refused_unless_it_is_sticky(self):
         up = self.d / "up"
