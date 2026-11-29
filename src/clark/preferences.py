@@ -35,6 +35,7 @@ REGISTRY = tuple(Preference(*r) for r in (
     ('settings.json:ai_model', 'file', 'app', 'none', 'model id', 'read with defaults; a bad value falls back'),
     ('settings.json:ai_claude_off', 'file', 'app', 'off', 'bool', 'read with defaults; a bad value falls back'),
     ('settings.json:ai_chatgpt_on', 'file', 'app', 'off', 'bool', 'read with defaults; a bad value falls back'),
+    ('settings.json:ask_size_value', 'file', 'app', '300000', 'whole number 10000 to 500000 (tokens)', 'read with defaults; a bad value falls back'),
     ('settings.json:ai_accepted', 'file', 'app', 'none', 'accepted weaker model', 'read with defaults; a bad value falls back'),
     ('ask_folders_all.json', 'file', 'app', 'empty', 'list of full paths', 'read with defaults; a bad value falls back'),
     ('ask-commands/', 'file', 'app', 'none', 'one JSON per slash command', 'read with defaults; a bad value falls back'),
