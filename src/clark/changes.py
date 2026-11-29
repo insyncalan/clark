@@ -1826,7 +1826,7 @@ def _do_bulk(store, by_user, req, project, table, columns, place):
     decided = table == "decisions" and "made_by" in changes      # the record of who decided is not rewritten
     from_status = _bulk_from_status(req.get("from_status"), table, changes)
 
-    def kept(table_, row):
+    def kept(_table, row):      # row 1389: same call shape as the other `kept`; this one needs no table
         if decided and row["status"] in DECIDED:
             return BULK_DECIDED
         if from_status is not None and row["status"] not in from_status:     # item 1133: only items in these statuses take the change

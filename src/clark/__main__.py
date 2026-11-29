@@ -655,7 +655,7 @@ def main(argv=None, out=None, err=None, serve=server.serve, open_url=platform.op
             shutil.rmtree(scratch, ignore_errors=True)
 
 
-def stop(signum, frame):
+def stop(_signum, _frame):      # row 1389: the two names are the signal handler's fixed call shape, not used
     raise KeyboardInterrupt
 
 

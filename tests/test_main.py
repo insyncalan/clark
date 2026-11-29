@@ -416,6 +416,11 @@ class FakeServe:
 
 
 class InProcess(TempFolder):
+    def test_the_stop_handler_raises_keyboard_interrupt(self):
+        # row 1389 AP3: the signal handler is called with (signal number, frame); a plain kill must still end clark as Ctrl+C does
+        with self.assertRaises(KeyboardInterrupt):
+            launcher.stop(signal.SIGTERM, None)
+
     def run_main(self, *argv, serve=None, **kw):
         out, err = io.StringIO(), io.StringIO()
         serve = serve or FakeServe()

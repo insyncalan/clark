@@ -766,6 +766,7 @@ class Provider:
         return "not_signed_in"
 
     def ask(self, prompt, tools=()):
+        del tools      # row 1389: named (suggest passes tools=) but a base provider asks nothing
         raise NotImplementedError
 
 
