@@ -1,4 +1,4 @@
-# Core test set: 9985 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 9990 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -121,6 +121,7 @@ edge	test_ai_codex.TheEvents.test_a_limit_a_model_and_a_plain_fault_are_told_apa
 fix	test_ai_codex.TheSignIn.test_connectors_are_accepted_and_ignored	46f716413
 break	test_ai_codex.TheSignIn.test_a_refused_model_is_refused_before_anything_starts	-
 edge	test_ai_codex_places.PlacesByMachine.test_places_are_absolute_once_the_home_is_expanded	-
+edge	test_ai_codex_places.NotFound.test_the_path_is_looked_up_once	-
 edge	test_ai_codex_places.NotFound.test_missing_says_the_old_sentence_and_elsewhere_the_new_one	-
 break	test_ai_codex_reasons_1492.TimedOut.test_help_failing_without_timeout_is_version_flags	-
 break	test_ai_codex_reasons_1492.Answer.test_an_answer_that_failed_says_which_kind_it_was	-
@@ -553,7 +554,7 @@ break	test_ask_claude.NativeProgram.test_a_folder_others_can_change_is_refused	-
 break	test_ask_claude.NativeProgram.test_a_file_that_is_not_executable_or_not_a_plain_file_is_refused	-
 break	test_ask_claude.NativeProgram.test_a_file_owned_by_someone_else_is_refused	-
 break	test_ask_claude.NativeProgram.test_a_link_out_of_the_home_and_homebrew_folders_is_refused	-
-edge	test_ask_claude.NativeProgram.test_the_first_place_that_holds_anything_decides	-
+break	test_ask_claude.NativeProgram.test_a_refused_or_broken_entry_is_passed_over_for_a_later_good_one	-
 break	test_ask_claude.NativeProgram.test_a_folder_further_up_that_others_can_change_is_refused_unless_it_is_sticky	-
 break	test_ask_claude.NativeProgram.test_a_folder_further_up_owned_by_someone_else_is_refused	-
 edge	test_ask_claude.VsCodeExtensionInstall.test_the_newest_extension_version_is_tried_first	-
@@ -1424,6 +1425,7 @@ break	test_ask_scroll_hold.Hold.test_wheel_over_an_empty_panel_never_moves_the_p
 break	test_ask_scroll_hold.Hold.test_wheel_over_a_long_answer_at_its_top_and_bottom_never_moves_the_page	-
 break	test_ask_scroll_hold.Hold.test_keys_in_the_panel_never_move_the_page	-
 edge	test_ask_scroll_hold.Source.test_none_sets_a_sideways_containment	-
+edge	test_ask_section_text_1610.Read.test_a_sections_text_is_read_with_the_work_item_limits_and_the_store_is_unchanged	-
 break	test_ask_settings.Settings.test_asking_reads_as_off_when_the_server_cannot_say	-
 break	test_ask_settings.Settings.test_a_file_that_cannot_keep_the_switch_reads_as_off_and_turning_it_on_is_refused_in_plain_words	-
 break	test_ask_settings.Settings.test_choose_refuse_and_remove_a_folder	-
@@ -3634,6 +3636,8 @@ edge	test_filter_query_ui.Autocomplete.test_single_select_values_show_their_colo
 edge	test_filter_query_ui.Autocomplete.test_values_narrow_as_typed_and_a_value_taken_is_not_offered_again	-
 edge	test_filter_query_ui.Autocomplete.test_owner_offers_me_as_at_me_and_none_is_a_lead_row_not_a_value	-
 edge	test_filter_query_ui.Autocomplete.test_accepting_a_value_adds_a_space_and_a_field_adds_none	-
+break	test_find_working_claude_1626.Search.test_the_search_passes_over_a_broken_link_and_finds_a_moved_folder	-
+break	test_find_working_claude_1626.Search.test_unsafe_and_path_only_entries_are_never_run	-
 basic	test_flaky_quarantine.CommandTest.test_a_file_flaky_in_two_runs_is_listed_and_a_ticket_written	-
 basic	test_flaky_quarantine.CommandTest.test_one_flaky_run_is_not_enough	-
 basic	test_flaky_quarantine.CommandTest.test_a_results_file_that_does_not_read_is_named_and_is_not_a_pass	-
@@ -7946,6 +7950,7 @@ edge	test_slash_list_1294.ProjectTab.test_a_server_without_the_route_shows_no_no
 edge	test_slash_list_1294.Singular.test_zero_slash_commands_and_zero_actions	-
 edge	test_slash_live_1425.Live.test_a_work_item_picked_twice_is_sent_once	-
 break	test_slash_live_1425.Injection.test_a_hostile_work_item_text_makes_no_change_in_the_live_run	-
+break	test_slash_live_sections_1610.Injection.test_a_hostile_section_text_makes_no_change_in_the_live_run	-
 edge	test_slash_menu_4c_1288.Slash.test_classic_menu_has_the_filter_box_first_and_ask_ai_last_with_the_ticket_values	-
 edge	test_slash_menu_4c_1288.Slash.test_the_filter_box_shows_what_was_typed_and_the_rows_narrow	-
 edge	test_sneak_commit_words_edges.CommitWordEdges.test_each_word_alone_is_the_flag	-
