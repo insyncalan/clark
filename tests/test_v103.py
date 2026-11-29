@@ -238,7 +238,7 @@ COVERED = [
     ("#829", "The client wording is changed in place in the peek with one Undo.",
      "test_peek_fields::Wording::test_the_client_wording_is_changed_in_place_and_undone_in_one_step"),
     ("#829", 'Workstream, Milestone and Use case are chosen in the peek, each with one Undo.',
-     "test_peek_fields::Picks::test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo"),
+     "test_peek_fields::Picks::test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo_at_1400_light"),
     ("#829", 'Duplicate in the peek adds a copy, opens it, and one Undo takes it back.',
      "test_peek_fields::Duplicate::test_duplicate_in_the_peek_adds_a_copy_opens_it_and_one_undo_takes_it_back"),
     ("#892", 'Archive in the peek hides the item, closes the peek, and one Undo brings it back.',

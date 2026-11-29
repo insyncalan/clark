@@ -206,32 +206,43 @@ class Picks(Fields):
     def shown(self, cdp, sid, field):
         return cdp.js(f"(b => b ? b.textContent : null)(document.querySelector('#peek [data-pk-pick={field}]'))", sid)
 
-    def test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo(self):
+    def chosen_in_the_peek_each_with_one_undo(self, width, dark):
         a = self.raid(RISK)
         other_ws = next(w["name"] for w in self.data["workstreams"] if w["name"] != a["workstream"] and w["status"] != "Closed" and not w.get("archived"))
         other_ms = next(m for m in self.data["milestones"] if m["id"] != a["milestone"] and not m.get("archived"))
         other_uc = next(u for u in self.data["use_cases"] if u["id"] != a["use_case"] and not u.get("archived"))
         cases = [("workstream", other_ws, other_ws, "Workstream"), ("milestone", other_ms["id"], other_ms["name"], "Milestone"),
                  ("use_case", other_uc["id"], f"Use case {other_uc['ref']}", "Use case")]
-        for width, dark in self.widths():
-            for field, value, words, name in cases:
-                with self.subTest(width=width, dark=dark, field=field), chrome() as cdp:
-                    sent, sid = self.load(cdp, width, RISK, dark=dark)
-                    was = self.shown(cdp, sid, field)
-                    self.assertTrue(self.inside(cdp, sid, f"[data-pk-pick={field}]"), "the button fits the peek")
-                    click(cdp, sid, f"#peek [data-pk-pick={field}]")
-                    self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[role=menu] [role=menuitemradio]')", sid)))
-                    self.assertTrue(cdp.js("document.querySelector('[role=menu]').contains(document.activeElement)", sid), "the focus is in the list")
-                    cdp.js("[...document.querySelectorAll('[role=menu] [data-value]')].find(b => b.dataset.value === " + json.dumps(value) + ").click()", sid)     # by script: a long list may reach below the window
-                    self.assertTrue(wait(lambda: len(sent) == 1))
-                    self.assertEqual((sent[0]["kind"], sent[0]["id"], sent[0]["changes"]), ("raid", RISK, {field: value}))
-                    self.assertTrue(wait(lambda: self.shown(cdp, sid, field) == words))
-                    self.assertTrue(wait(lambda: (f"{RISK}: use case changed to {other_uc['ref']}." if field == "use_case" else f"{name} of {RISK} changed to {words}.") in self.toast(cdp, sid)))
-                    if field == "use_case":
-                        self.assertNotIn("Use case of", self.toast(cdp, sid))
-                    self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('.toast [data-undo]')", sid)))
-                    cdp.js("document.querySelector('.toast [data-undo]').click()", sid)
-                    self.assertTrue(wait(lambda: self.shown(cdp, sid, field) == was), "one Undo puts it back")
+        for field, value, words, name in cases:
+            with self.subTest(width=width, dark=dark, field=field), chrome() as cdp:
+                sent, sid = self.load(cdp, width, RISK, dark=dark)
+                was = self.shown(cdp, sid, field)
+                self.assertTrue(self.inside(cdp, sid, f"[data-pk-pick={field}]"), "the button fits the peek")
+                click(cdp, sid, f"#peek [data-pk-pick={field}]")
+                self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[role=menu] [role=menuitemradio]')", sid)))
+                self.assertTrue(cdp.js("document.querySelector('[role=menu]').contains(document.activeElement)", sid), "the focus is in the list")
+                cdp.js("[...document.querySelectorAll('[role=menu] [data-value]')].find(b => b.dataset.value === " + json.dumps(value) + ").click()", sid)     # by script: a long list may reach below the window
+                self.assertTrue(wait(lambda: len(sent) == 1))
+                self.assertEqual((sent[0]["kind"], sent[0]["id"], sent[0]["changes"]), ("raid", RISK, {field: value}))
+                self.assertTrue(wait(lambda: self.shown(cdp, sid, field) == words))
+                self.assertTrue(wait(lambda: (f"{RISK}: use case changed to {other_uc['ref']}." if field == "use_case" else f"{name} of {RISK} changed to {words}.") in self.toast(cdp, sid)))
+                if field == "use_case":
+                    self.assertNotIn("Use case of", self.toast(cdp, sid))
+                self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('.toast [data-undo]')", sid)))
+                cdp.js("document.querySelector('.toast [data-undo]').click()", sid)
+                self.assertTrue(wait(lambda: self.shown(cdp, sid, field) == was), "one Undo puts it back")
+
+    def test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo_at_1400_light(self):
+        self.chosen_in_the_peek_each_with_one_undo(1400, False)
+
+    def test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo_at_1400_dark(self):
+        self.chosen_in_the_peek_each_with_one_undo(1400, True)
+
+    def test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo_at_900_light(self):
+        self.chosen_in_the_peek_each_with_one_undo(900, False)
+
+    def test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo_at_900_dark(self):
+        self.chosen_in_the_peek_each_with_one_undo(900, True)
 
     def test_none_clears_a_choice_and_escape_leaves_it_as_it_was(self):
         with chrome() as cdp:
