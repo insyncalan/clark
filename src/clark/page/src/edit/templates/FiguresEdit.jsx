@@ -22,7 +22,7 @@ function save(section, slots, count, type) {
 // The count control and the Typed | Live switch (Classic only): two buttons, one pressed.
 function Seg({ cls, label, items, on, onPick }) {
   return (
-    <span class={`seg num-seg ${cls}`} role="group" aria-label={label}>
+    <span class={`num-seg ${cls}`} role="group" aria-label={label}>
       {items.map(([k, name, off]) => <button type="button" key={k} aria-pressed={on === k ? "true" : "false"} disabled={off} onClick={() => on !== k && onPick(k)}>{name}</button>)}
     </span>
   );

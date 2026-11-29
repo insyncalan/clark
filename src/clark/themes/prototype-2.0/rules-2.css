@@ -608,11 +608,16 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 @media (max-width: 900px) { .slot-left .tpl-figs.n4, .slot-right .tpl-figs.n4, .slot-left .tpl-slots.n4, .slot-right .tpl-slots.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .slot-left .tpl-figs.n3, .slot-right .tpl-figs.n3, .slot-left .tpl-slots.n3, .slot-right .tpl-slots.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }      /* AP3: from 900 px the report is one column, so a half card is as wide as a full one and draws as one */
 .num-bar { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
 .num-bar-l { font-size: var(--size-caption); color: var(--text-muted); }
-/* The count control "Numbers 3 | 4" and each number's Typed | Live switch: 32 px high, 40 px wide at least, 14 px text, 600 when pressed, 8 px corners, 1 px edge. The :not()s match the rules above that size every .seg button. */
-.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) { border-color: var(--control-edge); border-radius: 8px; }
-.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) button { display: grid; place-items: center; height: 32px; min-height: 32px; min-width: 40px; padding: 0 var(--space-3); font-size: var(--size-small); font-weight: 400; }
-.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) button + button { border-left-color: var(--control-edge); }
-.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) button[aria-pressed="true"] { font-weight: 600; }
+/* The count control "Numbers 3 | 4" and each number's Typed | Live switch: 32 px high, 40 px wide at least, 14 px text, 600 when pressed, 8 px corners, 1 px edge. Drawn here alone (no .seg class, so the shared page style's aqua pill fill never reaches them: it is a picture behind the text). */
+.tpl-edit .num-seg { display: inline-flex; border: 1px solid var(--control-edge); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.tpl-edit .num-seg button { all: unset; box-sizing: border-box; display: grid; place-items: center; height: 32px; min-width: 40px; padding: 0 var(--space-3); font-size: var(--size-small); font-weight: 400; color: var(--text); cursor: pointer; }
+.tpl-edit .num-seg button + button { border-left: 1px solid var(--control-edge); }
+.tpl-edit .num-seg button:hover { background: var(--grey-50); }
+.tpl-edit .num-seg button[aria-pressed="true"] { background-color: var(--brand-navy); color: var(--white); font-weight: 600; }
+.tpl-edit .num-seg button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: -2px; }
+.tpl-edit .num-seg button[aria-pressed="true"]:focus-visible { outline-color: var(--white); outline-offset: -3px; }
+:root[data-theme=dark] .tpl-edit .num-seg button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--grey-500); }
+@media (prefers-color-scheme: dark) { :root[data-theme=auto] .tpl-edit .num-seg button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--grey-500); } }
 .tpl-edit .num-seg button:disabled { color: var(--text-muted); cursor: default; }
 .tpl-edit .num-seg button:disabled:hover { background: none; }
 .tpl-edit .num-source { align-self: flex-start; }
