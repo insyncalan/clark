@@ -570,6 +570,33 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .rs-label { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .rs-none { margin: 0; padding: 14px var(--space-4); }
 
+/* Row 1626 (Classic only; AP19): the connection splash and its failure card, built from the approved mock-up. The splash is a card over the page, no dimming layer, under the ask panel (z 44 against 45) and above the toast; it is 30rem (480px) wide at most. Rows are 16px marker, name, seconds; the working row's static text shows only with reduced motion. The card is one red-tinted box, the same in ask clark and in Settings, Claude. */
+.rd-splash { position: fixed; top: calc(var(--topbar) + var(--space-6)); left: 50%; transform: translateX(-50%); width: min(30rem, calc(100vw - var(--space-6))); z-index: 44; box-sizing: border-box; padding: var(--space-5); background: var(--surface); border: 1px solid var(--grey-200); border-radius: var(--radius-lg); box-shadow: var(--shadow); color: var(--text); }
+@media (max-width: 900px) { .rd-splash { padding: var(--space-4); } }
+.rd-title { margin: 0 0 var(--space-4); line-height: var(--leading); font-size: var(--size-h3); font-weight: var(--weight-medium); color: var(--heading); }
+.rd-row { display: grid; grid-template-columns: var(--space-4) 1fr auto; column-gap: var(--space-3); align-items: center; min-height: var(--space-6); font-size: var(--size-body); color: var(--text); }
+.rd-row.work .rd-lbl { font-weight: var(--weight-medium); }
+.rd-secs { font-size: var(--size-caption); color: var(--text-muted); }
+.rd-still { display: none; }
+@media (prefers-reduced-motion: reduce) { .rd-still { display: inline; } }
+:root[data-motion="reduce"] .rd-still { display: inline; }
+:root[data-motion="reduce"] .rd-splash .spin { animation: none; }
+.rd-mk { display: inline-grid; place-items: center; width: var(--space-4); height: var(--space-4); }
+.rd-mk > * { box-sizing: border-box; width: var(--space-4); height: var(--space-4); }
+.rd-wait { box-sizing: border-box; width: var(--space-4); height: var(--space-4); border: 2px solid var(--border); border-radius: 50%; }
+.rd-bad { flex: none; display: inline-grid; place-items: center; width: var(--space-4); height: var(--space-4); border-radius: 50%; background: var(--status-red); color: var(--surface); }
+.rd-bad .i { width: .6875rem; height: .6875rem; stroke-width: 3; }
+.rd-one { margin: var(--space-3) 0 0; line-height: var(--leading); font-size: var(--size-caption); color: var(--text-muted); }
+.rd-foot { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+.rd-foot .btn, .rd-card .btn { box-sizing: border-box; height: var(--space-6); min-height: var(--space-6); padding-top: 0; padding-bottom: 0; }
+.rd-card { box-sizing: border-box; padding: .875rem var(--space-4); background: var(--tone-red-tint); border: 1px solid var(--status-red); border-radius: var(--radius-lg); font-size: var(--size-body); color: var(--text); }
+.rd-card-ask { margin: 1.375rem 1.25rem 0; }
+.rd-card-settings { margin-bottom: var(--space-4); }
+.rd-card-h { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--size-body); font-weight: var(--weight-semibold); color: var(--heading); }
+.rd-card-why { margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
+.rd-card-chg { margin: var(--space-2) 0 0; font-size: var(--size-caption); color: var(--text-muted); }
+.rd-card-act { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) :is(.rd-splash, .rd-card) { animation: m-in var(--dur-state) var(--ease-enter) 1; } }
 /* Row 1592 (Classic only; Cards keeps its own rule in shell.css): a full width image section shows its heading (number and title) above the picture, in View and in the published file, like every other section. shell.css hides it for the Cards page; the section's own heading display is the one the shared .sec-head rule gives (flex), so no new size or token. The per-section heading switch (.no-head) still hides it in View. */
 .secs .sec[data-type="imagecap"] > .sec-head:has(~ .tpl-fullimg) { display: flex; }
 /* Row 1606 (Classic only; Cards untouched): a Tile-off section is clear, so the band-coloured strip the comfortable-density left slot paints beside it (rules.css item 1311) goes too. */

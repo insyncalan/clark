@@ -69,6 +69,7 @@ export function App({ tools: given }) {
   const CritBanner = !fromFile.value && tools && tools.CriticalBanner && classicTheme() ? tools.CriticalBanner : null;      // row 1046: a critical notice (upgrade required) also shows a banner until it is read; the editor only, Classic only (as the bell)
   const DemoBanner = !fromFile.value && tools && tools.DemoBanner;         // #731: the demo data line (Edit only); a published file has none, nor has any page drawn from one
   const Toast = tools && tools.Toast;
+  const Splash = tools && tools.ReadinessSplash;        // row 1626 AP19: the connection splash (Classic only, draws nothing until a check runs); a published file has none
   const RowMenu = tools && tools.RowMenu;               // the right-click menu on a work item (#97); a published file has none
   const Layer = tools && tools.HelpLayer;                // Help (#82) sits over the open page; a published file has none
   const Pal = tools && tools.Palette;                    // the command palette (#198); a published file has none
@@ -96,6 +97,7 @@ export function App({ tools: given }) {
       {status.value === "ready" ? <Peek tools={tools} /> : null}
       {FbTag ? <FbTag /> : null}
       {Toast ? <Toast /> : null}
+      {Splash ? <Splash /> : null}
       {RowMenu ? <RowMenu /> : null}
       {Pal ? <Pal /> : null}
       {AddDialog ? <AddDialog /> : null}

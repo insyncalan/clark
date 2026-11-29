@@ -4,6 +4,7 @@ import { workSelection } from "./stores/selection.js";
 import { switchTabs, settingsProjectData, settingsRead, data, show, openPeek, closePeek, setProject, setFilters, setQuery, peek, project, f } from "./stores/report.js";
 import { markChanged, changed, useClock } from "./stores/changed.js";
 import { change, toast } from "./stores/changes.js";
+import { startReadiness, readiness, clock } from "./edit/readinessStore.js";
 import { welcomeHeld } from "./stores/profile.js";
 import { openImport, openExport } from "./edit/wordState.js";
 import { closeAfter, CLOSE_MS } from "./edit/publishState.js";
@@ -25,6 +26,7 @@ export function install(tools) {
     switchTabs: (on) => { switchTabs.value = !!on; },      // row 1299 AP11: the project tabs' switch is off in the served page; the tests of a tab click turn it on
     data: () => data.value, settingsProjectData: () => settingsProjectData(), settingsRead: () => settingsRead.value,      // row 1299 AP11: the tests read what the project cards are given
     changeFor: (code, req, done) => change(req, done, { code }), toast: () => toast.value,      // a change for a Settings tab's project, as a card makes it
+    readiness: Object.freeze({ start: startReadiness, view: () => readiness.value, clock }),      // row 1626 AP19: the tests run a check as the runs row will
     markChanged, changed: () => changed.value.slice(), useClock,
     openWordExport: () => openExport(),      // row 1281: the profile menu has no Export to Word; Settings › Data and the Publish box are the ways in
     openWordImport: () => openImport(),      // row 1063: the profile menu no longer has Import from Word; the box and route stay

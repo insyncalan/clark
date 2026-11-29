@@ -7,6 +7,7 @@ import { token } from "../stores/report.js";
 import { realAiClient } from "./aiClient.js";
 import { askProvider } from "./askState.js";
 import { classicTheme } from "../components/Contents.jsx";
+import { ReadinessCard } from "./ReadinessSplash.jsx";
 import { aiCancelSend, aiConnectRead, aiConnectSend, aiDisconnectSend, aiModelSend, aiProgressRead, aiSizeSend, aiTestSend, aiVerifySend, words } from "./publishApi.js";
 
 export const AI_CHECKING_LINE = "Checking whether AI suggestions are on…";
@@ -231,6 +232,7 @@ export function AiSettings() {
   return (
     <section class="frame setting" id="ai-settings">
       <h2>AI</h2>
+      <ReadinessCard where="settings" />
       <ConnectCard />
       <p class="muted">Suggestions for the text you select in the report. Nothing changes until you accept one.</p>
       <p id="ai-state" data-state={shown.state}>{shown.line}</p>

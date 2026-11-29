@@ -26,6 +26,8 @@ import { AskDraft } from "./AskDraft.jsx";
 import { readDraft } from "./askDraft.js";
 import * as F from "./askFiles.js";
 import { nowMs } from "../workItems.js";
+import { ReadinessCard } from "./ReadinessSplash.jsx";
+import { startOnFirstPicture, startReadiness } from "./readinessStore.js";
 
 // Row 890: the files an answer used, as the server sends them ({id, label}). A long file is cut into parts labelled "name (part N)":
 // the suffix is dropped and each file is listed once, in the order first seen.
@@ -247,7 +249,20 @@ export function AskPanel() {
     const about = subject.value;                     // row 1292: the chip's subject goes ahead of the question; the chat shows only the person's words
     const body = { project: project.value, question: about ? W.ABOUT_LEAD(about.kind, about.id, about.name) + q : q, earlier };
     if (att && att.length) body.files = await F.encodeFiles(att);
+    const label = askProvider.value === "ChatGPT" ? "ChatGPT" : "Claude";
+    const settle = (c, r, cancelled) => {      // the answer is the check's result; a cancelled check (Skip) discards it
+      const ok = r.status === 200 && r.body && r.body.ok === true && typeof r.body.answer === "string";
+      if (cancelled) c.skip(); else if (ok) c.pass(); else c.fail(r.body && typeof r.body.message === "string" && r.body.message ? r.body.message : W.NO_ANSWER_LINE);
+    };
+    const again = () => {      // Check again on the card: a new check that asks the same question again; the once-per-session flag is not touched
+      const c = startReadiness({ label, retry: again });
+      c.step("ask");
+      post("/api/ask", body).then((r) => settle(c, r, false));
+    };
+    const check = classicTheme() ? startOnFirstPicture(att, { label, retry: again }) : null;      // row 1626 AP19: the first picture reading in a session starts the connection check, once
+    if (check) check.step("ask");
     const r = await post("/api/ask", body);
+    if (check) settle(check, r, stopped.current);
     pending.value = false;
     setNote("");                                     // the Stopping line is over once the turn (answer or stopped line) is here
     if (epoch !== chatEpoch.value) return;           // row 1119: the page was left meanwhile; the answer belongs to a chat that is gone
@@ -410,6 +425,7 @@ export function AskPanel() {
           <button type="button" class="pkp-btn" id="ask-close" title={W.CLOSE} aria-label={W.CLOSE} onClick={closePanel}><Icon name="x" /></button>
         </div>
       </header>
+      <ReadinessCard where="ask" />
       <p class="ask-status" id="ask-status" role="status" aria-live="polite">
         {busy ? (classic ? W.WORKING_CLASSIC : W.WORKING) : state === "checking" ? W.CHECKING_LINE : state === "unknown" ? null : state === "off" ? (classic ? W.CLASSIC_STATUS_READY : W.READY_LINE) : state === "signed-out" ? null : classic ? W.CLASSIC_STATUS_READY : model ? W.MODEL_LINE(model) : W.READY_LINE}
         {panelStanding.value && !busy && (state === "ready" || state === "signed-out") ? <> <a href="#settings&s=claude" id="ask-instr" data-ask-settings onClick={toSettings}>{classic ? W.CLASSIC_STANDING : W.STANDING_LINE}</a></> : null}
