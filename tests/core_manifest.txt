@@ -1,4 +1,4 @@
-# Core test set: 9990 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 9992 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -464,7 +464,6 @@ edge	test_ask_actions_1292.Logic.test_missing_clipboard_item_with_write_present_
 edge	test_ask_actions_1292.Cards.test_up_arrow_in_an_empty_box_recalls_nothing_under_cards_at_1400_and_900	-
 edge	test_ask_actions_1292.More.test_modifiers_and_composing_leave_the_box_alone_at_1400_and_900	-
 edge	test_ask_actions_1292.More.test_a_send_starts_the_walk_again_even_through_the_duplicate_at_1400_and_900	-
-fix	test_ask_actions_1292.More.test_ask_again_waits_while_a_question_is_being_answered_at_1400_and_900	53132d64b
 break	test_ask_actions_1292.More.test_the_failure_notice_is_shown_at_1400_and_900	-
 edge	test_ask_apply.FoldWords.test_fold_of_nothing_is_empty_and_html_is_read_as_plain_text	-
 basic	test_ask_apply.WorkItems.test_create_an_action_dry_run_then_apply_then_undo	-
@@ -5329,6 +5328,9 @@ edge	test_notices_logic.Logic.test_newest_first_then_by_id	-
 edge	test_notices_logic.Logic.test_expired_goes_but_the_last_day_stays	-
 break	test_notices_logic.Logic.test_text_is_plain_cut_and_never_html	-
 edge	test_notices_logic.Logic.test_arrivals_the_first_look_announces_nothing	-
+basic	test_numbers_1263.Stored.test_count_is_stored_only_when_changed_and_checker_accepts_three_or_four	-
+basic	test_numbers_1263.Stored.test_word_and_excel_do_not_draw_either_type_and_a_count_changes_nothing_there	-
+basic	test_numbers_1263.Classic.test_an_old_figures3_and_an_old_figures4_section_draw_three_and_four_across_and_are_not_rewritten	-
 basic	test_old_cards_still_open_1407.OldCards.test_the_old_cards_open_in_the_page	-
 basic	test_old_cards_still_open_1407.OldCards.test_the_old_cards_are_in_the_published_file	-
 basic	test_old_cards_still_open_1407.OldCards.test_the_old_cards_do_not_stop_the_excel_export	-
@@ -8339,9 +8341,9 @@ edge	test_template_prompts_1659.Prompts.test_every_starting_text_id_is_added_wit
 break	test_template_prompts_1659.Prompts.test_every_listed_id_has_a_case_so_removing_one_fails	-
 edge	test_templates.Logic.test_the_first_slice_is_all_there_with_everything_filled_in	-
 basic	test_templates.Logic.test_the_box_and_help_describe_every_template_in_the_same_words	-
+basic	test_templates.Logic.test_row_1263_one_numbers_card_replaces_key_figures_four_and_three	-
 fix	test_templates.Logic.test_descriptions_and_what_each_holds_are_the_prototypes	edc26dd36
 basic	test_templates.Logic.test_the_milestones_card_is_a_full_library_card_with_a_help_row	-
-basic	test_templates.Logic.test_no_card_for_risks_and_issues_open_actions_or_decisions	-
 edge	test_templates.Logic.test_recently_used_is_newest_first_each_once_at_most_three_and_only_known	-
 break	test_templates.Logic.test_it_goes_below_the_whole_row_so_a_pair_is_never_split	-
 break	test_templates.Logic.test_a_plain_add_below_a_last_section_with_a_stale_flag_is_one_request	-
