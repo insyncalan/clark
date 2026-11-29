@@ -425,6 +425,13 @@ class InProcess(TempFolder):
         code = launcher.main(list(argv), out=out, err=err, serve=serve, **kw)
         return code, out.getvalue(), err.getvalue(), serve
 
+    def test_the_stop_handler_raises_keyboard_interrupt(self):
+        """The handler a plain kill (SIGTERM) is wired to: signal.signal calls it with the signal number and the frame, and it stops clark the way Ctrl+C does."""
+        with self.assertRaises(KeyboardInterrupt):
+            launcher.stop(signal.SIGTERM, None)
+        with self.assertRaises(KeyboardInterrupt):
+            launcher.stop(signal.SIGINT, object())
+
     def test_a_new_data_folder_opens_with_the_demo_projects_once_and_only_once(self):
         # #731: no flag, no other words: the rule is the folder holding nothing at all
         data = self.tmp / "fresh-data"
