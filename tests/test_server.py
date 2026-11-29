@@ -12,6 +12,7 @@ import json
 import os
 import re
 import select
+import shutil
 import socket
 import subprocess
 import sys
@@ -1552,8 +1553,9 @@ unittest.TestCase._callTestMethod = _call_with_900_pause
 class _Pipe:
     """Chrome's --remote-debugging-pipe (as system/prototype/run_selftest.py): JSON messages ended by a NUL byte."""
 
-    def __init__(self, w, r, proc=None):
+    def __init__(self, w, r, proc=None, command=None):
         self.w, self.r, self.n, self.buf = w, r, 0, b""
+        self.command = command                 # Chrome's launch command, only to name it in a stall message (row 1753)
         self.proc = proc                       # Chrome's process, only to name its state in a failure message (row 1625)
         self.events = []                       # every message that is not the answer to a call (page events), in order
 
@@ -1619,17 +1621,11 @@ class _Pipe:
         msg = {"id": self.n, "method": method, "params": params or {}}
         if session:
             msg["sessionId"] = session
-        raw_msg = json.dumps(msg).encode() + b"\0"
-        os.write(self.w, raw_msg)
+        os.write(self.w, json.dumps(msg).encode() + b"\0")
         began = time.monotonic()
-        resends = self.SETUP_RESENDS if method in self.SETUP_METHODS else 0
         while True:
             self._deadline_check(began, method, session)
             while b"\0" not in self.buf:
-                if resends and not self._stuck_check(method, params, session, began, min(self.SETUP_STUCK_AFTER, self.STUCK_AFTER), False):
-                    resends -= 1
-                    os.write(self.w, raw_msg)             # the same id again: row 1753
-                    continue
                 self._stuck_check(method, params, session, began)
                 chunk = os.read(self.r, 1 << 16)
                 if not chunk:
@@ -1674,37 +1670,35 @@ class _Pipe:
             load = "not available"
         return f"proc.poll {poll}; Chrome processes {count}; load {load}"
 
+    def chrome_identity(self):
+        """Words for a stall message, row 1753: the Chrome version (the launch binary run with --version, 10 s at most) and the launch
+        command. Message text only: it changes no wait and no limit; with no command given both say so."""
+        if not self.command:
+            return "Chrome version unknown; launch command unknown (none given)"
+        try:
+            out = subprocess.run([self.command[0], "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
+            version = out or "unknown (no output)"
+        except Exception as e:
+            version = f"unknown ({e!r})"
+        return f"Chrome version {version}; launch command {' '.join(map(str, self.command))}"
+
     def _deadline_check(self, began, method, session):
         if time.monotonic() - began > self.CALL_DEADLINE:
             last = [(m.get("method"), str(m.get("params"))[:120]) for m in self.events[-5:]]
             raise RuntimeError(f"Chrome gave no answer to call {self.n} {method} (session {session!r}) in {self.CALL_DEADLINE:.0f} s, "
                                f"though bytes kept coming; last events {last}")
 
-    # Row 1753: on the macOS runners a fresh page sometimes never answered one of its first set-up calls (CI run 46049115841, shard 2/9: call 5
-    # Page.enable of test_published_board_1533, call 5 Emulation.setDeviceMetricsOverride of test_use_cases_list; Chrome still running, no byte
-    # buffered, load 38) and the file then sat the whole STUCK_AFTER (300 s). These set-up calls only switch a setting on, so asking
-    # again with the SAME id is safe (Chrome answers one id once; a first answer that was only late is the one read). A set-up call that is silent
-    # for SETUP_STUCK_AFTER seconds is sent again, up to SETUP_RESENDS times, before the 300 s guard counts. Whether a second ask wakes a
-    # Chrome that is stuck for good is not proven off a Mac; it costs nothing when the answer comes.
-    SETUP_METHODS = frozenset({"Page.enable", "Emulation.setDeviceMetricsOverride", "Emulation.setEmulatedMedia",
-                               "Emulation.setFocusEmulationEnabled"})
-    SETUP_STUCK_AFTER = 30.0
-    SETUP_RESENDS = 2
-
-    def _stuck_check(self, method, params, session, began=None, wait=None, raise_on_silence=True):
-        """True once a byte can be read. Silent for `wait` (default STUCK_AFTER): raises, or returns False when raise_on_silence is off."""
-        wait = self.STUCK_AFTER if wait is None else wait
+    def _stuck_check(self, method, params, session, began=None):
+        wait = self.STUCK_AFTER
         if began is not None:
             wait = max(0.0, min(wait, began + self.CALL_DEADLINE - time.monotonic()))
         if os.name == "nt" or select.select([self.r], [], [], wait)[0]:
-            return True
-        if not raise_on_silence:
-            return False
+            return
         if began is not None:
             self._deadline_check(began, method, session)
         last = [(m.get("method"), str(m.get("params"))[:120]) for m in self.events[-5:]]
         raise RuntimeError(f"Chrome gave no answer for {self.STUCK_AFTER:.0f} s to call {self.n} {method} (session {session!r}, params "
-                           f"{str(params)[:200]}); buffered bytes {len(self.buf)}; last events {last}; {self.machine_state()}")
+                           f"{str(params)[:200]}); buffered bytes {len(self.buf)}; last events {last}; {self.machine_state()}; {self.chrome_identity()}")
 
     def js(self, expr, session):
         """The value of the expression. A promise is waited for (awaitPromise), so `js("new Promise(r => setTimeout(r, 300))")` takes 300 ms (row 1622)."""
@@ -1720,10 +1714,11 @@ def chrome():
     prof = tempfile.mkdtemp(prefix="clark-chrome-profile-")
     try:
         proc = start_chrome(chrome_command(CHROME, prof), to_r, from_w)
+        command = list(proc.args) if isinstance(getattr(proc, "args", None), (list, tuple)) else None
         os.close(to_r)
         os.close(from_w)
         try:
-            yield _Pipe(to_w, from_r, proc)
+            yield _Pipe(to_w, from_r, proc, command)
         finally:
             stop_chrome(proc)                  # asked, waited for, killed if need be, reaped
             os.close(to_w)
@@ -1750,6 +1745,34 @@ class PipeStuck(unittest.TestCase):
         text = str(cm.exception)
         for part in ("call 1", "Emulation.setEmulatedMedia", "S9", "Page.frameNavigated"):
             self.assertIn(part, text)
+
+    def test_a_stall_message_names_chrome_version_and_command_1753(self):
+        """Row 1753: the stall names the Chrome version and the launch command; proc None works; the limits stay 300.0 and 600.0."""
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        r, w = os.pipe()
+        sink_r, sink_w = os.pipe()
+        for fd in (r, w, sink_r, sink_w):
+            self.addCleanup(os.close, fd)
+        fake = os.path.join(tempfile.mkdtemp(prefix="clark-fake-chrome-"), "chrome")
+        self.addCleanup(shutil.rmtree, os.path.dirname(fake), True)
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\necho Fake Chrome 123.4.5\n")
+        os.chmod(fake, 0o755)
+        p = _Pipe(sink_w, r, None, [fake, "--flag-1753"])
+        p.STUCK_AFTER = 0.2
+        with self.assertRaises(RuntimeError) as cm:
+            p.call("Page.enable", {}, "S5")
+        text = str(cm.exception)
+        for part in ("Chrome version Fake Chrome 123.4.5", "launch command", "--flag-1753", "proc.poll"):
+            self.assertIn(part, text)
+        bare = _Pipe(sink_w, r)                          # no command given: still a message, naming that it is unknown
+        bare.STUCK_AFTER = 0.2
+        with self.assertRaises(RuntimeError) as cm:
+            bare.call("Page.enable", {}, "S5")
+        self.assertIn("launch command unknown", str(cm.exception))
+        self.assertEqual((_Pipe.STUCK_AFTER, _Pipe.CALL_DEADLINE), (300.0, 600.0))
+        self.assertFalse(hasattr(_Pipe, "SETUP_STUCK_AFTER"))
 
     def test_the_stall_and_the_closed_pipe_name_the_machine_state_1625(self):
         r, w = os.pipe()
@@ -1809,55 +1832,6 @@ class PipeStuck(unittest.TestCase):
         p.STUCK_AFTER = 5
         os.write(w, json.dumps({"id": 1, "result": {"ok": 1}}).encode() + b"\0")
         self.assertEqual(p.call("Page.enable", {}, "S1"), {"ok": 1})
-
-
-class SetupCallsAskAgain(unittest.TestCase):
-    """Row 1753: a set-up call Chrome is silent on is asked again with the same id; any other call is not."""
-
-    def pipe(self, answer_on_send):
-        r, w = os.pipe()
-        sink_r, sink_w = os.pipe()
-        for fd in (r, w, sink_r, sink_w):
-            self.addCleanup(os.close, fd)
-        p = _Pipe(sink_w, r)
-        p.SETUP_STUCK_AFTER = 0.1
-        p.STUCK_AFTER = 0.5
-        stop = threading.Event()
-
-        def chrome_side():                         # reads what the test sends; answers the id only from the Nth copy on
-            seen = []
-            while not stop.is_set():
-                if select.select([sink_r], [], [], 0.05)[0]:
-                    seen.append(os.read(sink_r, 1 << 16))
-                    if len(seen) == answer_on_send:
-                        os.write(w, json.dumps({"id": 1, "result": {"ok": len(seen)}}).encode() + b"\0")
-        t = threading.Thread(target=chrome_side, daemon=True)
-        t.start()
-        self.addCleanup(lambda: (stop.set(), t.join(2)))      # runs before the fds are closed
-        return p
-
-    def test_a_silent_setup_call_is_sent_again_and_answered(self):
-        if os.name == "nt":
-            self.skipTest("select does not take pipes on Windows")
-        p = self.pipe(answer_on_send=3)
-        self.assertEqual(p.call("Page.enable", {}, "S1"), {"ok": 3})
-        self.assertEqual(p.n, 1, "the same id, not a new call")
-
-    def test_a_silent_setup_call_still_fails_after_the_resends(self):
-        if os.name == "nt":
-            self.skipTest("select does not take pipes on Windows")
-        p = self.pipe(answer_on_send=99)
-        with self.assertRaises(RuntimeError) as cm:
-            p.call("Page.enable", {}, "S1")
-        self.assertIn("gave no answer", str(cm.exception))
-
-    def test_another_call_is_not_sent_again(self):
-        if os.name == "nt":
-            self.skipTest("select does not take pipes on Windows")
-        p = self.pipe(answer_on_send=2)
-        with self.assertRaises(RuntimeError) as cm:
-            p.call("Runtime.evaluate", {"expression": "1"}, "S1")
-        self.assertIn("gave no answer", str(cm.exception))
 
 
 class PipeFocus(unittest.TestCase):
