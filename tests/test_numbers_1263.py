@@ -238,10 +238,13 @@ class Classic(Base):
             p.until("!!document.querySelector('[data-undo]')", "saved")
             self.assertNotIn("count", self.stored(old))
             # The count control writes the count only when the person changes it.
-            p.js(f"document.querySelector('{self.sec(old, '[aria-label=\"How many numbers\"] button:last-child')}').click()")
+            how_many = '[aria-label="How many numbers"]'
+            last_btn = self.sec(old, how_many + ' button:last-child')
+            p.js(f"document.querySelector('{last_btn}').click()")
             time.sleep(0.5)
             self.assertNotIn("count", self.stored(old), "pressing the count already shown writes nothing")
-            p.js(f"document.querySelector('{self.sec(old, '[aria-label=\"How many numbers\"] button:first-child')}').click()")
+            first_btn = self.sec(old, how_many + ' button:first-child')
+            p.js(f"document.querySelector('{first_btn}').click()")
             p.until(f"document.querySelectorAll('{self.sec(old, '[data-slot]')}').length === 3", "three numbers")
             self.assertEqual(self.stored(old)["count"], 3)
             self.assertEqual(len(self.stored(old)["figures"]), 3)
@@ -266,11 +269,16 @@ class Classic(Base):
         with chrome() as cdp:
             p = self.visit(cdp)
             self.edit_of(p, ref)
-            live_btn = lambda i: p.js(f"(function(){{ const b = document.querySelector('{self.sec(ref, f'[data-slot=\"{i}\"] .num-source button:last-child')}'); return [b.textContent, b.disabled, b.getAttribute('aria-pressed')]; }})()")
+            def live_btn(i):
+                sel = self.sec(ref, '[data-slot="%d"] .num-source button:last-child' % i)
+                return p.js(f"(function(){{ const b = document.querySelector('{sel}'); return [b.textContent, b.disabled, b.getAttribute('aria-pressed')]; }})()")
+
             self.assertEqual(live_btn(0), ["Live", False, "true"], "already live: Live stays enabled")
             self.assertEqual(live_btn(1), ["Live", True, "false"], "not live and none offered: Live is disabled")
             self.assertEqual(live_btn(3), ["Live", True, "false"])
-            typed_btn = p.js(f"document.querySelector('{self.sec(ref, '[data-slot=\"1\"] .num-source button:first-child')}').disabled")
+            slot1 = '[data-slot="1"] .num-source button'
+            typed_sel = self.sec(ref, slot1 + ':first-child')
+            typed_btn = p.js(f"document.querySelector('{typed_sel}').disabled")
             self.assertFalse(typed_btn, "Typed is always enabled")
         # With the three sections back, a number that is not live may be made live.
         with self.store.step("dashboard", USER) as st:
@@ -280,7 +288,8 @@ class Classic(Base):
         with chrome() as cdp:
             p = self.visit(cdp)
             self.edit_of(p, ref)
-            self.assertFalse(p.js(f"document.querySelector('{self.sec(ref, '[data-slot=\"1\"] .num-source button:last-child')}').disabled"))
+            live_sel = self.sec(ref, slot1 + ':last-child')
+            self.assertFalse(p.js(f"document.querySelector('{live_sel}').disabled"))
 
     def test_count_columns_at_half_width_and_at_900(self):
         left = self.add("figures4", body(*FOUR), 990, beside=1)      # set beside the next one: the pair shares a row
