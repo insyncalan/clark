@@ -53,6 +53,29 @@ class ThemeReading(unittest.TestCase):
                 self.assertLessEqual(size, theme.LIMIT, f"{name}/{f} is {size} bytes, over the {theme.LIMIT} limit")
             self.assertIsNotNone(theme.css(name), name)
 
+    def test_no_shipped_theme_file_is_over_three_quarters_of_the_limit(self):
+        """Row 1450 AP1: no Theme file is near the limit (98,304 bytes), so one more row cannot drop the whole Theme."""
+        for name in theme.installed():
+            for f in theme.FILES:
+                size = (theme.THEMES / name / f).stat().st_size
+                self.assertLessEqual(size, 98304, f"{name}/{f} is {size} bytes, over 98,304")
+
+    def test_files_are_listed_in_cascade_order_with_rules_1b_between_rules_and_rules_2(self):
+        """Row 1450 AP2."""
+        self.assertEqual(theme.FILES, ("tokens.css", "rules.css", "rules-1b.css", "rules-2.css"))
+
+    def test_the_split_theme_text_equals_the_unsplit_rules(self):
+        """Row 1450 AP4: the served Theme is tokens, then the one-time unsplit rules (rules.css + rules-1b.css cut back together), then rules-2."""
+        def clean(f):
+            return page.strip_css_comments((theme.THEMES / NAME / f).read_text(encoding="utf-8")).strip()
+        unsplit = page.strip_css_comments((theme.THEMES / NAME / "rules.css").read_text(encoding="utf-8")
+                                          + (theme.THEMES / NAME / "rules-1b.css").read_text(encoding="utf-8")).strip()
+        served = theme.css(NAME)
+        want = page.escape_style(clean("tokens.css") + "\n" + unsplit + "\n" + clean("rules-2.css"))
+        lines = lambda t: [ln for ln in t.split("\n") if ln.strip()]       # the join newline and the blank lines a cut comment leaves are not rules
+        self.assertEqual(lines(served), lines(want))
+        self.assertEqual(served.count("{"), served.count("}"))
+
     def test_a_symlinked_theme_file_is_refused(self):
         root = Path(tempfile.mkdtemp())
         real = root / "real.css"
@@ -60,6 +83,7 @@ class ThemeReading(unittest.TestCase):
         folder = root / "themes" / "linked"
         folder.mkdir(parents=True)
         (folder / "rules.css").write_text(".x { color: red; }", encoding="utf-8")
+        (folder / "rules-1b.css").write_text(".z { color: red; }", encoding="utf-8")
         (folder / "rules-2.css").write_text(".y { color: red; }", encoding="utf-8")
         (folder / "tokens.css").symlink_to(real)
         with mock.patch.object(theme, "THEMES", root / "themes"):
@@ -69,11 +93,11 @@ class ThemeReading(unittest.TestCase):
             (folder / "tokens.css").write_text(":root { --a: 1; }", encoding="utf-8")
             self.assertIsNotNone(theme.css("linked"))
 
-    def test_the_served_text_is_tokens_file_then_the_two_rules_files(self):
+    def test_the_served_text_is_tokens_file_then_the_three_rules_files(self):
         def clean(f):
             return page.strip_css_comments((theme.THEMES / NAME / f).read_text(encoding="utf-8")).strip()
-        self.assertEqual(theme.css(NAME), page.escape_style(clean("tokens.css") + "\n" + clean("rules.css") + "\n" + clean("rules-2.css")))
-        self.assertEqual(theme.FILES, ("tokens.css", "rules.css", "rules-2.css"))
+        self.assertEqual(theme.css(NAME), page.escape_style(clean("tokens.css") + "\n" + clean("rules.css") + "\n" + clean("rules-1b.css") + "\n" + clean("rules-2.css")))
+        self.assertEqual(theme.FILES, ("tokens.css", "rules.css", "rules-1b.css", "rules-2.css"))
 
 
 class ThemeLayering(unittest.TestCase):

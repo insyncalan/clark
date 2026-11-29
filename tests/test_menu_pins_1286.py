@@ -13,7 +13,7 @@ import unittest
 
 from _paths import ROOT
 
-RULES = (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+RULES = ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
 
 
 def rules_by_selector():
