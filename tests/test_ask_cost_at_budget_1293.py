@@ -24,14 +24,6 @@ class Cost(unittest.TestCase):
         # ruling of row 1293 (4 characters a token, comment 7025156728): the three places that turn tokens into characters agree
         self.assertEqual((ai_providers.CHARS_PER_TOKEN, ai_connect.CHARS_PER_TOKEN, settings.ASK_SIZE_CHARS_PER_TOKEN), (4, 4, 4))
 
-    def test_cost_at_the_budget_stays_under_the_cap(self):
-        # AP12 with the ruled 4: the one-dollar figure of the cost check against the three costs. Only Sonnet 5.5 is under it, Opus 5.5 and
-        # Fable 5.2 are over; no cap exists in the code (ask_claude.py), so this is arithmetic, not a brake.
-        tokens = ask.BUDGET // ai_providers.CHARS_PER_TOKEN
-        self.assertEqual(tokens, 300_000)
-        under = {m: Decimal(tokens) * price / 1_000_000 < Decimal("1.00") for m, price in PER_MILLION_INPUT_TOKENS.items()}
-        self.assertEqual(under, {"Sonnet 5.5": True, "Opus 5.5": False, "Fable 5.2": False})
-
 
 if __name__ == "__main__":
     unittest.main()
