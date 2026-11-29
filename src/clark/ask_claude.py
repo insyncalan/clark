@@ -25,8 +25,8 @@ The safety steps, each one tested in tests/test_ask_claude.py with a fake comman
   (no settings file is read: the smoke test found that `--safe-mode` alone still ran the person's `apiKeyHelper`, a script that
   supplies an API key), `--disable-slash-commands`, `--tools ""` (no tool at all), `--strict-mcp-config` (no MCP server),
   `--no-session-persistence` (nothing saved under ~/.claude), `--system-prompt` with the fixed rules (the default prompt, which
-  carries the folder, the platform and the date, is replaced), `--max-turns 1`, a pinned `--output-format json`
-  (one result object, read strictly), with no per-question cost cap (row 1293: the person has a plan). Never `--bare` (it would allow an API key only and never the sign-in),
+  carries the folder, the platform and the date, is replaced), `--max-turns 1`, a pinned `--output-format stream-json` with `--verbose`
+  (one event per line, steps passed on as each is read, the answer the one `result` event, read strictly), with no per-question cost cap (row 1293: the person has a plan). Never `--bare` (it would allow an API key only and never the sign-in),
   never `--add-dir`, never a model except one of `MODELS` (a fixed list of the command's aliases), never a file argument. `--max-turns` is documented for print mode but some versions leave it
   out of `--help`, so it is in `UNLISTED_FLAGS`: sent, not looked for (with no tools there is one answer either way).
 - SCRUBBED ENVIRONMENT (`child_env`): an allow-list built from nothing: HOME, USER and LOGNAME from the system's own record of
@@ -72,7 +72,7 @@ MODELS = ("opus", "sonnet", "haiku", "fable")      # #54: the only --model value
 MODEL_NAMES = {"opus": "Opus", "sonnet": "Sonnet", "haiku": "Haiku", "fable": "Fable"}
 UNLISTED_FLAGS = ("--max-turns",)                 # documented for print mode, missing from some versions' --help: sent, not checked
 NEVER_FLAGS = ("--bare", "--add-dir", "--mcp-config", "--settings", "--dangerously-skip-permissions", "--resume", "--continue",
-               "--verbose", "--append-system-prompt", "--plugin-dir", "--agents")
+               "--append-system-prompt", "--plugin-dir", "--agents")
 SAFE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 KEEP_ENV = ("HOME", "USER", "LOGNAME", "LANG")      # what the sign-in and the text need; everything else is left out
 # Set in the child, never copied from clark's. The first three are the ones the design read named (no telemetry, no self-update,
@@ -170,7 +170,7 @@ def arguments(path, canary="", system=None, model=None, person=""):
         raise ValueError("model")
     pick = ["--model", model] if model else []
     return [str(path), "--print", "--safe-mode", "--disable-slash-commands", "--tools", "", "--strict-mcp-config",
-            "--setting-sources", "", "--no-session-persistence", "--max-turns", "1", "--output-format", "json",
+            "--setting-sources", "", "--no-session-persistence", "--max-turns", "1", "--output-format", "stream-json", "--verbose",
             *pick, "--system-prompt", ask.system_prompt(canary, system, person)]
 
 
@@ -206,10 +206,7 @@ def connector_arguments(base, call):
         if a == "--safe-mode":
             continue
         keep.append(ask_connector_args.LOADER if (a == "" and args[i - 1] == "--tools") else a)
-    args = ["stream-json" if a == "json" and keep[i - 1] == "--output-format" else a for i, a in enumerate(keep)]
-    args = [CONNECTOR_TURNS if a == "1" and args[i - 1] == "--max-turns" else a for i, a in enumerate(args)]
-    at = args.index("--output-format")
-    return args[:at + 2] + ["--verbose"] + args[at + 2:]
+    return [CONNECTOR_TURNS if a == "1" and keep[i - 1] == "--max-turns" else a for i, a in enumerate(keep)]       # row 1744: the plain run already streams (stream-json, --verbose)
 
 
 def roots_for(home=None):
@@ -436,9 +433,82 @@ def model_unavailable(out):
     return False
 
 
-def run(args, data, env, limit, max_out, stop=None):
+def run(args, data, env, limit, max_out, stop=None, on_data=None):
     """One run of the command (platform.run_stoppable: its own group, its own folders, the environment exactly `env`)."""
-    return platform.run_stoppable(args, data, env, limit, max_out, stop=stop, prefix="clark-ask-", tmp_names=TMP_NAMES)
+    return platform.run_stoppable(args, data, env, limit, max_out, stop=stop, prefix="clark-ask-", tmp_names=TMP_NAMES, on_data=on_data)
+
+
+def step_of(event):
+    """Row 1744: the steps one stream event stands for, as (kind, tool name) pairs: ("init", ""), ("tool", the tool's name), ("text", "") or ("result", "").
+    Only the event's type and the type and tool name of its message.content blocks are read; nothing of what the model or a tool wrote is kept."""
+    if not isinstance(event, dict):
+        return []
+    kind = event.get("type")
+    if kind == "system" and event.get("subtype") == "init":
+        return [("init", "")]
+    if kind == "result":
+        return [("result", "")]
+    if kind != "assistant" or not isinstance(event.get("message"), dict) or not isinstance(event["message"].get("content"), list):
+        return []
+    steps = []
+    for block in event["message"]["content"]:
+        if isinstance(block, dict) and block.get("type") == "tool_use" and isinstance(block.get("name"), str):
+            steps.append(("tool", block["name"][:100]))
+        elif isinstance(block, dict) and block.get("type") == "text":
+            steps.append(("text", ""))
+    return steps
+
+
+class StepReader:
+    """Row 1744: gets the command's output in chunks while it runs, cuts it into lines and passes each line's steps to `callback` at once.
+    A line that is not one JSON object is skipped; a callback that raises is dropped, the run goes on."""
+    MAX_LINE = 1 << 20
+
+    def __init__(self, callback):
+        self.callback, self.buf = callback, b""
+
+    def feed(self, chunk):
+        self.buf += chunk
+        *lines, self.buf = self.buf.split(b"\n")
+        if len(self.buf) > self.MAX_LINE:
+            self.buf = b""
+        for line in lines:
+            self.line(line)
+
+    def line(self, raw):
+        try:
+            event = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            return
+        for s in step_of(event):
+            if self.callback is None:
+                return
+            try:
+                self.callback(s)
+            except Exception:
+                self.callback = None
+
+    def end(self):
+        rest, self.buf = self.buf, b""
+        if rest.strip():
+            self.line(rest)
+
+
+def result_of(out):
+    """The command's one `result` event, as the one JSON object read_answer reads, or `out` unchanged when no line of it is one (then it is read as it always was)."""
+    found = []
+    try:
+        lines = out.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        return out
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            found.append(event)
+    return json.dumps(found[0]).encode("utf-8") if len(found) == 1 else out        # none or two: not one result, so it is read (and refused) as it always was
 
 
 @dataclass(frozen=True)
@@ -627,7 +697,7 @@ class ClaudeCommand(ask.Provider):
         return {"connected": path is not None, "why": words}
 
     # ----- one question -----
-    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person=""):
+    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person="", on_step=None):
         """Send `text` to the command at `path` (already checked) and read its answer: the reply text, or an ask.Failure.
         A usage limit gives a `LimitReached` (never a switch to another model: the caller offers, the person chooses)."""
         args = arguments(path, canary, system, model, person)
@@ -636,10 +706,14 @@ class ClaudeCommand(ask.Provider):
         if screened:
             args = connector_arguments(args, call)
             text = CONNECTOR_NOTE + "\n\n" + text
-        status, out, _code = run(args, text.encode("utf-8"), self.env, self.limit, self.max_out, stop=self.stop_event)
+        reader = StepReader(on_step) if on_step is not None else None
+        status, out, _code = run(args, text.encode("utf-8"), self.env, self.limit, self.max_out, stop=self.stop_event, on_data=reader.feed if reader else None)
+        if reader is not None and status in ("ok", "failed"):
+            reader.end()
         self.last_used = ""
         self.last_line = None
         self.last_tokens = None
+        raw = out                                  # row 1744: limit_reached and model_unavailable read the whole stream, before any reduction to the result line
         if screened and status == "ok":
             names = part_of()
             good, line, result = ask_connector_stream.inspect(out, {names[c] for c in connectors if c in names})
@@ -651,9 +725,11 @@ class ClaudeCommand(ask.Provider):
                 problem = ask_connector_stream.init_problem(out)
                 return ask.Failure(CONNECTOR_EXTRA_TOOLS if problem == "extra" else CONNECTOR_UNAVAILABLE if problem else CONNECTOR_REFUSED)
             out = result
-        if status in ("ok", "failed") and limit_reached(out):
+        elif status == "ok":
+            out = result_of(out)                   # row 1744: the plain run streams too; its answer is the result event, read as before
+        if status in ("ok", "failed") and limit_reached(out if screened else raw):          # screened: out is already the result by design
             return limit_failure(model)
-        if status in ("ok", "failed") and model is not None and model_unavailable(out):
+        if status in ("ok", "failed") and model is not None and model_unavailable(out if screened else raw):
             return ask.Failure(MODEL_UNAVAILABLE)
         if status == "stopped":
             return ask.Failure(ask.STOPPED)
@@ -698,7 +774,7 @@ class ClaudeCommand(ask.Provider):
                     return ask.Failure(MODEL_NOT_OFFERED)  # nothing is sent, and a question with no model is unaffected
                 model = None
             return self.answer(path, self.envelope(request.text), request.canary, system, model, tuple(getattr(request, "connectors", ())),
-                               getattr(request, "person", ""))
+                               getattr(request, "person", ""), getattr(request, "on_step", None))
         finally:
             with self.guard:
                 self.owner = None
