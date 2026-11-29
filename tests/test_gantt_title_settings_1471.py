@@ -93,7 +93,15 @@ class ClassicSettings(SettingsPage):
         self.settings()
         self.assertEqual(self.js("document.querySelectorAll('#gantt-title').length"), 1)
         self.assertEqual(self.js("document.querySelectorAll('#gantt-setting [data-gantt-title]').length"), 1, "one row, inside the Gantt card")
-        self.assertEqual(self.js("document.querySelector('label[for=gantt-title]').textContent.trim()"), "Title")
+        self.assertEqual(self.js("document.querySelector('label[for=gantt-title]').textContent.trim()"), "Gantt title")
+
+
+    def test_settings_title_label_is_the_approved_word(self):
+        for width in (1400, 900):
+            with self.subTest(width=width):
+                self.load(width=width)
+                self.settings()
+                self.assertEqual(self.js("document.querySelector('label[for=gantt-title]').textContent.trim()"), "Gantt title")
 
 
     def test_settings_title_keeps_120_limit(self):

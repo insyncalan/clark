@@ -35,7 +35,10 @@ class Fixture(unittest.TestCase):
             html = page.layer_theme(html, theme.css("prototype-2.0"))      # the status-line rules are Classic-only
         self.s = Running(data_for=lambda code, archived=None: DATA.get(code), page_html=lambda: html)
         self.addCleanup(self.s.close)
-        self.d = Path(os.path.realpath(tempfile.mkdtemp(prefix="clark-test-")))
+        # The folder path is printed in the shared row and wraps (overflow-wrap: anywhere), so a long temp path (a Mac's /private/var/folders/..) makes that row
+        # taller at 900 than at 1400. A short fixed root keeps the row height the same on every platform; the system temp dir is the fallback (Windows).
+        root = "/tmp" if os.path.isdir("/tmp") else None
+        self.d = Path(os.path.realpath(tempfile.mkdtemp(prefix="clark-test-", dir=root)))
         self.addCleanup(shutil.rmtree, self.d, True)
         self.home = self.d / "home"
         self.data = self.d / "data"

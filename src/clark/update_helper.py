@@ -54,7 +54,9 @@ import stat
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
+fcntl: Any                       # None where there is no file lock
 try:
     import fcntl                       # macOS and Linux; where there is none, the restore's in-use probe alone guards it
 except ImportError:
