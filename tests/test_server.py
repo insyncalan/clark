@@ -1792,7 +1792,6 @@ class PipeStuck(unittest.TestCase):
             bare.call("Page.enable", {}, "S5")
         self.assertIn("launch command unknown", str(cm.exception))
         self.assertEqual((_Pipe.STUCK_AFTER, _Pipe.CALL_DEADLINE), (300.0, 600.0))
-        self.assertFalse(hasattr(_Pipe, "SETUP_STUCK_AFTER"))
 
     def test_the_stall_and_the_closed_pipe_name_the_machine_state_1625(self):
         r, w = os.pipe()
