@@ -655,7 +655,7 @@ def main(argv=None, out=None, err=None, serve=server.serve, open_url=platform.op
             shutil.rmtree(scratch, ignore_errors=True)
 
 
-def stop(signum, frame):
+def stop(_signum, frame):
     raise KeyboardInterrupt
 
 
