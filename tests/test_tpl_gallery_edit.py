@@ -229,6 +229,26 @@ class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
         self.mount(many(6), page)
         self.assertEqual(self.count(".tpl-gal-add"), 0)
 
+    def test_add_tile_plus_is_bold_and_hover_turns_border_and_text_to_the_accent(self):
+        """AP5 (regression pin: the code was already built): the "+" is bold; hovering the add tile turns its border and text accent."""
+        for page, _ in WIDTHS:
+            for dark in (False, True):
+                with self.subTest(f"{page} dark={dark}"):
+                    self.dark(dark)
+                    self.mount(many(3), page)
+                    self.assertEqual(self.style(".tpl-gal-add b", "fontWeight"), ["700"])
+                    before = self.style(".tpl-gal-add", "borderTopColor", "color")
+                    r = self.val("(function(){ const r = document.querySelector('.tpl-gal-add').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+                    self.cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": r[0], "y": r[1], "button": "none", "buttons": 0}, self.sid)
+                    accent = self.val("getComputedStyle(document.documentElement).getPropertyValue('--brand-blue')")
+                    self.until("document.querySelector('.tpl-gal-add').matches(':hover')", "the pointer is over the add tile")
+                    after = self.style(".tpl-gal-add", "borderTopColor", "color")
+                    self.assertNotEqual(after, before, "hover changes border and text")
+                    self.assertEqual(after[0], after[1], "border and text share one colour")
+                    self.assertEqual(self.val(f"(function(){{ const e = document.createElement('i'); e.style.color = {json.dumps(accent.strip())}; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }})()"), after[0], "and it is the accent")
+                    self.cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 2, "y": 2, "button": "none", "buttons": 0}, self.sid)
+            self.dark(False)
+
     def test_the_empty_area_is_one_large_dashed_area_with_the_words(self):
         for page in (1400, 900):
             self.mount("", page)
@@ -491,6 +511,29 @@ class Tools(Page):         # AP7, AP8, AP10, AP12, AP15 (the moves, the bins, th
 
     def toast_now(self):
         return self.val("F.toast()")
+
+    def test_a_dragged_tile_is_30_percent_opaque_and_full_again_after_the_drop(self):
+        """AP3 (regression pin: the code was already built): while a tile is dragged its source stays at opacity .3."""
+        for page in (1400, 900):
+            with self.subTest(page):
+                self.mount(many(3, DESCRIBED), page)
+                self.assertEqual(self.style(".tpl-gal-tile:nth-child(1)", "opacity"), ["1"])
+                src, dst = ".tpl-gal-tile:nth-child(1) .tpl-gal-move", ".tpl-gal-tile:nth-child(3) .tpl-gal-frame"
+                self.mouse("mouseMoved", *self.centre(src))
+                self._down = True
+                self.mouse("mousePressed", *self.centre(src))
+                x0, y0 = self.centre(src)
+                x1, y1 = self.centre(dst)
+                for k in range(1, 3):
+                    self.mouse("mouseMoved", x0 + (x1 - x0) * k / 4, y0 + (y1 - y0) * k / 4)
+                self.until("document.querySelector('.tpl-gal-tile:nth-child(1)').classList.contains('dragging')", "the source tile is marked as dragged")
+                self.assertEqual(self.style(".tpl-gal-tile:nth-child(1)", "opacity"), ["0.3"])
+                self.assertEqual(self.style(".tpl-gal-tile:nth-child(2)", "opacity"), ["1"], "the others stay solid")
+                self.mouse("mouseMoved", x1, y1)
+                self.mouse("mouseReleased", x1, y1)
+                self._down = False
+                self.until("document.querySelectorAll('.tpl-gal-tile.dragging').length === 0", "the drop ends the drag")
+                self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-tile')].map(e => getComputedStyle(e).opacity).join()"), "1,1,1")
 
     def test_move_dots_24_by_24_on_hover_or_selected_only_and_a_drag_is_one_undo_step(self):
         for page in (1400, 900):
