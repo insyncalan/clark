@@ -6,6 +6,8 @@ Run: python3 dev/run_tests.py test_published_header_1543        (needs Chrome; r
 """
 import base64
 import json
+import re
+import sys
 from unittest import mock
 
 import _backdrop_pics as pics
@@ -15,7 +17,8 @@ from clark import store as store_module
 from _demo import USER
 from _new_page import reload_to_new_page
 from test_published_one_bar import HIDE, colour, ratio
-from test_report_editor import tearDownModule  # noqa: F401
+from test_publish import opened
+from test_report_editor import Pg, tearDownModule  # noqa: F401
 from test_server import chrome
 from _classic_page import classic
 
@@ -822,7 +825,36 @@ class Ap7:      # mixed into Header1543 below
             self.assertNotIn(page, menu, "the pages do not move into the profile menu")
 
 
-for _cls in (Ap7,):
+class Ap13:      # mixed into Header1543 below
+    """Row 1543 AP13: the file stays one self-contained file: 0 network requests (the search runs on an index inside the file); its size is reported, not limited."""
+
+    def test_published_file_stays_self_contained(self):
+        path = self.plant_search()
+        text = path.read_text(encoding="utf-8")
+        size = path.stat().st_size
+        self.assertIsInstance(size, int)
+        self.assertGreater(size, 0)
+        self.assertEqual(size, len(text.encode("utf-8")), "the size counted is the file's size on disk")
+        print(f"1543 AP13 size: {size} bytes (project ABC, search in the file; before = not produced, see the report)", file=sys.stderr)
+        self.assertNotRegex(text, r"""(?i)\b(?:src|href|action|srcset|data)\s*=\s*["']?https?:""", "no src or href to an outside address in the file")
+        self.assertIn("connect-src 'none'", text, "the file's own policy forbids fetch, XHR and sockets")
+        self.assertIn("default-src 'none'", text)
+        for width in (1400, 900):
+            with self.subTest(width=width), chrome() as cdp:
+                sid = opened(cdp, path.as_uri(), width)
+                p = Pg(self, cdp, sid)
+                p.until("document.documentElement.dataset.ready === '1' && !!document.querySelector('h1')", "the file drew")
+                self.open_box(p)
+                self.assertEqual(len(self.search(p, "ZQ-section-words")), 1, "control: the search ran in the file")
+                for view in ("work", "milestones", "usecases", "dashboard"):
+                    p.js(f"(document.querySelector('[data-view={view}]') || {{click() {{}}}}).click()")
+                p.js("1")
+                asked = [e["params"]["request"]["url"] for e in cdp.events if e.get("method") == "Network.requestWillBeSent"]
+                self.assertEqual([u for u in asked if not u.startswith("data:")], [path.as_uri()], f"0 requests other than the file itself: {asked}")
+                self.assertEqual(p.js("window.violations"), [], "the policy blocked nothing")
+
+
+for _cls in (Ap7, Ap13):
     for _name in dir(_cls):
         if _name.startswith(("test", "plant_", "pages", "probe_", "LONG")):
             setattr(Header1543, _name, getattr(_cls, _name))
