@@ -19,7 +19,7 @@ M = """(() => { const cs = (e, p) => getComputedStyle(e)[p], q = (s) => [...docu
     navy: getComputedStyle(document.documentElement).getPropertyValue('--brand-navy').trim(), ui: getComputedStyle(document.documentElement).getPropertyValue('--grey-500').trim() }; })()"""
 
 
-RULES = (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+RULES = ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
 
 
 class Gap1315b(Base, unittest.TestCase):

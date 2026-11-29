@@ -20,7 +20,7 @@ from clark import page, theme
 
 NAME = "prototype-2.0"
 FOLDER = ROOT / "src" / "clark" / "themes" / NAME
-RULES = (FOLDER / "rules.css").read_text(encoding="utf-8")
+RULES = ((FOLDER / "rules.css").read_text(encoding="utf-8") + (FOLDER / "rules-1b.css").read_text(encoding="utf-8"))
 TOKENS = (FOLDER / "tokens.css").read_text(encoding="utf-8")
 MARK = "/* Row 1313 block"
 BLOCK = RULES[RULES.index(MARK):].split("\n/* Row ", 1)[0] + "\n"      # from its comment up to the next row comment, so stacked row blocks do not break the pin

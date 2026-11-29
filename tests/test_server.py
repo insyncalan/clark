@@ -12,6 +12,7 @@ import json
 import os
 import re
 import select
+import shutil
 import socket
 import subprocess
 import sys
@@ -1552,8 +1553,9 @@ unittest.TestCase._callTestMethod = _call_with_900_pause
 class _Pipe:
     """Chrome's --remote-debugging-pipe (as system/prototype/run_selftest.py): JSON messages ended by a NUL byte."""
 
-    def __init__(self, w, r, proc=None):
+    def __init__(self, w, r, proc=None, command=None):
         self.w, self.r, self.n, self.buf = w, r, 0, b""
+        self.command = command                 # Chrome's launch command, only to name it in a stall message (row 1753)
         self.proc = proc                       # Chrome's process, only to name its state in a failure message (row 1625)
         self.events = []                       # every message that is not the answer to a call (page events), in order
 
@@ -1668,6 +1670,18 @@ class _Pipe:
             load = "not available"
         return f"proc.poll {poll}; Chrome processes {count}; load {load}"
 
+    def chrome_identity(self):
+        """Words for a stall message, row 1753: the Chrome version (the launch binary run with --version, 10 s at most) and the launch
+        command. Message text only: it changes no wait and no limit; with no command given both say so."""
+        if not self.command:
+            return "Chrome version unknown; launch command unknown (none given)"
+        try:
+            out = subprocess.run([self.command[0], "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
+            version = out or "unknown (no output)"
+        except Exception as e:
+            version = f"unknown ({e!r})"
+        return f"Chrome version {version}; launch command {' '.join(map(str, self.command))}"
+
     def _deadline_check(self, began, method, session):
         if time.monotonic() - began > self.CALL_DEADLINE:
             last = [(m.get("method"), str(m.get("params"))[:120]) for m in self.events[-5:]]
@@ -1684,7 +1698,7 @@ class _Pipe:
             self._deadline_check(began, method, session)
         last = [(m.get("method"), str(m.get("params"))[:120]) for m in self.events[-5:]]
         raise RuntimeError(f"Chrome gave no answer for {self.STUCK_AFTER:.0f} s to call {self.n} {method} (session {session!r}, params "
-                           f"{str(params)[:200]}); buffered bytes {len(self.buf)}; last events {last}; {self.machine_state()}")
+                           f"{str(params)[:200]}); buffered bytes {len(self.buf)}; last events {last}; {self.machine_state()}; {self.chrome_identity()}")
 
     def js(self, expr, session):
         """The value of the expression. A promise is waited for (awaitPromise), so `js("new Promise(r => setTimeout(r, 300))")` takes 300 ms (row 1622)."""
@@ -1700,10 +1714,11 @@ def chrome():
     prof = tempfile.mkdtemp(prefix="clark-chrome-profile-")
     try:
         proc = start_chrome(chrome_command(CHROME, prof), to_r, from_w)
+        command = list(proc.args) if isinstance(getattr(proc, "args", None), (list, tuple)) else None
         os.close(to_r)
         os.close(from_w)
         try:
-            yield _Pipe(to_w, from_r, proc)
+            yield _Pipe(to_w, from_r, proc, command)
         finally:
             stop_chrome(proc)                  # asked, waited for, killed if need be, reaped
             os.close(to_w)
@@ -1730,6 +1745,34 @@ class PipeStuck(unittest.TestCase):
         text = str(cm.exception)
         for part in ("call 1", "Emulation.setEmulatedMedia", "S9", "Page.frameNavigated"):
             self.assertIn(part, text)
+
+    def test_a_stall_message_names_chrome_version_and_command_1753(self):
+        """Row 1753: the stall names the Chrome version and the launch command; proc None works; the limits stay 300.0 and 600.0."""
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        r, w = os.pipe()
+        sink_r, sink_w = os.pipe()
+        for fd in (r, w, sink_r, sink_w):
+            self.addCleanup(os.close, fd)
+        fake = os.path.join(tempfile.mkdtemp(prefix="clark-fake-chrome-"), "chrome")
+        self.addCleanup(shutil.rmtree, os.path.dirname(fake), True)
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\necho Fake Chrome 123.4.5\n")
+        os.chmod(fake, 0o755)
+        p = _Pipe(sink_w, r, None, [fake, "--flag-1753"])
+        p.STUCK_AFTER = 0.2
+        with self.assertRaises(RuntimeError) as cm:
+            p.call("Page.enable", {}, "S5")
+        text = str(cm.exception)
+        for part in ("Chrome version Fake Chrome 123.4.5", "launch command", "--flag-1753", "proc.poll"):
+            self.assertIn(part, text)
+        bare = _Pipe(sink_w, r)                          # no command given: still a message, naming that it is unknown
+        bare.STUCK_AFTER = 0.2
+        with self.assertRaises(RuntimeError) as cm:
+            bare.call("Page.enable", {}, "S5")
+        self.assertIn("launch command unknown", str(cm.exception))
+        self.assertEqual((_Pipe.STUCK_AFTER, _Pipe.CALL_DEADLINE), (300.0, 600.0))
+        self.assertFalse(hasattr(_Pipe, "SETUP_STUCK_AFTER"))
 
     def test_the_stall_and_the_closed_pipe_name_the_machine_state_1625(self):
         r, w = os.pipe()

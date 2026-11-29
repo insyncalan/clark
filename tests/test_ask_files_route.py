@@ -85,11 +85,15 @@ class Files(Base):
             self.assertEqual(status, 400, bad)
         self.assertEqual(self.sent(), [])
 
-    def test_a_kind_that_cannot_be_read_yet_says_so(self):          # NEEDS RULING: PDF, Word, Excel and pictures need a reader or the command's picture support
-        for name in ("a.pdf", "a.docx", "a.xlsx", "a.png", "a.jpg"):
+    def test_a_kind_that_cannot_be_read_yet_says_so(self):          # row 1415: PDF, Word, Excel and PowerPoint are read; a picture waits for the Pictures switch
+        for name in ("a.png", "a.jpg"):
             status, got = self.question(files=[f(name, b"x")])
             self.assertEqual(status, 400, name)
-            self.assertIn("cannot be read yet", got["message"], name)
+            self.assertIn("cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel or PowerPoint file.", got["message"], name)
+        for name in ("a.pdf", "a.docx", "a.xlsx", "a.xlsm", "a.pptx"):          # a kind that is read but is not a real file of its kind
+            status, got = self.question(files=[f(name, b"x")])
+            self.assertEqual(status, 400, name)
+            self.assertIn("could not be read:", got["message"], name)
             self.assertIn("Nothing was sent", got["message"], name)
         self.assertEqual(self.sent(), [])
 
@@ -123,10 +127,10 @@ class Files(Base):
         self.assertNotIn("Hunter2", got["message"].replace(LEAKY_NAME, ""))
 
     def test_a_kind_that_is_not_text_at_all_is_refused_in_the_same_words(self):
-        for name in ("a.exe", "noextension", "a.txt.exe", "a.txtx", "a.md.pdf"):
+        for name in ("a.exe", "noextension", "a.txt.exe", "a.txtx", "a.md.exe"):
             status, got = self.question(files=[f(name, b"x")])
             self.assertEqual(status, 400, name)
-            self.assertIn("cannot be read yet", got["message"], name)
+            self.assertIn("cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel or PowerPoint file.", got["message"], name)
         self.assertEqual(self.sent(), [])
 
     def test_the_kind_is_judged_in_any_letter_case(self):
