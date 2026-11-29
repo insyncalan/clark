@@ -1,4 +1,4 @@
-# Core test set: 9995 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 10000 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -1570,10 +1570,13 @@ edge	test_assign_recent_logic.Kept.test_recents_are_kept_per_project_in_the_brow
 break	test_assign_recent_logic.Kept.test_with_the_storage_refused_nothing_is_kept_nothing_throws_and_the_picker_has_no_recents	-
 edge	test_assign_recent_logic.Kept.test_noting_a_name_that_is_not_remembered_leaves_the_stored_list_alone	-
 break	test_assign_recent_logic.Kept.test_a_hostile_project_code_cannot_reach_another_projects_list	-
+break	test_audit_mypy_gate_1388.Gate.test_the_mypy_step_can_fail_the_run	-
+break	test_audit_mypy_gate_1388.Gate.test_the_mypy_step_is_not_under_continue_on_error	-
+basic	test_audit_mypy_gate_1388.Gate.test_the_other_three_audits_stay_report_only	-
+basic	test_audit_mypy_gate_1388.Gate.test_the_summary_still_lists_mypy	-
+break	test_audit_mypy_gate_1388.Gate.test_one_new_type_error_exits_non_zero	-
 edge	test_audit_workflow_1382.Audit.test_the_four_audit_tools_are_pinned_to_exact_versions	-
 basic	test_audit_workflow_1382.Audit.test_the_python_minor_version_is_pinned	-
-basic	test_audit_workflow_1382.Audit.test_there_is_no_push_trigger_only_manual_and_schedule	-
-basic	test_audit_workflow_1382.Audit.test_the_audit_is_report_only_and_uploads_its_output	-
 fix	test_b4_hostile_1005.Logic.test_a_next_line_character_is_not_left_inside_one_line	aa126f1ef
 fix	test_b4_hostile_1005.Logic.test_line_and_paragraph_separators_are_spaces	aa126f1ef
 fix	test_b4_hostile_1005.Logic.test_ten_thousand_characters_keep_every_one	aa126f1ef
@@ -5249,6 +5252,9 @@ edge	test_mutation_past_reports_doctor.DoctorEdges.test_exactly_the_minimum_pyth
 break	test_mutation_past_reports_doctor.DoctorEdges.test_a_file_where_the_data_folder_should_be_cannot_be_saved_in	-
 break	test_mutation_past_reports_doctor.DoctorEdges.test_a_folder_that_cannot_be_written_in_cannot_be_saved_in	-
 edge	test_mutation_past_reports_doctor.DoctorEdges.test_the_doctor_finds_a_free_number_with_the_launchers_own_check_when_none_is_given	-
+break	test_mypy_clean_1388.Clean.test_mypy_reports_no_error	-
+edge	test_mypy_clean_1388.Clean.test_mypy_exits_zero	-
+basic	test_mypy_clean_1388.Clean.test_every_type_ignore_has_a_reason	-
 basic	test_needs_content.Checker.test_a_good_list_is_stored_whole_in_order_and_in_one_canonical_text	-
 basic	test_needs_content.Checker.test_a_row_with_only_what_and_kind_is_filled_in_whole	-
 basic	test_needs_content.Checker.test_text_is_trimmed_and_made_nfc	-
@@ -9992,7 +9998,6 @@ basic	test_zone.Apply.test_nothing_is_applied_where_tzset_does_not_exist	-
 break	test_zone.Header.test_a_bad_header_is_ignored_and_not_logged	-
 edge	test_zone.Header.test_two_overlapping_zones_the_last_one_wins_for_the_whole_process	-
 edge	test_zone.Pin.test_a_windows_zone_id_or_an_empty_value_is_no_pin	-
-edge	test_zone.Served.test_outside_the_container_the_header_changes_nothing	-
 fix	test_zone.Served.test_the_heartbeat_applies_it_and_a_page_load_does_not	2fadcab11
 fix	test_zone.Served.test_a_request_without_the_token_does_not_change_the_zone	2fadcab11
 fix	test_zone.Served.test_a_get_with_the_token_follows_the_zone	2fadcab11
