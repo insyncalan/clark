@@ -6,6 +6,7 @@ Run: python3 dev/run_tests.py test_ask_offer_kept_page_1293
 """
 import unittest
 
+from test_ask_hidden_page_1293 import WAIT, at_rest, still_open
 from test_ask_rulings_page_1293 import Themed
 from test_server import chrome
 from clark import ask_apply
@@ -31,14 +32,16 @@ class OfferKeptPage(Themed):
             return real(request, dry=dry, expect=expect)
         self.service.applier.ask_change = flaky
         with chrome() as cdp:
-            p = self.opened(cdp)
+            p = still_open(self, cdp)
             self.ask_it(p)
-            p.until("!!document.querySelector('[data-ask-change], [data-ask-refused]')", "the failed card")
+            p.until("!!document.querySelector('[data-ask-change], [data-ask-refused]')", "the failed card appeared", WAIT)
+            p.until("!!document.querySelector('[data-ask-refused]')", "the failed card shows its refusal line", WAIT)
             for width in (1400, 900):
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
                 for scheme in ("light", "dark"):
                     p.js("document.documentElement.setAttribute('data-theme', %r)" % scheme)
                     tag = f"{scheme} {width}"
+                    at_rest(p, "[data-ask-refused]", tag)
                     self.assertEqual(p.js("document.querySelector('[data-ask-refused]').textContent"), BUSY_LINE, tag)
                     got = p.js(VIEW)
                     self.assertEqual(got["apply"], 0, tag + ": nothing is offered while the dry run failed")

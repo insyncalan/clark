@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 from test_ask_change_page import Card
+from test_ask_hidden_page_1293 import WAIT, at_rest, still_open
 from test_server import chrome
 from clark import ask, ask_data
 
@@ -46,16 +47,18 @@ class StopOnThePage(Card):
         return seen
 
     def at(self, cdp, p, width):
-        cdp.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]}, p.sid)
-        cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
+        cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)      # motion is already off: still_open pinned it before the load
+        at_rest(p, "#ask-panel", f"the panel at {width}")
 
     def press_stop(self, p, handled):
-        p.until("!!document.querySelector('#ask-stop')", "the Stop button is there")
+        p.until("!!document.querySelector('#ask-stop')", "the Stop button is there", WAIT)
+        at_rest(p, "#ask-stop", "the Stop button")
         self.assertTrue(p.js("(() => { const r = document.querySelector('#ask-stop').getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth; })()"), "Stop is whole on the page")
         p.js("document.querySelector('#ask-stop').click()")
         self.assertTrue(handled.wait(GATE), "the service took the Stop")
 
     def check_page(self, p, width):
+        at_rest(p, "#ask-panel", f"the panel at {width}")
         self.assertTrue(p.js("document.documentElement.scrollWidth <= innerWidth"), f"{width}: no sideways scroll")
         panel = p.js("(() => { const r = document.querySelector('#ask-panel').getBoundingClientRect(); return {l: r.left, r: r.right}; })()")
         self.assertTrue(panel["l"] >= 0 and panel["r"] <= width, f"{width}: the panel is not clipped {panel}")
@@ -75,7 +78,7 @@ class StopOnThePage(Card):
                     return real(*a, **k)
 
                 with mock.patch.object(ask_data, "project_data", held_read), chrome() as cdp:
-                    p = self.opened(cdp)
+                    p = still_open(self, cdp)
                     self.at(cdp, p, width)
                     self.ask_it(p, "What is the state of the plan?")
                     self.assertTrue(reading.wait(GATE), "the data read began")
@@ -83,13 +86,13 @@ class StopOnThePage(Card):
                         self.press_stop(p, handled)
                     finally:
                         go.set()
-                    p.until("document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped", 30)
+                    p.until("document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped", WAIT)
                     text = p.js("document.querySelector('#ask-panel').innerText")
                     self.assertIn(ask.STOPPED, text, width)
                     self.assertNotIn("on track", text, f"{width}: no answer is shown")
                     self.assertEqual(self.provider.sent, [], f"{width}: nothing left the machine")
                     self.assertEqual(p.js("document.querySelectorAll('[data-role=assistant]:not(.problem)').length"), 0, width)
-                    p.until("!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back", 30)
+                    p.until("!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back", WAIT)
                     self.check_page(p, width)
 
     def test_a_late_answer_after_stop_is_not_shown_at_1400_and_900(self):
@@ -99,7 +102,7 @@ class StopOnThePage(Card):
                 self.service.provider = held
                 handled = self.stopped_signal()
                 with chrome() as cdp:
-                    p = self.opened(cdp)
+                    p = still_open(self, cdp)
                     self.at(cdp, p, width)
                     self.ask_it(p, "What is the state of the plan?")
                     self.assertTrue(held.running.wait(GATE), "the provider is running")
@@ -107,13 +110,13 @@ class StopOnThePage(Card):
                         self.press_stop(p, handled)
                     finally:
                         held.go.set()                      # the provider now finishes with an answer after the Stop
-                    p.until("document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped", 30)
+                    p.until("document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped", WAIT)
                     text = p.js("document.querySelector('#ask-panel').innerText")
                     self.assertIn(ask.STOPPED, text, width)
                     self.assertNotIn("on track", text, f"{width}: nothing of the late answer is shown")
                     self.assertNotIn("late answer", text, width)
                     self.assertEqual(p.js("document.querySelectorAll('[data-ask-copy], [data-ask-used]').length"), 0, f"{width}: no answer card, copy or sources")
-                    p.until("!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back", 30)
+                    p.until("!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back", WAIT)
                     self.check_page(p, width)
 
 

@@ -4,6 +4,8 @@ goes to the provider unchanged. A real browser, the real page and routes; the an
 
 Run: python3 dev/run_tests.py test_ask_hidden_page_1293
 """
+import json
+import time
 import unittest
 
 from test_ask_change_page import Card
@@ -14,6 +16,32 @@ ONE = "The cut-over plan was signed​ off on Monday, so it can be closed."
 MANY = "The lanyard order was placed​​\U000e0041 on Tuesday, so it can be closed."
 CLEAN = "The venue booking was confirmed on Friday."
 ASKED = "Can the cut-over plan and the lanyard order be closed?"
+WAIT = 30        # seconds any wait here may take: a slow runner is not a failure
+
+
+def still_open(test, cdp):
+    """The page loaded with reduced motion pinned BEFORE it loads (the page then paints data-motion=reduce, so the panel does not slide in and
+    the lines do not fade in), the ask panel opened on / and ready. The Mac runner is slow and its default is motion on."""
+    p = test.visit(cdp, motion="reduce")
+    p.key("/", code="Slash", vk=191)
+    p.until("!!document.querySelector('#ask-panel') && !document.querySelector('#ask-send').disabled", "the ask panel is ready", WAIT)
+    return p
+
+
+def at_rest(p, selector, what, seconds=WAIT):
+    """Wait until the element is there and its rect is the same in three samples 100 ms apart (so two animation frames or more pass between
+    equal samples): measured after a width or theme change, or after the reply drew, it is then not mid-move."""
+    probe = ("(() => { const e = document.querySelector(%s); if (!e) return null; const r = e.getBoundingClientRect();"
+             " return JSON.stringify([r.left, r.top, r.right, r.bottom]); })()") % json.dumps(selector)
+    end, last, same = time.time() + seconds, None, 0
+    while time.time() < end:
+        now = p.js(probe)
+        same = same + 1 if now is not None and now == last else 0
+        if same >= 2:
+            return
+        last = now
+        time.sleep(0.1)
+    raise AssertionError(f"{what}: {selector} never came to rest in {seconds} s (last {last})")
 
 
 class HiddenOnThePage(Card):
@@ -23,14 +51,16 @@ class HiddenOnThePage(Card):
                  " return {lines: Array.from(n.querySelectorAll('li')).map(li => li.textContent), left: r.left, right: r.right, w: r.width,"
                  " scroll: document.documentElement.scrollWidth, inner: window.innerWidth}; })()")
         with chrome() as cdp:
-            p = self.opened(cdp)
+            p = still_open(self, cdp)
             self.ask_it(p, ASKED)
-            p.until("!!document.querySelector('[data-ask-notes]')", "the notes")
+            p.until("!!document.querySelector('[data-ask-notes]')", "the notes element appeared", WAIT)
+            at_rest(p, "[data-ask-notes]", "the notes")
             for width in (1400, 900):
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
                 for scheme in ("light", "dark"):
                     p.js("document.documentElement.setAttribute('data-theme', %r)" % scheme)
                     tag = f"{scheme} {width}"
+                    at_rest(p, "[data-ask-notes]", tag)
                     got = p.js(probe)
                     hidden = [x for x in got["lines"] if "hidden" in x]
                     self.assertEqual(len(hidden), 2, (tag, got["lines"]))
