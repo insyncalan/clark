@@ -76,7 +76,7 @@ export function GanttSetting() {
           onInput={(e) => setTyped(e.currentTarget.value)} onBlur={save}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") { setTyped(null); setSaid(""); } }} />
       </SettingRow>
-      <SettingRow id="gantt-title" name="Title" helpId="gantt-title-line" data-gantt-title
+      <SettingRow id="gantt-title" name="Gantt title" helpId="gantt-title-line" data-gantt-title
         help={`The Gantt page's heading, up to ${TITLE_MAX} characters. Leave it empty to use the project's name.`}
         bad={<p class="fld-bad" role="alert" data-gantt-title-bad>{titleSaid}</p>}>
         <input id="gantt-title" type="text" placeholder={(p && p.name) || ""} value={title === null ? titleNow : title} aria-describedby="gantt-title-line" aria-invalid={titleSaid ? "true" : undefined}
