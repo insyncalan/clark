@@ -19,12 +19,36 @@ ASKED = "Can the cut-over plan and the lanyard order be closed?"
 WAIT = 30        # seconds any wait here may take: a slow runner is not a failure
 
 
+def until(p, expr, what, seconds=WAIT):
+    """p.until with the page's own words in the failure message (p.until takes a message only), so a failure on a runner nobody can
+    watch says what the page showed: the first 600 characters of its text."""
+    try:
+        p.until(expr, what, seconds)
+    except AssertionError as e:
+        try:
+            seen = p.js("document.body.innerText.slice(0, 600)")
+        except Exception as gone:      # noqa: BLE001  the page may be gone: say so, keep the first failure
+            seen = f"(page text not read: {gone!r})"
+        raise AssertionError(f"{e}; the page showed: {seen!r}") from None
+
+
+def asked(test, p, text="What should change?"):
+    """Ask on an open panel, tied to readiness: the box is there, enabled and holds the focus, then the text is typed and seen in it, then
+    Enter, then the page shows the question as a turn (a slow runner may drop keys sent before the box took focus; ask_it does not wait)."""
+    until(p, "(() => { const b = document.querySelector('#ask-box'); if (!b || b.disabled) return false; b.focus(); return document.activeElement === b; })()",
+          "the question box is enabled and focused")
+    p.type(text)
+    until(p, "document.querySelector('#ask-box').value === %s" % json.dumps(text), "the box holds the typed question")
+    p.key("Enter", code="Enter", vk=13)
+    until(p, "document.querySelector('#ask-panel').innerText.includes(%s)" % json.dumps(text[:40]), "the question is shown as a turn")
+
+
 def still_open(test, cdp):
     """The page loaded with reduced motion pinned BEFORE it loads (the page then paints data-motion=reduce, so the panel does not slide in and
     the lines do not fade in), the ask panel opened on / and ready. The Mac runner is slow and its default is motion on."""
     p = test.visit(cdp, motion="reduce")
     p.key("/", code="Slash", vk=191)
-    p.until("!!document.querySelector('#ask-panel') && !document.querySelector('#ask-send').disabled", "the ask panel is ready", WAIT)
+    until(p, "!!document.querySelector('#ask-panel') && !document.querySelector('#ask-send').disabled", "the ask panel is ready")
     return p
 
 
@@ -41,7 +65,11 @@ def at_rest(p, selector, what, seconds=WAIT):
             return
         last = now
         time.sleep(0.1)
-    raise AssertionError(f"{what}: {selector} never came to rest in {seconds} s (last {last})")
+    try:
+        seen = p.js("document.body.innerText.slice(0, 600)")
+    except Exception as gone:      # noqa: BLE001
+        seen = f"(page text not read: {gone!r})"
+    raise AssertionError(f"{what}: {selector} never came to rest in {seconds} s (last {last}); the page showed: {seen!r}")
 
 
 class HiddenOnThePage(Card):
@@ -52,8 +80,8 @@ class HiddenOnThePage(Card):
                  " scroll: document.documentElement.scrollWidth, inner: window.innerWidth}; })()")
         with chrome() as cdp:
             p = still_open(self, cdp)
-            self.ask_it(p, ASKED)
-            p.until("!!document.querySelector('[data-ask-notes]')", "the notes element appeared", WAIT)
+            asked(self, p, ASKED)
+            until(p, "!!document.querySelector('[data-ask-notes]')", "the notes element appeared")
             at_rest(p, "[data-ask-notes]", "the notes")
             for width in (1400, 900):
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)

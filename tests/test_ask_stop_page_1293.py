@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from test_ask_change_page import Card
-from test_ask_hidden_page_1293 import WAIT, at_rest, still_open
+from test_ask_hidden_page_1293 import asked, at_rest, still_open, until
 from test_server import chrome
 from clark import ask, ask_data
 
@@ -51,7 +51,7 @@ class StopOnThePage(Card):
         at_rest(p, "#ask-panel", f"the panel at {width}")
 
     def press_stop(self, p, handled):
-        p.until("!!document.querySelector('#ask-stop')", "the Stop button is there", WAIT)
+        until(p, "!!document.querySelector('#ask-stop')", "the Stop button is there")
         at_rest(p, "#ask-stop", "the Stop button")
         self.assertTrue(p.js("(() => { const r = document.querySelector('#ask-stop').getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth; })()"), "Stop is whole on the page")
         p.js("document.querySelector('#ask-stop').click()")
@@ -80,19 +80,19 @@ class StopOnThePage(Card):
                 with mock.patch.object(ask_data, "project_data", held_read), chrome() as cdp:
                     p = still_open(self, cdp)
                     self.at(cdp, p, width)
-                    self.ask_it(p, "What is the state of the plan?")
+                    asked(self, p, "What is the state of the plan?")
                     self.assertTrue(reading.wait(GATE), "the data read began")
                     try:
                         self.press_stop(p, handled)
                     finally:
                         go.set()
-                    p.until("document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped", WAIT)
+                    until(p, "document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped")
                     text = p.js("document.querySelector('#ask-panel').innerText")
                     self.assertIn(ask.STOPPED, text, width)
                     self.assertNotIn("on track", text, f"{width}: no answer is shown")
                     self.assertEqual(self.provider.sent, [], f"{width}: nothing left the machine")
                     self.assertEqual(p.js("document.querySelectorAll('[data-role=assistant]:not(.problem)').length"), 0, width)
-                    p.until("!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back", WAIT)
+                    until(p, "!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back")
                     self.check_page(p, width)
 
     def test_a_late_answer_after_stop_is_not_shown_at_1400_and_900(self):
@@ -104,19 +104,19 @@ class StopOnThePage(Card):
                 with chrome() as cdp:
                     p = still_open(self, cdp)
                     self.at(cdp, p, width)
-                    self.ask_it(p, "What is the state of the plan?")
+                    asked(self, p, "What is the state of the plan?")
                     self.assertTrue(held.running.wait(GATE), "the provider is running")
                     try:
                         self.press_stop(p, handled)
                     finally:
                         held.go.set()                      # the provider now finishes with an answer after the Stop
-                    p.until("document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped", WAIT)
+                    until(p, "document.querySelector('#ask-panel').innerText.includes(%r)" % ask.STOPPED, "the page says it stopped")
                     text = p.js("document.querySelector('#ask-panel').innerText")
                     self.assertIn(ask.STOPPED, text, width)
                     self.assertNotIn("on track", text, f"{width}: nothing of the late answer is shown")
                     self.assertNotIn("late answer", text, width)
                     self.assertEqual(p.js("document.querySelectorAll('[data-ask-copy], [data-ask-used]').length"), 0, f"{width}: no answer card, copy or sources")
-                    p.until("!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back", WAIT)
+                    until(p, "!document.querySelector('#ask-stop') && !!document.querySelector('#ask-send')", "the arrow is back")
                     self.check_page(p, width)
 
 

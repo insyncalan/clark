@@ -6,7 +6,7 @@ Run: python3 dev/run_tests.py test_ask_offer_kept_page_1293
 """
 import unittest
 
-from test_ask_hidden_page_1293 import WAIT, at_rest, still_open
+from test_ask_hidden_page_1293 import asked, at_rest, still_open, until
 from test_ask_rulings_page_1293 import Themed
 from test_server import chrome
 from clark import ask_apply
@@ -33,9 +33,9 @@ class OfferKeptPage(Themed):
         self.service.applier.ask_change = flaky
         with chrome() as cdp:
             p = still_open(self, cdp)
-            self.ask_it(p)
-            p.until("!!document.querySelector('[data-ask-change], [data-ask-refused]')", "the failed card appeared", WAIT)
-            p.until("!!document.querySelector('[data-ask-refused]')", "the failed card shows its refusal line", WAIT)
+            asked(self, p)
+            until(p, "!!document.querySelector('[data-ask-change], [data-ask-refused]')", "the failed card appeared")
+            until(p, "!!document.querySelector('[data-ask-refused]')", "the failed card shows its refusal line")
             for width in (1400, 900):
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
                 for scheme in ("light", "dark"):
