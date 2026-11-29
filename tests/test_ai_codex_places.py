@@ -66,6 +66,12 @@ class NotFound(unittest.TestCase):
             c.CodexCommand(places=(str(self.d / "none"),), env={}, walled=False).command()
         self.assertEqual(seen, ["codex"])
 
+    def test_the_path_is_looked_up_once(self):          # row 1626: one lookup per search, not one per use of the answer
+        seen = []
+        with mock.patch.object(ask_claude.shutil, "which", side_effect=lambda n: seen.append(n)):
+            c.CodexCommand(places=(str(self.d / "none"),), env={}, walled=False).command()
+        self.assertEqual(len(seen), 1)
+
     def test_the_codex_command_uses_the_codex_table_not_the_claude_one(self):
         self.assertIs(c.CodexCommand.not_found_words, c.NOT_FOUND_WORDS)
         self.assertIsNot(c.NOT_FOUND_WORDS, ask_claude.NOT_FOUND_WORDS)

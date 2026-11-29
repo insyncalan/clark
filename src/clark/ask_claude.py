@@ -551,8 +551,9 @@ class ClaudeCommand(ask.Provider):
             self.failed = code
             return None, why
         self.failed = code or "not_found"
-        self.path_only = missing_case(self.command_name) == "elsewhere"
-        return None, self.not_found_words[missing_case(self.command_name)] if why == NOT_INSTALLED else why
+        case = missing_case(self.command_name)         # looked up once
+        self.path_only = case == "elsewhere"
+        return None, self.not_found_words[case] if why == NOT_INSTALLED else why
 
     def _flags_ok(self, path):
         status, out, _code = run([str(path), "--version"], b"", self.env, self.check_limit, 4096)
