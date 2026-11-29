@@ -14,7 +14,7 @@ from _paths import ROOT
 WORKFLOW = ROOT / ".github" / "workflows" / "audit.yml"
 REQUIREMENTS = ROOT / "requirements-audit.txt"
 TOOLS = ("pip-audit", "bandit", "mypy", "ruff")
-RUNS = ("pip-audit", "bandit", "ruff", "mypy")
+RUNS = ("pip-audit", "bandit", "ruff")      # row 1388: mypy is a gate now (tests/test_audit_mypy_gate_1388.py); these three stay report only
 
 
 def code(text):
@@ -72,10 +72,8 @@ def trigger_problems(text):
 
 
 def report_problems(text):
-    """What is wrong with the report-only rule: continue-on-error on the job, each run ends harmless, the output is uploaded for 30 days."""
+    """What is wrong with the report-only rule for pip-audit, bandit and ruff: each run ends harmless, the output is uploaded for 30 days. (Row 1388: the job no longer has continue-on-error, mypy fails the run.)"""
     bad = []
-    if not re.search(r"^    continue-on-error: true\s*$", text, re.M):
-        bad.append("the job has no continue-on-error: true")
     for tool in RUNS:
         line = next((ln for ln in text.splitlines() if re.match(rf"^\s+{re.escape(tool)}\s", ln)), None)
         if line is None:
@@ -109,7 +107,7 @@ class Audit(unittest.TestCase):
 
     def test_the_audit_is_report_only_and_uploads_its_output(self):
         self.assertEqual(report_problems(self.text), [])
-        self.assertIn("continue-on-error: true", self.text)
+        self.assertNotIn("continue-on-error", self.text)      # row 1388: a job-level fallback would swallow the mypy gate
         self.assertIn("retention-days: 30", self.text)
 
     def test_requirements_audit_txt_exists_and_pins_the_two_packages(self):
@@ -125,7 +123,6 @@ class Audit(unittest.TestCase):
                 (trigger_problems, "  workflow_dispatch:", "  push:\n  workflow_dispatch:"),
                 (trigger_problems, "  workflow_dispatch:", "  pull_request_target:\n  workflow_dispatch:"),
                 (report_problems, "bandit -r src/clark -q -f txt -o audit-out/bandit.txt || true", "bandit -r src/clark -q -f txt -o audit-out/bandit.txt"),
-                (report_problems, "    continue-on-error: true", "    continue-on-error: false"),
                 (report_problems, "retention-days: 30", "retention-days: 1")):
             with self.subTest(old=old, new=new):
                 self.assertEqual(check(self.text), [], "the real file passes")
