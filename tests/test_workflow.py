@@ -463,6 +463,14 @@ class Workflow(unittest.TestCase):
         base.update(env)
         return subprocess.run(["bash", "-e", "-c", script], env=base, capture_output=True, text=True, timeout=60).returncode == 0      # -e: as GitHub runs a step
 
+    def test_a_failed_core_manifest_check_fails_the_gate_on_a_pull_request_but_a_skipped_one_elsewhere_passes(self):
+        """The core manifest check runs on a pull request and in the merge queue: there it must be success, and where it does not run it is skipped."""
+        self.assertTrue(self.gate_passes(EVENT="pull_request"))
+        for result in ("failure", "cancelled", "skipped"):
+            self.assertFalse(self.gate_passes(EVENT="pull_request", MANIFEST=result), f"pull request, manifest {result}")
+        self.assertTrue(self.gate_passes(EVENT="workflow_dispatch", MANIFEST="skipped"))      # not run outside a pull request and the queue: still green
+        self.assertFalse(self.gate_passes(EVENT="workflow_dispatch", MANIFEST="failure"))
+
     def test_a_cut_runs_the_mac_smoke_set_and_reports_it_but_a_red_smoke_never_stops_it(self):
         """the owner, 26-11 (row 1602, question 74): 'the smoke set runs on every cut and is reported, but never stops it'. A cut-v* branch gets the smoke set
         (and no full macOS shards) and the plan marks it as a cut; the gate then ignores the smoke result. A release-* branch is unchanged: the smoke is required."""
