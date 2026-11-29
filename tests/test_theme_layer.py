@@ -20,6 +20,9 @@ def brand_folder(text):
     return d
 
 
+OLD_RULES_SHA256 = "d9cbea8c72838e17a25f4f49078ef25dcd62adbdd0a8b5abdd2c0a682b98f312"   # updated by any later rule edit
+
+
 class ThemeReading(unittest.TestCase):
     def test_the_shipped_theme_is_listed(self):
         self.assertIn(NAME, theme.installed())
@@ -75,6 +78,12 @@ class ThemeReading(unittest.TestCase):
         lines = lambda t: [ln for ln in t.split("\n") if ln.strip()]       # the join newline and the blank lines a cut comment leaves are not rules
         self.assertEqual(lines(served), lines(want))
         self.assertEqual(served.count("{"), served.count("}"))
+
+    def test_rules_and_rules_1b_bytes_equal_the_old_rules_css_digest(self):
+        """Row 1450 AP2: 0 lines lost. sha256 of rules.css + rules-1b.css (load order) is pinned to the old rules.css at 2d4e9fb5; updated by any later rule edit."""
+        import hashlib
+        raw = b"".join((theme.THEMES / NAME / f).read_bytes() for f in ("rules.css", "rules-1b.css"))
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), OLD_RULES_SHA256)
 
     def test_a_symlinked_theme_file_is_refused(self):
         root = Path(tempfile.mkdtemp())
