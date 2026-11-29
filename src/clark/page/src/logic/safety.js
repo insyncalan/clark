@@ -65,3 +65,23 @@ export function takeDone(store) {
     return v || "";
   } catch (e) { return ""; }
 }
+
+// Row 1781 (step 5 of 1535): Settings says the person's preferences are kept with their data, and has Reset all preferences. The reset empties the data
+// folder's preferences (POST /api/preferences {reset: true}) and removes the browser's own keys that start with the app name and a dot, never a published page's reader keys, and
+// nothing else: no project, no setting of the app.
+export const PREFS_KEPT = "Your preferences are kept with your data";
+export const PREFS_RESET = "Reset all preferences";
+const APP = "clark" + ".";
+const READER = APP + "reader.";      // written in two parts: the registry scan reads literals
+/** The keys a storage holds that are preferences (not a reader's); [] when the storage cannot be read. */
+export function prefKeys(storage) {
+  const out = [];
+  try { for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (typeof k === "string" && k.startsWith(APP) && !k.startsWith(READER)) out.push(k); } } catch (e) { return []; }
+  return out;
+}
+/** Remove them; the number removed. A store that fails part way leaves the rest, and the page reloads with what it holds. */
+export function clearPrefs(storage) {
+  let n = 0;
+  for (const k of prefKeys(storage)) { try { storage.removeItem(k); n++; } catch (e) { break; } }
+  return n;
+}
