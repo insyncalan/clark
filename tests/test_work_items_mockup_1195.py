@@ -26,7 +26,7 @@ import _testpage as testpage
 
 PAGE = SRC / "clark" / "page"
 NAME = "prototype-2.0"
-RULES = (SRC / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8")
+RULES = ((SRC / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8") + (SRC / "clark" / "themes" / NAME / "rules-1b.css").read_text(encoding="utf-8"))
 SHELL_CSS = (PAGE / "shell.css").read_text(encoding="utf-8")
 EDIT_CSS = (PAGE / "src" / "edit" / "edit.css").read_text(encoding="utf-8")
 JSX = (PAGE / "src" / "edit" / "templates" / "WorkItemsList.jsx").read_text(encoding="utf-8")

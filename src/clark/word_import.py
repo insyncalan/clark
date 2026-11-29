@@ -33,7 +33,7 @@ MAX_VALUE = 2000            # characters in one value
 MAX_ITEMS = 500             # rows staged from one file; the rest are noted
 MAX_HEADING = 80            # a heading longer than this is not one of HEADINGS' names, and is never copied whole into a row
 MAX_NAME = 120              # characters of the file's name kept in a source line
-RICH_FIELDS = frozenset()   # fields seeded from Word that hold rich text: none (use_cases.standing, current_state and text sections are not seeded)
+RICH_FIELDS: frozenset[str] = frozenset()   # fields seeded from Word that hold rich text: none (use_cases.standing, current_state and text sections are not seeded)
 
 # The headings that decide what a row is. Compared lower case, with trailing punctuation and extra spaces removed.
 HEADINGS = {

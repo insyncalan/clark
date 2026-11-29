@@ -12,7 +12,7 @@ from _paths import ROOT
 BASE = (ROOT / "src" / "clark" / "brand" / "tokens.css").read_text(encoding="utf-8")
 FOLDER = ROOT / "src" / "clark" / "themes" / "prototype-2.0"
 TOKENS = (FOLDER / "tokens.css").read_text(encoding="utf-8")
-RULES = (FOLDER / "rules.css").read_text(encoding="utf-8")
+RULES = (FOLDER / "rules.css").read_text(encoding="utf-8") + (FOLDER / "rules-1b.css").read_text(encoding="utf-8")
 NAME = re.compile(r"(--[a-z0-9-]+)\s*:")
 DECL = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
 SHELL_DECLARED = {"--sec-pad-t", "--sec-px"}      # row 1195: set by shell.css (the section padding), read by the Work items gear rule

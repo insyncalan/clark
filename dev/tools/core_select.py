@@ -32,11 +32,18 @@ TIERS = ("pin", "fix", "break", "edge", "basic")
 
 FIX_SUBJECT = re.compile(r"fix|defect|bug|regress|hotfix|repair|crash|no longer", re.I)
 NOT_A_FIX = re.compile(r"fixed \d+ ?s|no fixed sleep|\bwait|flak|timing|timeout", re.I)
-BREAK_STEMS = ("hostile", "refus", "reject", "malicious", "inject", "traversal", "corrupt", "overflow", "oversize", "forged",
+BREAK_STEMS = ("fail", "error", "stale", "unreadable", "unwritable", "unavailable", "offline", "broken", "abort", "banned", "blocked",
+               "timeout", "crash", "retry", "hostile", "refus", "reject", "malicious", "inject", "traversal", "corrupt", "overflow", "oversize", "forged",
                "tamper", "malformed", "invalid", "unsafe", "forbid", "denied", "deny")
 BREAK_WORDS = {"bad", "never", "cannot"}
-EDGE_STEMS = ("edge", "boundar", "limit", "empt", "blank", "missing", "unicode", "exact", "singl")
-EDGE_WORDS = {"max", "min", "none", "zero", "long", "first", "last", "null", "huge", "large"}
+EDGE_STEMS = ("duplicat", "already", "trailing", "leading", "whitespace", "emoji", "alone", "twice", "outside", "beyond", "short",
+              "narrow", "edge", "boundar", "limit", "empt", "blank", "missing", "unicode", "exact", "singl")
+EDGE_WORDS = {"once", "max", "min", "none", "zero", "long", "first", "last", "null", "huge", "large"}
+# Areas read as thin (the area is a file-name word, not a feature): there the broad words count too, and the basic path is wider.
+FOCUS = ("update", "updater", "doctor", "workflow", "workflows", "host", "package", "template", "container", "menu", "menus")
+FOCUS_BASIC = 8
+BROAD_BREAK = {"not", "dont", "doesnt", "wont", "cant", "isnt"}
+BROAD_EDGE = {"no", "nothing", "without"}
 
 
 class TooMany(Exception):
@@ -131,6 +138,14 @@ def is_edge(t):
     return any(x.startswith(EDGE_STEMS) for x in w) or bool(set(w) & EDGE_WORDS)
 
 
+def is_broad_break(t):
+    return t.area in FOCUS and bool(set(_words(t.id)) & BROAD_BREAK)
+
+
+def is_broad_edge(t):
+    return t.area in FOCUS and bool(set(_words(t.id)) & BROAD_EDGE)
+
+
 def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
     """The core rows for these tests; fixes maps test id -> commit. Raises TooMany when pins and fixes alone pass the cap."""
     tier, ref, seen, unique = {}, {}, set(), []
@@ -144,9 +159,9 @@ def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
             continue
         seen.add((t.area, t.hash))
         unique.append(t)
-        if is_break(t):
+        if is_break(t) or is_broad_break(t):
             tier[t.id] = "break"
-        elif is_edge(t):
+        elif is_edge(t) or is_broad_edge(t):
             tier[t.id] = "edge"
     byarea = collections.defaultdict(list)
     for t in unique:
@@ -154,7 +169,7 @@ def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
             byarea[t.area].append(t)
     for area, ts in byarea.items():
         feature = [t for t in ts if not t.ticket] or ts
-        for t in feature[:per_area]:
+        for t in feature[:max(per_area, FOCUS_BASIC) if area in FOCUS and per_area else per_area]:
             tier[t.id] = "basic"
     for dropping in ("edge", "break"):
         if len(tier) <= cap:
@@ -177,12 +192,22 @@ def area_table(tests, rows):
     for t in tests:
         total[t.area] += 1
         if t.id in kept:
-            count[t.area][kept[t.id]] += 1
+            count[t.area]["kept"] += 1
+            count[t.area]["basic" if kept[t.id] in ("basic", "pin") else kept[t.id]] += 0
+            if kept[t.id] in ("basic", "pin"):
+                count[t.area]["basic"] += 1
+            if kept[t.id] == "fix":
+                count[t.area]["fix"] += 1
+            if is_edge(t) or is_broad_edge(t):          # by name, whatever tier the test was kept under
+                count[t.area]["edge"] += 1
+            if is_break(t) or is_broad_break(t):
+                count[t.area]["break"] += 1
     cell = lambda n: str(n) if n else "none"  # noqa: E731
-    out = ["| area | basic | edge | break | fix | kept of total |", "|---|---|---|---|---|---|"]
+    out = ["Edge and break count by test name, whatever tier a test was kept under, so one test can count in two columns.", "",
+           "| area | basic | edge | break | fix | kept of total |", "|---|---|---|---|---|---|"]
     for area in sorted(total):
         c = count[area]
-        n = sum(c.values())
+        n = c["kept"]
         out.append(f"| {area} | {cell(c['basic'] + c['pin'])} | {cell(c['edge'])} | {cell(c['break'])} | {cell(c['fix'])} | {n} of {total[area]} |")
     return "\n".join(out)
 

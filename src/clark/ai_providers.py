@@ -42,8 +42,8 @@ class Provider:
 
 class Subscription(Provider):
     """A person's own signed-in command as a provider. `command` is a seam for the tests."""
-    contexts = {}
-    names = {}
+    contexts: dict[str, int] = {}
+    names: dict[str, str] = {}
 
     def __init__(self, command):
         self.command = command
