@@ -9,6 +9,9 @@ from test_docx_read import P, docx
 
 KEY = "db pass" + "word: Hunter2xyz99!"           # built in two pieces: the CI scan reads a literal password line as a real one
 
+OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+ENCRYPTED = OLE + b"\0" * 504 + "EncryptedPackage".encode("utf-16-le") + b"\0" * 64    # the container of a really encrypted Office file names this stream
+
 
 def bomb(part, size):
     """A zip whose one part unpacks to `size` zero bytes: tiny packed, far over every unpacked limit."""
@@ -31,14 +34,24 @@ class HostileFiles(Reader):
             "torn.docx": (b"PK\x03\x04 torn", "it could not be read safely"),
             "torn.xlsx": (b"PK\x03\x04 torn", "it could not be read safely"),
             "torn.pptx": (b"PK\x03\x04 torn", "it could not be read safely"),
-            "empty.xlsx": (xlsx({"Blank": []}), "it holds pictures of pages and no text"),
-            "empty.pptx": (pptx({1: []}), "it holds pictures of pages and no text"),
-            "empty.docx": (docx(P("")), "it holds pictures of pages and no text"),
-            "locked.docx": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64, "it is protected with a password"),
+            "empty.xlsx": (xlsx({"Blank": []}), "it has no text in it"),
+            "empty.pptx": (pptx({1: []}), "it has no text in it"),
+            "empty.docx": (docx(P("")), "it has no text in it"),
+            "locked.docx": (ENCRYPTED, "it is protected with a password"),
         }
         for name, (raw, why) in cases.items():
             said = self.refused([item(name, raw)])
             self.assertEqual(said, f"{name} could not be read: {why}. Nothing was sent.", name)
+
+    def test_an_old_binary_file_named_as_a_new_office_file_is_not_called_password_protected(self):
+        for name in ("old.docx", "old.xlsx", "old.pptx"):
+            said = self.refused([item(name, OLE + b"\0" * 64)])
+            self.assertEqual(said, f"{name} could not be read: it could not be read safely. Nothing was sent.", name)
+            self.assertNotIn("password", said)
+
+    def test_a_really_encrypted_office_file_is_called_password_protected(self):
+        for name in ("enc.docx", "enc.xlsx", "enc.pptx"):
+            self.assertEqual(self.refused([item(name, ENCRYPTED)]), f"{name} could not be read: it is protected with a password. Nothing was sent.", name)
 
     def test_a_key_inside_a_pdf_word_excel_or_pptx_refuses_the_question(self):
         files = {

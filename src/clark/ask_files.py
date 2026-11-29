@@ -24,12 +24,19 @@ PDF_KIND = re.compile(r"\.pdf$", re.IGNORECASE)
 WORD_KIND = re.compile(r"\.docx$", re.IGNORECASE)
 EXCEL_KIND = re.compile(r"\.(xlsx|xlsm)$", re.IGNORECASE)
 PPTX_KIND = re.compile(r"\.pptx$", re.IGNORECASE)
-OLE_HEAD = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"          # a password-protected Office file is not a zip but this container
+OLE_HEAD = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"          # a password-protected Office file is not a zip but this container (so is an old .doc or .xls)
+ENCRYPTED_STREAM = "EncryptedPackage".encode("utf-16-le")  # only a really encrypted new-format file names this stream in its container
+WHY_EMPTY = "it has no text in it"                          # ruled words for an empty Word, Excel or PowerPoint file (Jarvis 03:52 29-11)
 WHY_SCANNED = pdf_reader.why("scanned")                     # the approved reason for a file with no text in it
 
 
 def _refuse(message):
     raise ask.AskRefused(message)
+
+
+def _ole_why(raw):
+    """The reason for a file that is not a zip: protected with a password only when it is really an encrypted package, else not read safely."""
+    return pdf_reader.why("encrypted") if raw.startswith(OLE_HEAD) and ENCRYPTED_STREAM in raw else pdf_reader.WHY_OTHER
 
 
 def _office_lines(name, raw):
@@ -50,10 +57,10 @@ def _office_lines(name, raw):
     except ValueError as e:
         if str(e) in pdf_reader.WHY.values():
             raise
-        why = pdf_reader.why("encrypted") if raw.startswith(OLE_HEAD) else pdf_reader.WHY_OTHER
+        why = _ole_why(raw)
         raise ValueError(why) from e
     except docx_read.WordRefused as e:
-        raise ValueError(pdf_reader.why("encrypted") if raw.startswith(OLE_HEAD) else pdf_reader.WHY_OTHER) from e
+        raise ValueError(_ole_why(raw)) from e
     except (OSError, EOFError, RuntimeError, UnicodeError) as e:
         raise ValueError(pdf_reader.WHY_OTHER) from e
 
@@ -100,7 +107,7 @@ def passages(files, allowed=True):
             except ValueError as e:
                 _refuse(f"{name} could not be read: {e}. Nothing was sent.")
             if not any(x.strip() for x in lines):
-                _refuse(f"{name} could not be read: {WHY_SCANNED}. Nothing was sent.")
+                _refuse(f"{name} could not be read: {WHY_SCANNED if PDF_KIND.search(name) else WHY_EMPTY}. Nothing was sent.")
             text = "\n".join(lines)
         else:
             text = raw.decode("utf-8", errors="replace")
