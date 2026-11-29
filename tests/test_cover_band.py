@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from _demo import USER
-from test_glance_page import Setup, Pg
+from test_glance_page import Setup, Pg, click_until
 import test_glance_page as _test_glance_page
 from test_report_editor import tearDownModule  # noqa: F401
 from test_server import chrome
@@ -398,6 +398,16 @@ class InTheFile(_test_glance_page.Published):
             p.until("!!document.querySelector('.cover-line') && document.querySelector('.cover-line').textContent.trim() !== ''", "the cover line drew")
             line = p.js("document.querySelector('.cover-line').textContent")
         self.assertEqual(line.strip(), "Weekly report")
+
+
+    def test_cover_band_still_passes_with_the_retry_loop(self):
+        """Row 1768: the published cover band draws and answers a click through the click-and-wait helper of the shared base."""
+        path = self.publish()
+        with chrome() as cdp:
+            p = self.draw(cdp, path)
+            click_until(p, "!!document.querySelector('header.top .cover-kind')", "document.querySelector('header.top .cover-kind').click()",
+                        "!!document.querySelector('header.top .cover-line')", "the cover band answered")
+            self.assertEqual(p.js("document.querySelector('header.top .cover-kind').textContent").upper(), "WEEKLY REPORT")
 
 
 if __name__ == "__main__":
