@@ -84,7 +84,7 @@ class Real(unittest.TestCase):
 
     def test_labels_take_the_colour_the_cascade_gives(self):
         """The label rule sets no colour (no mock-up line gives one): no colour in the rule's text, and the Classic field and row labels are the colour the cascade gives them (their parent's)."""
-        rules = (ROOT / "src" / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8")
+        rules = ((ROOT / "src" / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / NAME / "rules-1b.css").read_text(encoding="utf-8"))
         rule = next(l for l in rules.splitlines() if l.startswith(".set-cards .fld > label"))
         self.assertNotIn("color", rule, "the label rule gives no colour")
         got = {tag: (c["color"], c["parent"]) for tag, slug, c in self.each(NAME) if slug in ("profile", "essentials")}

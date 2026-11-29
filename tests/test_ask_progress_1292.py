@@ -23,7 +23,7 @@ WORDS = (EDIT / "askWords.js").read_text(encoding="utf-8")
 STATE = (EDIT / "askPanelState.js").read_text(encoding="utf-8")
 PANEL = (EDIT / "AskPanel.jsx").read_text(encoding="utf-8")
 WORKITEMS = (ROOT / "src" / "clark" / "page" / "src" / "workItems.js").read_text(encoding="utf-8")
-CSS = (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+CSS = ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
 
 
 def run_node(body):
