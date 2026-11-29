@@ -1,4 +1,4 @@
-# Core test set: 9988 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
+# Core test set: 9993 test ids, at most 10000. Built by dev/tools/core_select.py --write; do not edit by hand.
 # One line: tier TAB test id TAB ref (fix: the commit that wrote the test; pin: pin; else -). Nothing is deleted:
 # the nightly and the release cut run every test.
 basic	test_a11y_settings_filter_tabs.A11y.test_the_tabs_and_line_have_names_roles_rings_in_both_themes	-
@@ -2464,6 +2464,10 @@ edge	test_clean_html_parity.Parity.test_blank_lines_are_capped_and_kept_the_same
 edge	test_clean_html_parity.Parity.test_the_limits_agree_including_the_messages_and_code_point_counts	-
 break	test_clean_html_parity.Parity.test_a_non_string_is_refused_and_none_and_undefined_give_nothing	-
 edge	test_clear_wording_in_place.ClearWordingInPlace.test_a_blank_wording_clears_it_the_row_shows_its_title_and_undo_puts_the_words_back	-
+edge	test_click_retry_1768.ClickUntil.test_a_click_lost_the_first_time_is_repeated_and_the_wait_passes	-
+break	test_click_retry_1768.ClickUntil.test_a_bar_that_is_never_clickable_fails_after_the_limit	-
+break	test_click_retry_1768.ClickUntil.test_a_click_that_never_opens_fails_after_the_limit_with_the_message	-
+edge	test_click_retry_1768.ClickUntil.test_the_limit_is_20_s_idle_and_longer_when_the_box_is_loaded	-
 basic	test_client_export_by_source.ClientCopy.test_every_data_sheet_is_in_the_copy	-
 basic	test_client_export_by_source.ClientCopy.test_a_row_with_client_visible_no_is_on_no_sheet	-
 basic	test_client_export_by_source.ClientCopy.test_a_gantt_line_with_its_eye_off_is_not_on_the_gantt_sheet	-
@@ -2666,6 +2670,7 @@ basic	test_cover_band.Corners.test_the_gantt_band_keeps_its_top_corners_only_as_
 edge	test_cover_band.LogoRoom.test_a_long_title_and_cover_line_stop_before_the_logo	-
 edge	test_cover_band.LogoRoom.test_a_long_title_and_line_stop_before_the_icon_group_in_the_editor_header	-
 edge	test_cover_band.InTheFile.test_a_missing_week_and_client_leave_those_parts_out	-
+break	test_cover_band.InTheFile.test_cover_band_still_passes_with_the_retry_loop	-
 basic	test_crumb_plain_editor.CrumbPlain.test_the_editor_milestones_and_use_cases_name_line_is_plain	-
 edge	test_current_state_empty.Data.test_the_store_seeds_an_empty_body_and_the_line_is_kept_once_as_a_constant	-
 fix	test_current_state_empty.Data.test_item_1193_new_project_seed_gives_all_four_text_sections_an_empty_body	68d3de4c3
