@@ -10,6 +10,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -337,9 +338,14 @@ class More(Classic):
                 self.ask(p, "Slow?")
                 self.answered(p, 1, f"{w}: answered")
                 self.stub.hold.clear()
+                asked = len([c for c in self.stub.calls if c[0] == "ask"])
                 self.ask(p, "Next?")
                 p.until("!!document.querySelector('#ask-work')", f"{w}: working")
                 self.assertEqual(p.js("document.querySelector('[data-ask-again]').disabled"), True, f"{w}: disabled while working")
+                end = time.time() + 20      # row 1419: the page asks for a run id first, so "Next?" reaches the server a moment after the working line shows
+                while time.time() < end and len([c for c in self.stub.calls if c[0] == "ask"]) <= asked:
+                    time.sleep(0.05)
+                self.assertEqual(len([c for c in self.stub.calls if c[0] == "ask"]), asked + 1, f"{w}: the second question reached the server")
                 n = len(self.stub.calls)
                 p.js("document.querySelector('[data-ask-again]').click()")
                 self.assertEqual(len(self.stub.calls), n, f"{w}: a click sends nothing")
