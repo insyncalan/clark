@@ -75,7 +75,7 @@ class TemplateList(unittest.TestCase):
         self.assertEqual(self.cdp.js("JSON.stringify(T.templates.find('image-caption'))", self.sid), "null")
 
 
-# Measured on the 23 templates as built (the same at 1400 and 900, light and dark): template id -> {control: count}
+# Measured on the 22 templates as built (the same at 1400 and 900, light and dark): template id -> {control: count}
 # Each entry is a View control as measured. The audit lists 20 of them as reader tools (raid-cards 2, gallery 1, work-items 2 rows and Review, gantt, gantt-table 3); the 6 work-items cell-pick pickers (row 1287) are not among them.
 # AP3's pin is 0 AUTHORING controls in View (asserted above for every template); what is listed here are reader tools (open, review, zoom, pick), a finding and not an approval.
 FINDINGS = {
@@ -99,8 +99,8 @@ class ViewIsEditWithoutControls(F.Family):
         for dark in (False, True):
             with self.subTest(width=width, theme="dark" if dark else "light"):
                 got = self.read(width, dark, F.READ_JS)
-                self.assertEqual(sorted(got["view"]), sorted(got["edit"]), "the same 23 templates in both")
-                self.assertEqual(len(got["view"]), 23)
+                self.assertEqual(sorted(got["view"]), sorted(got["edit"]), "the same 22 templates in both")
+                self.assertEqual(len(got["view"]), 22)
                 for tid, view in got["view"].items():
                     edit = got["edit"][tid]
                     with self.subTest(template=tid):
@@ -154,7 +154,7 @@ class TextContrast(F.Family):
         for dark in (False, True):
             with self.subTest(width=width, theme="dark" if dark else "light"):
                 got = self.read(width, dark, F.CONTRAST_JS)
-                self.assertEqual(len(got["view"]), 23)
+                self.assertEqual(len(got["view"]), 22)
                 for mode, by in got.items():
                     for tid, texts in by.items():
                         with self.subTest(mode=mode, template=tid):
