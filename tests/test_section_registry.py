@@ -341,7 +341,8 @@ class PageSide(unittest.TestCase):
         cat_types += [x["type"] for x in cat if x.get("start") and x["type"] in ("workitems", "imagecap", "textimage", "gallery")]      # row 1232: Text and Image Side by Side is the type textimage started with a version 2 body; row 1223: the Image card (imagecap) also has a start
         # row 1270: "RAID cards" is ONE catalogue entry (store type raid4, a body of version 2 carries 3 or 4 across); raid3 stays a store type, registry
         # part and Edit part so old sections open, but no longer has an entry of its own
-        self.assertEqual(sorted(cat_types), sorted(t for t in types if t != "raid3"), "one catalogue entry per template type, raid3 and raid4 being the one RAID cards entry")
+        self.assertEqual(sorted(cat_types + ["figures3"]), sorted(t for t in types if t != "raid3"),      # row 1263: figures3 has no card of its own, the one Numbers card (type figures4) reads it
+                          "one catalogue entry per template type, raid3 and raid4 being the one RAID cards entry")
         self.assertEqual([x["id"] for x in cat if x["type"] in ("raid3", "raid4")], ["raid-cards"], "row 1270: one RAID cards entry")
         self.assertEqual([(x["id"], x["type"], x["start"]) for x in cat if x.get("start") and x["type"] != "workitems"], [("text-image", "textimage", '{"v":2}'), ("gallery", "gallery", '{"v":2}'), ("full-image", "imagecap", '{"v":2}')],
                          "row 1223 and 1232: Full width image (imagecap) and Text and Image Side by Side (textimage) start a version 2 body; no type of their own")

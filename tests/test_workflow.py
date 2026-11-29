@@ -459,8 +459,17 @@ class Workflow(unittest.TestCase):
                 "WANT_SMOKE": "1", "ADVISORY": "", "CUT": "", "WANT_PY39": "1", "WANT_MACOS": "", "EVENT": "workflow_dispatch"}
         ran = "success" if env.get("EVENT") == "pull_request" else "skipped"      # the named tests and the 3.9 compile check run on a pull request only
         base.update({"NAMED": ran, "COMPILE39": ran})
+        base["MANIFEST"] = "success" if env.get("EVENT") in ("pull_request", "merge_group") else "skipped"      # the core manifest check runs on a pull request and in the merge queue
         base.update(env)
         return subprocess.run(["bash", "-e", "-c", script], env=base, capture_output=True, text=True, timeout=60).returncode == 0      # -e: as GitHub runs a step
+
+    def test_a_failed_core_manifest_check_fails_the_gate_on_a_pull_request_but_a_skipped_one_elsewhere_passes(self):
+        """The core manifest check runs on a pull request and in the merge queue: there it must be success, and where it does not run it is skipped."""
+        self.assertTrue(self.gate_passes(EVENT="pull_request"))
+        for result in ("failure", "cancelled", "skipped"):
+            self.assertFalse(self.gate_passes(EVENT="pull_request", MANIFEST=result), f"pull request, manifest {result}")
+        self.assertTrue(self.gate_passes(EVENT="workflow_dispatch", MANIFEST="skipped"))      # not run outside a pull request and the queue: still green
+        self.assertFalse(self.gate_passes(EVENT="workflow_dispatch", MANIFEST="failure"))
 
     def test_a_cut_runs_the_mac_smoke_set_and_reports_it_but_a_red_smoke_never_stops_it(self):
         """the owner, 26-11 (row 1602, question 74): 'the smoke set runs on every cut and is reported, but never stops it'. A cut-v* branch gets the smoke set
@@ -636,6 +645,38 @@ class WideByTestFiles(unittest.TestCase):
         self.assertEqual(self._wide("src/clark/server.py"), "WIDE= FULL=1")
         mixed = "\n".join(f"tests/helper{i}.py" for i in range(9))      # not test_*.py
         self.assertEqual(self._wide(mixed), "WIDE= FULL=")
+
+
+class Manifest(unittest.TestCase):
+    """row 1771: `core_select.py --check` runs before merge, so a pull request that drifts tests/core_manifest.txt is red on the pull request.
+    Read from the workflow text; nothing is run."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = code(WORKFLOW.read_text(encoding="utf-8"))
+        cls.jobs = jobs(cls.text)
+        cls.name, cls.job = next(((n, b) for n, b in cls.jobs.items() if "core_select.py --check" in b), ("", ""))
+
+    def test_tests_yml_runs_core_select_check(self):
+        self.assertTrue(self.job, "no job runs core_select.py --check")
+        self.assertEqual(re.findall(r"^\s+run: (.*)$", self.job, re.M), ["python3 dev/tools/core_select.py --check"])
+
+    def test_the_check_step_runs_on_pull_requests(self):
+        self.assertIn("github.event_name == 'pull_request'", re.search(r"^    if: (.*)$", self.job, re.M).group(1))
+        needs = re.search(r"needs: \[([^\]]*)\]", self.jobs["passed"]).group(1)
+        self.assertIn(self.name, [n.strip() for n in needs.split(",")])      # the gate that decides a pull request's result waits for it
+        self.assertIn(f"needs.{self.name}.result", self.jobs["passed"])
+
+    def test_the_check_job_has_the_full_history(self):
+        self.assertIn("fetch-depth: 0", self.job)      # --check reads git log and git blame
+
+    def test_the_check_step_cannot_be_skipped_or_ignored(self):
+        self.assertNotIn("continue-on-error", self.job)
+        self.assertNotIn("|| true", self.job)
+        self.assertNotIn("|| :", self.job)
+        self.assertEqual(re.findall(r"^[ \t]+if: ", self.job, re.M), ["    if: "])      # only the job's own event condition, no step-level `if:`
+        self.assertIn("github.event_name == 'pull_request'", re.search(r"^    if: (.*)$", self.job, re.M).group(1))
+        self.assertNotIn("!=", re.search(r"^    if: (.*)$", self.job, re.M).group(1))
 
 
 if __name__ == "__main__":

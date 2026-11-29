@@ -430,6 +430,50 @@ def make_cases(TYPE, PLACES):
                 p.until(f"!!document.querySelector('[data-id={json.dumps(ref)}] [data-slot]')", "Edit")
                 self.assertEqual(p.js(f"document.querySelector('[data-id={json.dumps(ref)}] [aria-label=\"Figure 1 live figure\"]').value"), "overdue")
 
+        def hide(self, *types):
+            with self.store.step("dashboard", USER) as st:
+                for r in self.store.read("report_sections", "ABC"):
+                    if r["type"] in types:
+                        st.update("report_sections", r["id"], {"hidden": 1})
+
+        def picker_holds(self, template):
+            """What the Add a section box lists under Holds for a template, read from the page."""
+            open_box = "document.dispatchEvent(new CustomEvent('clark:add-section', {detail: {after: null, opener: null}, cancelable: true, bubbles: true}))"
+            with chrome() as cdp:
+                p = self.visit(cdp)
+                p.edit()
+                p.js(open_box)
+                p.until("!!document.querySelector('.ad-tpl input[name=template]')", "the box")
+                radio = f"document.querySelector('input[name=template][value={template}]')"
+                p.js(f"{radio}.click()")
+                p.until(f"{radio}.checked", "the template chosen")
+                return p.js("[...document.querySelectorAll('.ad-prev .ad-els li')].map(l => l.textContent)")
+
+        def test_picker_key_figures_four_lists_no_live_for_a_new_project(self):
+            """Row 1337 (AP1): with no Actions, RAID or Decisions section the box does not promise a live figure."""
+            self.hide("actions", "raid", "decisions")
+            self.assertEqual(self.picker_holds("figures-4"), ["Heading", "Figure · typed", "Figure · typed", "Figure · typed", "Figure · typed", "Caption"])
+
+        def test_picker_lists_live_figures_when_all_sections_exist(self):
+            """Row 1337 (AP3): a project with the three sections is told what it is told today."""
+            self.assertEqual(self.picker_holds("figures-4"), ["Heading", "Figure · live", "Figure · live", "Figure · typed", "Figure · typed", "Caption"])
+
+        def test_picker_lists_live_when_one_section_exists(self):
+            """Row 1337 (AP4): one section of the three is enough to offer a live figure."""
+            self.hide("actions", "raid")
+            self.assertEqual(self.picker_holds("figures-4"), ["Heading", "Figure · live", "Figure · live", "Figure · typed", "Figure · typed", "Caption"])
+
+        def test_a_saved_live_slot_keeps_its_metric_when_its_section_is_hidden(self):
+            """Row 1337 (AP9): hiding the section stops new live choices, never rewrites a figure already saved."""
+            self.demo.action(due_date="2030-01-01", description="Fictional late action")
+            ref = self.add(live("overdue"))
+            self.hide("actions")
+            with chrome() as cdp:
+                p = self.visit(cdp)
+                p.edit()
+                p.until(f"!!document.querySelector('[data-id={json.dumps(ref)}] [data-slot]')", "Edit")
+                self.assertEqual(p.js(f"document.querySelector('[data-id={json.dumps(ref)}] [aria-label=\"Figure 1 live figure\"]').value"), "overdue")
+
         def test_edit_offers_no_live_source_for_a_new_project_and_all_three_for_one_with_the_sections(self):
             """Row 1337: the source select of an empty place offers Live only while a built-in section of a kind exists."""
             ref = self.add()

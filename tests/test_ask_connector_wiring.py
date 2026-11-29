@@ -103,7 +103,7 @@ class Unchanged(Run):
         self.assertIn("--strict-mcp-config", self.args)
         self.assertEqual(self.args[self.args.index("--tools") + 1], "")
         self.assertEqual(self.args[self.args.index("--max-turns") + 1], "1")
-        self.assertEqual(self.args[self.args.index("--output-format") + 1], "json")
+        self.assertEqual(self.args[self.args.index("--output-format") + 1], "stream-json")      # row 1744: the plain run streams too
         self.assertEqual(self.provider.last_used, "")
 
     def test_the_request_default_is_none_on(self):
@@ -190,8 +190,8 @@ class Wired(Run):
     def test_only_the_output_the_turns_and_the_connector_flags_differ_from_today(self):
         self.ask(["mail"])
         today = self.today()
-        rest = [a for a in self.args if a not in ("--verbose",) and not a.startswith(("--allowedTools=", "--disallowedTools="))]
-        rest = ["json" if a == "stream-json" else "1" if a == ac.CONNECTOR_TURNS else a for a in rest]
+        rest = [a for a in self.args if not a.startswith(("--allowedTools=", "--disallowedTools="))]
+        rest = ["1" if a == ac.CONNECTOR_TURNS else a for a in rest]
         gone = []
         for i, a in enumerate(today):          # what a connector run leaves out (probes on real Macs): --strict-mcp-config, --safe-mode; --tools "" becomes --tools ToolSearch
             if a in ("--strict-mcp-config", "--safe-mode"):
@@ -325,7 +325,8 @@ class Screened(Run):
 
     def test_a_run_with_no_connector_is_not_screened(self):
         self.out = stream(use("1", f"{P}__outlook_send_mail"), final("Plain"))
-        self.assertIsInstance(self.provider.ask(ask.Request(text="Q", question="Q")), ask.Failure)     # not the stream format: today's reader refuses it
+        self.assertEqual(self.provider.ask(ask.Request(text="Q", question="Q")), "Plain")     # row 1744: the plain run reads the stream too: its answer is the result event, the tool_use is not screened (this run has no tools)
+        self.assertEqual(self.provider.last_used, "")
 
     def test_tool_search_is_strict_about_its_query_its_id_and_its_result(self):
         mail = f"{P}__outlook_email_search"

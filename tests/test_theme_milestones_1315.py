@@ -17,7 +17,7 @@ from test_server import chrome
 from clark import page
 
 SIZES = (1400, 900)
-RULES = (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+RULES = ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
 MARK = """<section class="frame milestones" id="milestones"><p class="crumbs">Project</p><div class="head"><div><h1>Milestones</h1>
 <p class="head-sub" id="ms-empty">No milestones yet.</p>
 <p class="head-sub head-sub-off" id="ms-summary">A line.</p></div></div>

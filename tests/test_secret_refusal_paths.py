@@ -208,14 +208,16 @@ class EveryRouteThatSendsText(unittest.TestCase):
         self.assertIn("check_request(", inspect.getsource(am.build_prompt))
 
     def test_ai_service_screens_for_a_secret_before_the_provider(self):
-        src = inspect.getsource(ai_service.AiService.suggest)
-        self.assertLess(src.index("looks_like_secret("), src.index("provider.ask("))
+        src = inspect.getsource(ai_service.AiService.suggest)      # TD 1389: suggest calls the screen first, then the run; each helper holds its own call
+        self.assertLess(src.index("self.refused_secret("), src.index("self.run_provider("))
+        self.assertIn("looks_like_secret(", inspect.getsource(ai_service.AiService.refused_secret))
+        self.assertIn("provider.ask(", inspect.getsource(ai_service.AiService.run_provider))
 
     def test_the_server_has_no_route_for_the_selection_except_the_three_ai_ones(self):
         # #72 slice 4: the three /api/ai/* routes exist (off in the launcher: no ai=, so they answer 404); each is screened above
         routes = set(sv.GET_ROUTES) | set(sv.POST_ROUTES)
         self.assertEqual({r for r in routes if "suggest" in r or "edit" in r or r.startswith("/api/ai")},
-                         {"/api/ai/status", "/api/ai/suggest", "/api/ai/stop"})
+                         {"/api/ai/status", "/api/ai/suggest", "/api/ai/stop", "/api/ai/live"})
 
 
 class OneWordingForEveryLooksLikeAPasswordNote(unittest.TestCase):

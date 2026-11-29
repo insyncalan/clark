@@ -24,7 +24,9 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
+fcntl: Any                       # None where there is no file lock
 try:
     import fcntl               # the Mac's and Linux's file lock; there is none on Windows
 except ImportError:
@@ -566,7 +568,7 @@ def private_file(path):
 # One clark to a data folder
 
 LOCK_NAME = ".clark-lock"       # in the data folder; empty, and never written to
-_HELD_LOCKS = {}                # data folder -> the open lock file; kept open for as long as this clark runs
+_HELD_LOCKS: dict[str, Any] = {}                # data folder -> the open lock file; kept open for as long as this clark runs
 
 
 def already_open(folder, restoring=False):
@@ -1196,7 +1198,7 @@ def scratch_parent():
     return _scratch_parent()
 
 
-def run_stoppable(args, data, env, limit, max_out, stop=None, prefix="clark-run-", tmp_names=("TMPDIR",), merge_err=False):
+def run_stoppable(args, data, env, limit, max_out, stop=None, prefix="clark-run-", tmp_names=("TMPDIR",), merge_err=False, on_data=None):
     """Run one program from an argument list (never a shell) as the leader of its own process group, in a new empty folder of its
     own (removed afterwards), with exactly `env` as its environment, `data` on standard input, and read at most `max_out` bytes
     of standard output within `limit` seconds. `stop` (a threading.Event) ends it early. Returns (status, out, code): status is
@@ -1208,6 +1210,8 @@ def run_stoppable(args, data, env, limit, max_out, stop=None, prefix="clark-run-
     input reaches its end as soon as `data` is written; it is fed through a pipe end of clark's own that never blocks, so a
     program (or a helper) that holds standard input open without reading it can never hold this function up. Used by ask
     clark's provider (#47c); never raises for the program's own faults.
+    `on_data` (row 1744), when given, is called with each chunk of standard output as it is read, while the program still runs; what it
+    does or raises never changes the run.
     Known limit: a helper that leaves the group (its own setsid) is not ended with it; it keeps only the pipes, which this
     function stops using when the run ends."""
     parent = _scratch_parent()
@@ -1264,6 +1268,11 @@ def run_stoppable(args, data, env, limit, max_out, stop=None, prefix="clark-run-
             if not chunk:
                 break
             out += chunk
+            if on_data is not None:
+                try:
+                    on_data(chunk)
+                except Exception:               # a watcher's fault never ends or changes the run
+                    on_data = None
             if len(out) > max_out:
                 status = "too_much"
         if status is None:

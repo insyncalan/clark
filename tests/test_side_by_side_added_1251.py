@@ -132,7 +132,8 @@ class NeverAddedEmpty(Base):
                 p.until(f"document.querySelectorAll('.sec').length >= {len(rows)}", "the sections are drawn")
                 count = ("(function(ids,ws){return ids.filter(function(id){var t=" + WITH + "(document.querySelector('[data-id=\"'+id+'\"]'));return ws.some(function(w){return t.indexOf(w)>=0})}).length})("
                          + json.dumps([r["id"] for r in rows]) + "," + json.dumps(PROMPTS) + ")")
-                p.until(f"{count} >= 15", f"at least 15 added templates draw a prompt at {width}")
+                # row 1263: one Numbers card replaces the two figures cards, so one prompt fewer than the 15 counted before
+                p.until(f"{count} >= 14", f"at least 14 added templates draw a prompt at {width}")
 
 
 class Cards(Base):

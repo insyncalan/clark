@@ -535,6 +535,36 @@ class Scan(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("3 commit(s) checked", out)
 
+    def merged_by(self, author_email, committer_email="noreply@github.com"):
+        """The merge of `merged`, but with an author and a committer that differ, as Mergify's merge commit on main has."""
+        r = self.repo()
+        r.git("checkout", "-q", "-b", "side")
+        r.write("side.md", "s\n")
+        r.commit("side")
+        r.git("checkout", "-q", "-")
+        r.write("main.md", "m\n")
+        r.commit("main")
+        env = dict(os.environ, GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL=author_email, GIT_COMMITTER_NAME="GitHub", GIT_COMMITTER_EMAIL=committer_email,
+                   GIT_CONFIG_NOSYSTEM="1", HOME=r.path)
+        subprocess.run(["git", "-C", r.path, "merge", "--no-ff", "-q", "side", "-m", "Merge pull request #1 from x/side"], env=env, capture_output=True, text=True, check=True)
+        return r
+
+    def test_a_mergify_merge_commit_is_not_refused_for_its_bot_and_github_addresses(self):
+        """Row 1758: author mergify[bot] (its no-reply address), committer GitHub: passes and is counted."""
+        rc, out = self.merged_by("37929162+mergify[bot]@users.noreply.github.com").scan()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("3 commit(s) checked", out)
+
+    def test_a_bot_suffix_on_any_other_address_is_still_refused_and_not_printed(self):
+        for bad in ("mergify[bot]@example.org", "37929162+mergify[bot]@users.noreply.github.com.example.org", "mergify[bot]@noreply.github.com"):
+            with self.subTest(bad):
+                self.refused(self.merged_by(bad), "not GitHub no-reply addresses", absent=(bad,))
+
+    def test_other_brackets_in_a_no_reply_name_are_still_refused(self):
+        for bad in ("mergify[bots]@users.noreply.github.com", "mergify[]@users.noreply.github.com", "[bot]@users.noreply.github.com", "a[bot][bot]@users.noreply.github.com"):
+            with self.subTest(bad):
+                self.refused(self.merged_by(bad), "not GitHub no-reply addresses", absent=(bad,))
+
     def pull_request(self, branch_email=NOREPLY, merge_email="someone@example.org"):
         """A branch off the base, then a synthetic merge of it into the base authored by someone else, as GitHub makes one."""
         r = self.repo()
