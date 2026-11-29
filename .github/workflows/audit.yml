@@ -1,7 +1,7 @@
-# The code audit (#1382, 19-11-2026): pip-audit on the vendored packages, bandit, ruff and mypy on src/clark. REPORT ONLY: no step can fail
-# the run, it is not a required check, and it never blocks a pull request. The output is kept as a build artifact for 30 days.
-# Runs by hand and every Sunday 03:00 Dubai (no push trigger). Baseline 19-11: pip-audit clean; bandit 3 high,
-# 45 medium, 23 low; mypy 45 errors in 18 files. Once the baseline is cleared (the v1.4 Tech Debt items), the job can start failing on NEW high findings.
+# The code audit (#1382, 19-11-2026): pip-audit on the vendored packages, bandit, ruff and mypy on src/clark. pip-audit, bandit and ruff are REPORT ONLY
+# (no step of theirs can fail the run). mypy is a GATE (row 1388): a type error in src/clark fails the run (0 errors in 158 files on 29-11-2026).
+# Not a required check, no push trigger, so it never blocks a pull request. The output is kept as a build artifact for 30 days.
+# Runs by hand and every Sunday 03:00 Dubai. Baseline 19-11: pip-audit clean; bandit 3 high, 45 medium, 23 low.
 # Safety: read-only permissions, no secrets, no pull_request_target, every action pinned to a full commit SHA, tool versions pinned.
 name: Audit
 on:
@@ -18,10 +18,9 @@ concurrency:
 
 jobs:
   audit:
-    name: Audit (report only)
+    name: Audit (mypy gates, the rest report only)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -31,15 +30,20 @@ jobs:
           python-version: "3.12"
       - name: Install the audit tools (pinned)
         run: python -m pip install bandit==1.9.4 mypy==2.4.1 ruff==0.17.0 pip-audit==2.10.1
-      - name: Run the audits (each one reports, none fails the run)
+      - name: Run the report-only audits (none fails the run)
         run: |
           mkdir -p audit-out
           pip-audit -r requirements-audit.txt > audit-out/pip-audit.txt 2>&1 || true
           bandit -r src/clark -q -f txt -o audit-out/bandit.txt || true
           ruff check src/clark --exit-zero --output-format concise > audit-out/ruff.txt 2>&1 || true
-          mypy src/clark --ignore-missing-imports > audit-out/mypy.txt 2>&1 || true
-          { echo "## Audit (report only)"; for f in pip-audit bandit ruff mypy; do echo "- $f: $(tail -n 1 audit-out/$f.txt | cut -c1-120)"; done; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: The mypy gate (a type error fails the run)
+        run: mypy src/clark --ignore-missing-imports > audit-out/mypy.txt 2>&1
+      - name: The summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo "## Audit (mypy gates, the rest report only)"; for f in pip-audit bandit ruff mypy; do echo "- $f: $(tail -n 1 audit-out/$f.txt | cut -c1-120)"; done; } >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: audit-reports
           path: audit-out/
