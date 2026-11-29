@@ -603,3 +603,16 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 [id="add-page-box"] .ap-chips i { font-style: normal; font-size: var(--size-caption); background: var(--grey-100); border-radius: 999px; padding: 1px 9px; }
 [id="add-page-box"] .ap-preview { background: var(--grey-50); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
 [id="add-page-box"] .ap-part { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--grey-500); border-radius: var(--radius); background: var(--surface); }
+
+/* Row 1263 (Numbers card, approved mock-up numbers.html), Classic only: Cards keeps its Edit and its page as they were. */
+@media (max-width: 900px) { .slot-left .tpl-figs.n4, .slot-right .tpl-figs.n4, .slot-left .tpl-slots.n4, .slot-right .tpl-slots.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .slot-left .tpl-figs.n3, .slot-right .tpl-figs.n3, .slot-left .tpl-slots.n3, .slot-right .tpl-slots.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }      /* AP3: from 900 px the report is one column, so a half card is as wide as a full one and draws as one */
+.num-bar { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.num-bar-l { font-size: var(--size-caption); color: var(--text-muted); }
+/* The count control "Numbers 3 | 4" and each number's Typed | Live switch: 32 px high, 40 px wide at least, 14 px text, 600 when pressed, 8 px corners, 1 px edge. The :not()s match the rules above that size every .seg button. */
+.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) { border-color: var(--control-edge); border-radius: 8px; }
+.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) button { display: grid; place-items: center; height: 32px; min-height: 32px; min-width: 40px; padding: 0 var(--space-3); font-size: var(--size-small); font-weight: 400; }
+.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) button + button { border-left-color: var(--control-edge); }
+.tpl-edit .num-seg:not(.icons):not(.modes):not(.lsw) button[aria-pressed="true"] { font-weight: 600; }
+.tpl-edit .num-seg button:disabled { color: var(--text-muted); cursor: default; }
+.tpl-edit .num-seg button:disabled:hover { background: none; }
+.tpl-edit .num-source { align-self: flex-start; }
