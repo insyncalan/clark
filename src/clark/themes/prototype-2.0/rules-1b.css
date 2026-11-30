@@ -216,6 +216,11 @@ html:not([data-density="comfortable"]) .rbar + #report .glance[data-glance] .tce
 .slash-reads { white-space: pre-wrap; border: 1px solid var(--grey-200); border-radius: var(--radius); padding: var(--space-3); }
 .slash-reads .ph-on { background: var(--grey-100); font-weight: var(--weight-semibold); }
 .slash-reads .ph-off { color: var(--tone-red-text); background: var(--tone-red-tint); }
+.slash-live-pick { max-height: 12rem; overflow: auto; border: 1px solid var(--grey-200); border-radius: var(--radius); padding: var(--space-2) var(--space-3); }
+.slash-live-item { display: block; padding: var(--space-1) 0; overflow-wrap: anywhere; }
+.slash-live-actions { margin-top: var(--space-4); }
+#slash-live-answer { overflow-wrap: anywhere; }
+.slash-live-item input { margin-right: var(--space-2); }
 .slash-menu-prev > div { display: flex; gap: var(--space-2); align-items: baseline; padding: var(--space-1) var(--space-2); }
 .slash-menu-prev > div.on { background: var(--grey-100); }
 .slash-warn { color: var(--tone-amber-text); font-size: var(--size-caption); padding-left: var(--space-4); }
