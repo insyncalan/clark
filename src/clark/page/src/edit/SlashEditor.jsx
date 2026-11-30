@@ -315,7 +315,7 @@ export function SlashEditor() {
                 <input id="sl-input" value={input} placeholder="For example: Priya" onInput={(e) => setInput(e.currentTarget.value)} />
                 <h4>{READS}</h4>
                 <div class="slash-reads" id="slash-reads">{parts.length ? parts.map((p, i) => <span key={i} class={p.on ? "ph-on" : p.off ? "ph-off" : undefined}>{p.t}</span>) : <span class="muted">{" "}</span>}</div>
-                <p class="muted" id="slash-test-note">{NOT_YET}</p>
+                {picked.length || live ? null : <p class="muted" id="slash-test-note">{NOT_YET}</p>}
                 {scope === "project" ? (
                   <div class="slash-live" id="slash-live">
                     {items.length ? <div class="slash-live-pick" id="slash-live-pick" role="group" aria-label={READS}>
