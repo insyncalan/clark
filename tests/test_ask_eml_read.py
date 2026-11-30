@@ -223,6 +223,7 @@ class OnThePage(Card):
                 for theme in ("light", "dark"):
                     p.js(f"document.documentElement.dataset.theme = '{theme}'")
                     where = f"{width} {theme}"
+                    p.until("document.getAnimations().length === 0", "the panel slide-in to end")    # the panel slides in for 380 ms: boxes read mid-slide sit up to ~95 px to the right
                     lines = p.js(NOTE_LINES)
                     self.assertEqual([n for n in lines if n in (TYPE_LINE, LINE, LIMIT_LINE)], [TYPE_LINE, LINE, LIMIT_LINE], f"{where}: the three lines, in this order, in {lines}")
                     self.assertEqual(lines.count(LINE), 1)
