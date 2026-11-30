@@ -35,7 +35,7 @@ const PLACE_ROWS = [
 const HINT_ADD = "(what you type after the name)";
 const TEST_HEAD = "Test it", READS = "What ask clark reads";
 const NOT_SET = "not set";
-const NOT_YET = "Nothing is sent to Claude here. This shows the instructions with each placeholder filled in.";
+const NOT_YET = "Nothing is sent to Claude until you tick work items and press Test it.";                // approved by Jarvis 07:53, row 1787
 const LIVE_RUN = TEST_HEAD;                                                        // the button word waits for a ruling; it reuses the existing words "Test it" until then
 // The one place the status line's words are made (approved wording): N is the count the server sent, "1 work item" for one.
 export const liveStatus = (n) => `Live on ${plural(n, "work item")}, read only, nothing changed`;
@@ -315,7 +315,7 @@ export function SlashEditor() {
                 <input id="sl-input" value={input} placeholder="For example: Priya" onInput={(e) => setInput(e.currentTarget.value)} />
                 <h4>{READS}</h4>
                 <div class="slash-reads" id="slash-reads">{parts.length ? parts.map((p, i) => <span key={i} class={p.on ? "ph-on" : p.off ? "ph-off" : undefined}>{p.t}</span>) : <span class="muted">{" "}</span>}</div>
-                {picked.length || live ? null : <p class="muted" id="slash-test-note">{NOT_YET}</p>}
+                <p class="muted" id="slash-test-note">{NOT_YET}</p>
                 {scope === "project" ? (
                   <div class="slash-live" id="slash-live">
                     {items.length ? <div class="slash-live-pick" id="slash-live-pick" role="group" aria-label={READS}>

@@ -175,17 +175,18 @@ class Live(Base):
             self.assertEqual(js("document.querySelector('#slash-live-pick').innerText.includes('Book the review room')"), True)
         self.each_view(check)
 
-    def test_the_nothing_is_sent_note_is_not_shown_once_an_item_is_picked(self):
+    def test_the_note_above_the_button_says_nothing_is_sent_until_items_are_ticked_and_test_it_is_pressed(self):
         s = self.serve()
+        words = "Nothing is sent to Claude until you tick work items and press Test it."
+        note = "(document.querySelector('#slash-test-note') || {innerText: ''}).innerText"
         with chrome() as cdp:
             js = self.open_editor(cdp, s)
-            note = "(document.querySelector('#slash-test-note') || {innerText: ''}).innerText.includes('Nothing is sent to Claude')"
-            self.assertEqual(js(note), True, "with nothing picked the note is true and shown")
+            self.assertEqual(js(note), words, "nothing picked")
             self.pick(js, self.two)
-            self.assertEqual(js(note), False, "an item is picked: the page can send it, so the note is gone")
+            self.assertEqual(js(note), words, "picked, not yet run: still true")
             self.run_live(js)
             self.until(js, "!!document.querySelector('#slash-live-answer')", "the run is over")
-            self.assertEqual(js(note), False, "after a run the note stays gone")
+            self.assertEqual(js(note), words, "after a run it is still the same sentence")
 
     def test_the_live_test_sends_the_picked_items(self):
         s = self.serve()
