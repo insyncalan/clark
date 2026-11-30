@@ -18,7 +18,9 @@ CLEAN = "The venue booking was confirmed on Friday."
 ASKED = "Can the cut-over plan and the lanyard order be closed?"
 PAGE_WORDS = ("(() => { const a = document.querySelector('#ask-panel'); return (a ? 'ask panel: ' + a.innerText.slice(0, 700) : 'no ask panel; page: ' + document.body.innerText.slice(0, 300))"
               " + ' | notes elements: ' + document.querySelectorAll('[data-ask-notes]').length + ' | turns: ' + document.querySelectorAll('#ask-panel .ask-turn').length"
-              " + ' | visibility: ' + document.visibilityState + ' | focus: ' + document.hasFocus() + ' | page clock s: ' + Math.round(performance.now() / 1000); })()")
+              " + ' | visibility: ' + document.visibilityState + ' | focus: ' + document.hasFocus() + ' | page clock s: ' + Math.round(performance.now() / 1000)"
+              " + ' | ticks(250ms): ' + (window.__t || 0) + ' | origin: ' + location.origin"
+              " + ' | ask requests: ' + performance.getEntriesByType('resource').filter(r => r.name.includes('/api/ask')).map(r => r.name.slice(-28) + '@' + (r.startTime | 0) + '-' + (r.responseEnd | 0)).join(','); })()")
 WAIT = 30        # seconds any wait here may take: a slow runner is not a failure
 
 
@@ -50,6 +52,7 @@ def still_open(test, cdp):
     """The page loaded with reduced motion pinned BEFORE it loads (the page then paints data-motion=reduce, so the panel does not slide in and
     the lines do not fade in), the ask panel opened on / and ready. The Mac runner is slow and its default is motion on."""
     p = test.visit(cdp, motion="reduce")
+    p.js("window.__t = 0; setInterval(() => window.__t++, 250)")      # probe 1797: counts page timer ticks
     p.key("/", code="Slash", vk=191)
     until(p, "!!document.querySelector('#ask-panel') && !document.querySelector('#ask-send').disabled", "the ask panel is ready")
     return p
