@@ -124,6 +124,19 @@ class AtAGlanceFromTemplate(unittest.TestCase):
         self.assertEqual(len(re.findall(r'section\.type === "glance"', jsx("LegacySection.jsx"))), 1)
 
 
+class UseCasesFromTemplate(unittest.TestCase):
+    def test_use_cases_comes_from_a_library_template(self):
+        """Row 1189 AP2 (C1): Section.jsx and Dashboard.jsx's fileDraws have no usecases branch of their own; templateFor gives the
+        usecases section its view and Configure parts (templates/index.js BUILT_IN_PARTS) and the Edit part comes from templateEdit.
+        The TEMPLATES entry itself moves in C2."""
+        self.assertEqual(re.findall(r'(?:section|s)\.type === "usecases"', jsx("Section.jsx")), [])
+        self.assertEqual(re.findall(r's\.type === "usecases"', jsx("Dashboard.jsx")), [])
+        idx = (PAGE / "templates" / "index.js").read_text(encoding="utf-8")
+        self.assertIn("BUILT_IN_PARTS", idx)
+        self.assertIn("Configure: usecases.Configure", idx)
+        self.assertIn("BUILT_IN_EDITS", (PAGE / "edit" / "templates" / "index.js").read_text(encoding="utf-8"))
+
+
 class LegacyModuleIsTheOnlyDrawer(unittest.TestCase):
     def test_legacy_section_is_the_only_file_that_draws_old_glance_and_docs(self):
         """Row 1189 R1 (legacy module): no other component draws a saved old glance or docs section, and Section.jsx calls the
