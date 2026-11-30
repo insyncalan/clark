@@ -10,7 +10,8 @@ from _demo import USER
 from _paths import SRC  # noqa: F401
 import test_ask_change_route as tc
 from test_server import chrome
-from test_slash_live_1425 import Base, HOSTILE, Live
+import test_slash_live_1425 as _live
+from test_slash_live_1425 import Base, HOSTILE
 
 ARCHIVE = tc.change_line(op="archive", id="ABC-A-001")
 
@@ -44,10 +45,10 @@ class Injection(Base):
 
 class Picker(Base):
     """Row 1788 (AP1, AP2): the Sections picker of the live test, in Chrome against the real server with the fake provider. The browser helpers are Live's."""
-    EDITOR, PICK, STATUS = Live.EDITOR, Live.PICK, Live.STATUS
+    EDITOR, PICK, STATUS = _live.Live.EDITOR, _live.Live.PICK, _live.Live.STATUS
     SECTIONS = "#slash-live-sections input[type=checkbox]"
     page_sections, serve, until, open_editor, pick, run_live, status, each_view = (
-        Live.page_sections, Live.serve, Live.until, Live.open_editor, Live.pick, Live.run_live, Live.status, Live.each_view)
+        _live.Live.page_sections, _live.Live.serve, _live.Live.until, _live.Live.open_editor, _live.Live.pick, _live.Live.run_live, _live.Live.status, _live.Live.each_view)
 
     def setUp(self):
         super().setUp()
