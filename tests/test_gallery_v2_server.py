@@ -139,7 +139,7 @@ class Sizes(unittest.TestCase):
         self.assertEqual(body["pictures"], {"1": sized_jpeg(800)})
         with self.assertRaises(Bad) as e:
             gallery.with_picture({"v": 2, "shape": "square"}, "1", sized_jpeg(800))
-        self.assertEqual(str(e.exception), imagecap.CANT_FRAME.replace("picture", "image"))
+        self.assertEqual(str(e.exception), gallery._say_image(imagecap.NOT_A_PICTURE))      # row 1451: clark now cuts a JPEG it can read; this header-only one has no picture data
 
     def test_a_jpeg_exactly_1600_wide_is_kept_and_one_pixel_wider_is_refused(self):
         body = add(WHOLE, "1", sized_jpeg(gallery.WIDTH_MAX))
