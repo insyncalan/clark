@@ -18,7 +18,7 @@ PAGE_SRC = SRC / "clark" / "page" / "src"
 def templates():
     """TEMPLATES from the page's own list, read under node (id, type, title, start, body)."""
     code = bundled(PAGE_SRC / "logic" / "templates.js", "T")
-    done = subprocess.run(["node", "-"], input=code + ";console.log(JSON.stringify(T.TEMPLATES.map(t=>({id:t.id,type:t.type,title:t.title,start:t.start||null,body:t.body||null}))))",
+    done = subprocess.run(["node", "-"], input=code + ";console.log(JSON.stringify(T.TEMPLATES.filter(t=>!t.builtIn).map(t=>({id:t.id,type:t.type,title:t.title,start:t.start||null,body:t.body||null}))))",
                           capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)

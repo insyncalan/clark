@@ -87,7 +87,7 @@ class Logic(unittest.TestCase):
     # ── the catalogue ────────────────────────────────────────────────────────
 
     def test_the_first_slice_is_all_there_with_everything_filled_in(self):
-        cat = self.t("TEMPLATES")
+        cat = self.t("TEMPLATES.filter(x => !x.builtIn)")
         self.assertEqual([x["id"] for x in cat], BOX)
         kinds = {k["id"] for k in self.t("KINDS")}
         for x in cat:
@@ -134,7 +134,7 @@ class Logic(unittest.TestCase):
 
     def test_descriptions_and_what_each_holds_are_the_prototypes(self):
         """The review table: the words and parts are the prototype's (system/prototype/views.js), so Help's table can match them."""
-        got = {x["id"]: (x["description"], x["holds"], x["fit"]) for x in self.t("TEMPLATES")}
+        got = {x["id"]: (x["description"], x["holds"], x["fit"]) for x in self.t("TEMPLATES.filter(x => !x.builtIn)")}
         self.assertEqual(got, {
             "text": ("Words under a heading, written in clark’s one editor.", ["Heading", "Text"], ["full", "half"]),
             "text-image": ("A story with a picture: a site visit, a design, a screenshot of the new system.", ["Heading", "Text", "Image", "Caption"], ["full", "half"]),
@@ -220,10 +220,10 @@ class Logic(unittest.TestCase):
             self.assertIn(x["type"], changes.NEW_SECTION_TYPES, x["id"])
             self.assertIn(x["type"], self.t("ACCEPTS")["types"], x["id"])
             self.assertIs(x["ready"], True, x["id"])
-        self.assertEqual(self.t("TEMPLATES.filter(T.templates.available).map(x => x.id)"), BOX)
-        self.assertEqual(self.t("TEMPLATES.map(x => ({...x, ready: false})).filter(T.templates.available).map(x => x.id)"), [],
+        self.assertEqual(self.t("TEMPLATES.filter(x => !x.builtIn).filter(T.templates.available).map(x => x.id)"), BOX)
+        self.assertEqual(self.t("TEMPLATES.filter(x => !x.builtIn).map(x => ({...x, ready: false})).filter(T.templates.available).map(x => x.id)"), [],
                          "with ready off, none is placeable")
-        self.assertEqual(self.t("TEMPLATES.map(x => ({...x, ready: true})).filter(T.templates.available).map(x => x.id)"), BOX,
+        self.assertEqual(self.t("TEMPLATES.filter(x => !x.builtIn).map(x => ({...x, ready: true})).filter(T.templates.available).map(x => x.id)"), BOX,
                          "ready is the one switch (the Gantt also needs the store's type in ACCEPTS)")
 
     # ── search, kinds, counts, recently used ─────────────────────────────────
