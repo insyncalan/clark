@@ -5,6 +5,7 @@ Quick tier: no browser. Bundled by the pinned esbuild and run in node (skipped w
 The tag, the dialog's slide and the peek offset are drawn by edit/FeedbackTag.jsx and need a browser slot (see the row's status file).
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -82,8 +83,8 @@ class Words(unittest.TestCase):
         self.assertNotIn("Contact", call("FT.emailText({kind:'Idea',message:'x'},{version:'1.3',platform:'macOS 14.5',page:'Help'})"))
 
     def test_context_lines_are_the_three_added(self):
-        self.assertEqual(call("FT.contextLines({version:'1.3.0',platform:'macOS 14.5',page:'Settings, Appearance'})"),
-                         ["Version of clark: 1.3.0", "System: macOS 14.5", "Page: Settings, Appearance"])
+        self.assertEqual(call("FT.contextLines({version:'1.3.0',platform:'macOS 14.5',page:'Settings, Look'})"),
+                         ["Version of clark: 1.3.0", "System: macOS 14.5", "Page: Settings, Look"])
 
     def test_context_lines_unknowns(self):
         self.assertEqual(call("FT.contextLines({})"), ["Version of clark: unknown", "System: unknown", "Page: unknown"])
@@ -111,9 +112,35 @@ class Words(unittest.TestCase):
         self.assertTrue(t.startswith("To: %s\nSubject: Feedback about clark (Problem)\n\nProblem\n\na" % ADDRESS))
 
     def test_page_words(self):
-        self.assertEqual(call("FT.pageWords({view:'settings',page:'appearance'})"), "Settings, Appearance")
-        self.assertEqual(call("FT.pageWords({view:'settings',page:''})"), "Settings, Projects")
+        self.assertEqual(call("FT.pageWords({view:'settings',page:'appearance'})"), "Settings, Look")
+        self.assertEqual(call("FT.pageWords({view:'settings',page:''})"), "Settings, Projects overview")
         self.assertEqual(call("FT.pageWords({view:'dashboard',helpOpen:true})"), "Help and about")
+
+    def test_page_words_use_the_new_settings_names(self):
+        # Row 1456: the tag names each page as the Classic Settings menu does.
+        want = {"claude": "ask clark", "data": "Data", "appearance": "Look", "reports": "Reports and pages", "brand": "Brand and publishing",
+                "profile": "Profile", "people": "People", "backups": "Backups", "logs": "Logs and diagnostics", "version": "Version and updates"}
+        for k, v in want.items():
+            self.assertEqual(call("FT.pageWords({view:'settings',page:'%s'})" % k), "Settings, " + v, k)
+        src = (PAGE_SRC / "logic" / "feedbackTag.js").read_text(encoding="utf-8")
+        for old in ("Claude and AI", "Appearance", "Export and import"):
+            self.assertNotIn(old, src, old)
+
+    def test_page_words_old_slugs_follow_the_menu(self):
+        self.assertEqual(call("FT.pageWords({view:'settings',page:'theme'})"), "Settings, Look")
+        self.assertEqual(call("FT.pageWords({view:'settings',page:'folder'})"), "Settings, Brand and publishing")
+
+    def test_page_words_first_page_is_projects_overview(self):
+        self.assertEqual(call("FT.pageWords({view:'settings',page:''})"), "Settings, Projects overview")
+        self.assertEqual(call("FT.pageWords({view:'settings',page:'projects'})"), "Settings, Projects overview")
+
+    def test_page_words_match_the_classic_menu(self):
+        views = (PAGE_SRC / "components" / "Views.jsx").read_text(encoding="utf-8")
+        groups = re.search(r"const GROUPS_CLASSIC = \[(.*?)\n\];", views, re.S).group(1)
+        pages = re.findall(r'\["([\w-]+)", "([^"]+)", \[[^\]]*\]\]', groups)
+        self.assertEqual(len(pages), 11)
+        for slug, name in pages:
+            self.assertEqual(call("FT.pageWords({view:'settings',page:'%s'})" % slug), "Settings, " + name, slug)
 
     def test_macos_version_from_the_diagnostics_report(self):
         # Row 1298: the browser's user agent is frozen at 10.15.7, so the version comes from the server's System line, never from the user agent.
@@ -151,15 +178,15 @@ class Killers(unittest.TestCase):
         self.assertEqual(c, ["Version of clark: 1 2", "System: a b", "Page: c d"])
 
     def test_page_words_every_settings_page_name(self):
-        names = {"people": "People", "profile": "Profile", "folder": "Folder", "brand": "Brand", "appearance": "Appearance", "reports": "Reports",
-                 "backups": "Backups", "data": "Data", "claude": "Claude and AI", "logs": "Logs and diagnostics",
-                 "version": "Version and updates", "projects": "Projects"}
+        names = {"people": "People", "profile": "Profile", "folder": "Brand and publishing", "brand": "Brand and publishing", "appearance": "Look", "reports": "Reports and pages",
+                 "backups": "Backups", "data": "Data", "claude": "ask clark", "logs": "Logs and diagnostics",
+                 "version": "Version and updates", "projects": "Projects overview", "theme": "Look", "": "Projects overview"}
         for k, v in names.items():
             self.assertEqual(call("FT.pageWords({view:'settings',page:'%s'})" % k), "Settings, " + v, k)
 
     def test_page_words_unknown_page_and_no_page(self):
         self.assertEqual(call("FT.pageWords({view:'settings',page:'zzz'})"), "Settings, zzz")
-        self.assertEqual(call("FT.pageWords({view:'settings'})"), "Settings, Projects")
+        self.assertEqual(call("FT.pageWords({view:'settings'})"), "Settings, Projects overview")
         self.assertEqual(call("FT.pageWords({view:'dashboard'})"), "dashboard")
 
     def test_help_wins_over_settings(self):
