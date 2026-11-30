@@ -4,7 +4,7 @@ ONE FILE PER PROJECT: `<data folder>/ask-index/<project code>.db`, 0600 in a 070
 It is a copy that can always be rebuilt: delete it and `build` makes the same passages again. A question calls `search` and opens no file.
 
 WHAT GETS IN. Files are listed and opened only through `reach` (`readable_files`, `read_bytes`), the same gates as `ask_passages`.
-Text, Markdown, CSV, TSV, RST and Word are read like `ask_passages` reads them. PDF goes through `pdf_reader` (its own process, a passage per
+Text, Markdown, CSV, TSV, RST and Word are read like `ask_passages` reads them. Mail (.eml, row 1721) goes through `eml_read` (headers and text body; a damaged or hostile one counts as `type`; an attachment is never opened, and a kept mail that had one is noted in the `attach` table). PDF goes through `pdf_reader` (its own process, a passage per
 page: "<file>, page n"); Excel (.xlsx, .xlsm) through vendored openpyxl, read-only, stored values, a passage run per sheet ("<file>, sheet S"); a PDF with no
 readable text (scanned, encrypted, damaged) counts as `type` and is listed as left out, a damaged workbook as `type`, a PDF over INDEX_PDF_PAGES / INDEX_PDF_BYTES / INDEX_PDF_SECONDS (or a workbook over its limits) as `too_long`, listed "too long to read" (never as a password).
 PowerPoint (.pptx: slide text and notes, a passage run per slide, "<file>, slide n") and web pages (.html, .htm: the visible text) are read by `ask_extract`;
@@ -32,7 +32,7 @@ import threading
 import time
 from pathlib import Path
 
-from clark import ask, ask_data, ask_exclude, ask_extract, ask_passages, ask_picture, ask_vision_mac, docx_read, pdf_reader, platform, reach, secret_screen
+from clark import ask, ask_data, ask_exclude, ask_extract, ask_passages, ask_picture, ask_vision_mac, docx_read, eml_read, pdf_reader, platform, reach, secret_screen
 
 MAX_RESULTS = ask.MAX_PASSAGES
 MAX_PARTS_PER_FILE = 5000
@@ -44,7 +44,7 @@ PPTX_TYPES = (".pptx",)
 HTML_TYPES = (".html", ".htm")
 PICTURE_TYPES = ask_picture.PICTURE_TYPES
 ask_vision_mac.register()          # the Mac's own text recognition for pictures; nothing is registered on another system
-INDEXED_TYPES = ask_passages.TEXT_TYPES + ask_passages.WORD_TYPES + ask_passages.PDF_TYPES + EXCEL_TYPES + PPTX_TYPES + HTML_TYPES
+INDEXED_TYPES = ask_passages.TEXT_TYPES + ask_passages.WORD_TYPES + ask_passages.PDF_TYPES + ask_passages.EML_TYPES + EXCEL_TYPES + PPTX_TYPES + HTML_TYPES
 TRACKED_TYPES = INDEXED_TYPES + PICTURE_TYPES          # the files that have a row in the index (a picture too, read or left out)
 MAX_PPTX_BYTES = 50 * 1024 * 1024
 MAX_EXCEL_BYTES = 25 * 1024 * 1024
@@ -118,6 +118,7 @@ def _open(data_dir, code, create=True):
         "CREATE TABLE IF NOT EXISTS files(label TEXT PRIMARY KEY, size INTEGER, mtime_ns INTEGER, state TEXT);"
         "CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);"
         "CREATE TABLE IF NOT EXISTS left(label TEXT PRIMARY KEY, reason TEXT);"
+        "CREATE TABLE IF NOT EXISTS attach(label TEXT PRIMARY KEY);"      # row 1721: the read mails that had an attachment (a label only)
         "CREATE VIRTUAL TABLE IF NOT EXISTS p USING fts5(text, file UNINDEXED, part UNINDEXED, mtime UNINDEXED);")
     return db
 
@@ -216,6 +217,7 @@ def _excel_groups(raw, truncated):
 def _drop(db, label):
     db.execute("DELETE FROM p WHERE file=?", (label,))
     db.execute("DELETE FROM files WHERE label=?", (label,))
+    db.execute("DELETE FROM attach WHERE label=?", (label,))
 
 
 def _prefixes(roots):
@@ -426,6 +428,7 @@ def _read_one(db, path, label, low, st, usable, data_dir, home):
     is_pdf, is_excel, is_word = low.endswith(ask_passages.PDF_TYPES), low.endswith(EXCEL_TYPES), low.endswith(ask_passages.WORD_TYPES)
     is_pptx, is_html = low.endswith(PPTX_TYPES), low.endswith(HTML_TYPES)
     is_picture = low.endswith(PICTURE_TYPES)
+    is_mail, has_attachment = low.endswith(ask_passages.EML_TYPES), False
     pic = ask_picture.reader() if is_picture else None
     if is_picture and pic is not None and secret_screen.name_looks_like_secret(label):
         db.execute("INSERT INTO files VALUES(?,?,?,?)", (label, st.st_size, st.st_mtime_ns, "safety"))      # a secret-named picture is never read: no copy, no reader
@@ -450,6 +453,9 @@ def _read_one(db, path, label, low, st, usable, data_dir, home):
                 groups = [(f"page {n}", t.splitlines()) for n, t in got.pages]
         elif is_excel:
             groups = _excel_groups(raw, truncated)
+        elif is_mail:
+            got = eml_read.read(raw, truncated)
+            groups, has_attachment = [(None, got.lines)], got.attachments
         elif is_pptx or is_html:
             groups = (ask_extract.pptx_groups if is_pptx else ask_extract.html_groups)(raw, truncated)
             if not groups:
@@ -460,13 +466,15 @@ def _read_one(db, path, label, low, st, usable, data_dir, home):
         state = "safety"
     except TooLong:
         state = "too_long"
-    except (docx_read.WordRefused, ask_picture.PictureUnreadable, ValueError, UnicodeError, OSError):
+    except (docx_read.WordRefused, eml_read.EmlRefused, ask_picture.PictureUnreadable, ValueError, UnicodeError, OSError):
         # a read error on this one file (OSError) leaves only this file out, so the pass goes on and the files already read stay; damaged, too big or hostile Word/Excel/PowerPoint/web page: left out as `type`, never said to look like a password (a real secret inside still screens as `safety` below)
         state = "type"
     if state == "indexed":
         every = "\n".join("\n".join(lines) for _n, lines in groups)
         if secret_screen.name_looks_like_secret(label) or secret_screen.looks_like_secret(every):
             state = "safety"
+    if state == "indexed" and has_attachment:
+        db.execute("INSERT OR REPLACE INTO attach VALUES(?)", (label,))
     if state == "indexed":
         left = MAX_PARTS_PER_FILE
         for name, lines in groups:
@@ -776,6 +784,19 @@ def changed_by_folder(data_dir, code, folders, home=None, leave_out=None):
     return out
 
 
+def has_attachments(data_dir, code):
+    """True when a mail the index holds (read, and kept) had an attachment (row 1721). Opens no source file; an index that cannot be read says False."""
+    db = _open_read(data_dir, code)
+    if db is None:
+        return False
+    try:
+        return db.execute("SELECT 1 FROM attach JOIN files ON files.label = attach.label WHERE files.state='indexed' LIMIT 1").fetchone() is not None
+    except sqlite3.Error:
+        return False
+    finally:
+        db.close()
+
+
 def folder_data(data_dir, code, question, budget=ask.BUDGET, max_passages=ask.MAX_PASSAGES, extra=()):
     """The passages of the index for a question, in the shape `ask_passages.folder_data` gives. Opens no source file and has no
     per-question file, byte or time limit."""
@@ -785,7 +806,7 @@ def folder_data(data_dir, code, question, budget=ask.BUDGET, max_passages=ask.MA
         left += len(chosen) - max_passages
         chosen = chosen[:max_passages]
     counts = status(data_dir, code)
-    return ask_passages.FolderData(tuple(chosen), left, counts.get("safety", 0), 0, counts.get("type", 0) + counts.get("picture", 0), bool(counts.get("stopped")))
+    return ask_passages.FolderData(tuple(chosen), left, counts.get("safety", 0), 0, counts.get("type", 0) + counts.get("picture", 0), bool(counts.get("stopped")), attachments=has_attachments(data_dir, code))
 
 
 class Indexer:
