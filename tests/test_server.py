@@ -1630,7 +1630,7 @@ class _Pipe:
             while b"\0" not in self.buf:
                 if resends and not self._stuck_check(method, params, session, began, min(self.SETUP_STUCK_AFTER, self.STUCK_AFTER), False):
                     resends -= 1
-                    os.write(self.w, raw_msg)             # the same id again: row 1753
+                    os.write(self.w, raw_msg)             # the same id again: row 1801
                     continue
                 self._stuck_check(method, params, session, began)
                 chunk = os.read(self.r, 1 << 16)
@@ -1694,7 +1694,7 @@ class _Pipe:
             raise RuntimeError(f"Chrome gave no answer to call {self.n} {method} (session {session!r}) in {self.CALL_DEADLINE:.0f} s, "
                                f"though bytes kept coming; last events {last}")
 
-    # Row 1753: on the macOS runners a fresh page sometimes never answered one of its first set-up calls (CI run 46049115841, shard 2/9: call 5
+    # Row 1801: on the macOS runners a fresh page sometimes never answered one of its first set-up calls (CI run 46049115841, shard 2/9: call 5
     # Page.enable of test_published_board_1533, call 5 Emulation.setDeviceMetricsOverride of test_use_cases_list; Chrome still running, no byte
     # buffered, load 38) and the file then sat the whole STUCK_AFTER (300 s). These set-up calls only switch a setting on, so asking
     # again with the SAME id is safe (Chrome answers one id once; a first answer that was only late is the one read). A set-up call that is silent
@@ -1854,7 +1854,7 @@ class PipeStuck(unittest.TestCase):
 
 
 class SetupCallsAskAgain(unittest.TestCase):
-    """Row 1753: a set-up call Chrome is silent on is asked again with the same id; any other call is not."""
+    """Row 1801: a set-up call Chrome is silent on is asked again with the same id; any other call is not."""
 
     def pipe(self, answer_on_send):
         r, w = os.pipe()
@@ -1892,6 +1892,23 @@ class SetupCallsAskAgain(unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             p.call("Page.enable", {}, "S1")
         self.assertIn("gave no answer", str(cm.exception))
+
+    def test_a_silent_setup_call_is_sent_again_at_most_twice(self):
+        """SETUP_RESENDS is 2: the call goes out 3 times in all (the first send and 2 more), and a third copy is never written."""
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        r, w = os.pipe()
+        sink_r, sink_w = os.pipe()
+        for fd in (r, w, sink_r, sink_w):
+            self.addCleanup(os.close, fd)
+        p = _Pipe(sink_w, r)
+        p.SETUP_STUCK_AFTER = 0.1
+        p.STUCK_AFTER = 0.6
+        self.assertEqual(p.SETUP_RESENDS, 2)
+        with self.assertRaises(RuntimeError):
+            p.call("Page.enable", {}, "S1")
+        sent = os.read(sink_r, 1 << 16)
+        self.assertEqual(sent.count(b"\0"), 3, sent)
 
     def test_another_call_is_not_sent_again(self):
         if os.name == "nt":
