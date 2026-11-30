@@ -16,7 +16,6 @@ SHORTCUT_BROKEN = "{label}'s shortcut is broken and no other {label} was found. 
 NOT_INSTALLED = "{label} is not installed on this computer. Install it with: {link}. Places clark looked: {places}."
 TOO_OLD = "Bring {label} up to date: {command}. This version of {label} does not have the flag {flag} that clark needs."
 TOO_OLD_PLAIN = "Bring {label} up to date: {command}. This version of {label} is too old or is missing a flag clark needs."
-EXPIRES = " It ran out on {date}."
 CLASSES = {"no_network": "offline", "slow": "slow", "limit": "refused", "busy": "refused", "no_answer": "refused", "cancelled": "refused"}
 NEXT = {"offline": "Check your internet connection, then press Check again.", "slow": "Wait a moment, then press Check again.", "refused": "Wait a moment, then press Check again. If it keeps happening, open Terminal, type claude and read what it says."}
 REQUEST_FAILED = "{label} is signed in but the small test request failed ({klass}). {next}"
@@ -39,7 +38,7 @@ def version_in(path):
     return m.group(0) if m else ""
 
 
-def offer(label, name, code, found, passed_over, places, expires="", missing_flag=""):
+def offer(label, name, code, found, passed_over, places, missing_flag=""):
     """The one reason and the one action for a check that ended with `code` (None for a pass) where `found` is the command used (or None) and `passed_over` is
     [(place, reason code)]. {"case", "class", "reason", "action": {"kind","label","text"} or None, "optional": {"kind","label","asks"} or None}."""
     broken = [place for place, why in passed_over if why == "dangling_link"]
@@ -60,7 +59,7 @@ def offer(label, name, code, found, passed_over, places, expires="", missing_fla
         return {**base, "case": "too_old", "reason": words, "action": {"kind": "copy", "label": "Copy the command", "text": UPDATE_COMMAND}}
     if code in SIGNED_OUT:
         if code == "expired":
-            words = f"Your {label} sign-in has run out." + (EXPIRES.format(date=expires) if expires else "") + " Sign in again in Terminal, then press Check again."
+            words = f"Your {label} sign-in has run out." + " Sign in again in Terminal, then press Check again."
         elif code == "wrong_kind":
             words = f"{label} is signed in in a way clark can't use. Sign in with your {label} subscription, then press Check again."
         else:

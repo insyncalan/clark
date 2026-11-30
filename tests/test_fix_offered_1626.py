@@ -46,7 +46,7 @@ class Fix(base.NativeProgram):
             "shortcut_broken": (fix_offered.offer(label, "claude", "not_installed", None, gone, ("~/.local/bin/claude",)), "copy"),
             "not_installed": (fix_offered.offer(label, "claude", "not_installed", None, [], ("~/.local/bin/claude", "/opt/homebrew/bin/claude")), "copy"),
             "too_old": (fix_offered.offer(label, "claude", "not_ready", None, [(HOME + "/.local/bin/claude", "flags_missing")], (), missing_flag="--safe-mode"), "copy"),
-            "signed_out": (fix_offered.offer(label, "claude", "expired", EXT.format(v="2.1.325"), [], (), expires="1 December 2026"), "check_again"),
+            "signed_out": (fix_offered.offer(label, "claude", "expired", EXT.format(v="2.1.325"), [], ()), "check_again"),
             "request_failed": (fix_offered.offer(label, "claude", "no_network", EXT.format(v="2.1.325"), [], ()), "check_again"),
         }
         seen = set()
@@ -62,7 +62,7 @@ class Fix(base.NativeProgram):
         self.assertIn("~/.local/bin/claude", cases["not_installed"][0]["reason"])
         self.assertIn("/opt/homebrew/bin/claude", cases["not_installed"][0]["reason"])
         self.assertEqual(cases["too_old"][0]["reason"], "Bring Claude up to date: claude update. This version of Claude does not have the flag --safe-mode that clark needs.")
-        self.assertIn("1 December 2026", cases["signed_out"][0]["reason"])
+        self.assertNotIn("ran out on", cases["signed_out"][0]["reason"])      # no date without a source (ruling 03:10)
         self.assertIn("(offline)", cases["request_failed"][0]["reason"])
         for code, klass in (("no_network", "offline"), ("slow", "slow"), ("limit", "refused"), ("no_answer", "refused")):
             self.assertEqual(fix_offered.offer(label, "claude", code, None, [], ())["class"], klass)
