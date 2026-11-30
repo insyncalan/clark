@@ -30,7 +30,7 @@ from test_use_cases_list import plant
 
 GREY = "rgb(102, 115, 145)"        # #667391, 4.74:1 on white
 NAMES = ["Use case", "Where it stands", "Status", "Owner", "Next steps", "Milestone"]
-HIDE_AT_900 = ["Milestone"]
+HIDE_AT_900 = ["Milestone"]   # Row 1203 AP2: Commitment is drawn at 900 too; it is on by default, between Status and Next steps, and is checked in test_use_cases_redesign_1203
 ROWS = '#usecases table.items tbody tr[data-uc]'
 
 STRUCT = """(() => {
@@ -141,8 +141,8 @@ class Redesign:
                 self.assertTrue(g["table"], "a table.items, as Work items")
                 self.assertEqual(g["oldList"], 0, "the old list (ul, its own column-name strip, li rows) is gone")
                 self.assertEqual(g["heads"], 1, "one column header row")
-                self.assertEqual([t[0] for t in g["th"][:6]], NAMES)
-                self.assertEqual(len(g["th"]), 7, "six columns and the eye cell that holds the Columns button")
+                self.assertEqual([t[0] for t in g["th"] if t[0] != "Commitment"][:6], NAMES)
+                self.assertEqual(len(g["th"]), 8, "Row 1203: six columns, Commitment (on by default) and the eye cell that holds the Columns button")
                 self.assertTrue(g["cols"], "the Columns button is in the last header cell")
                 self.assertEqual(g["h1"], "Use cases")
                 self.assertEqual(g["tabs"], [["All use cases", "4"], ["On the dashboard", "2"], ["Committed", "1"], ["At risk", "2"]])
@@ -161,10 +161,10 @@ class Redesign:
                             self.assertFalse(left[1], f"900: {hide} is not drawn")
                         else:
                             self.assertTrue(left[1], f"{hide} is drawn")
-                            self.assertAlmostEqual(left[0], g["th"][k][2], delta=1, msg=f"{hide}: the cell sits under its header")
+                            self.assertAlmostEqual(left[0], next(t for t in g["th"] if t[0] == hide)[2], delta=1, msg=f"{hide}: the cell sits under its header")
                 one = g["rows"][0]
                 self.assertEqual(one["title"], {r["ref"]: r for r in self.store.read("use_cases", "ABC")}["1.1"]["title"])
-                self.assertEqual(one["ref"], "UC 1.1 · Committed", "the grey line: the id, then the commitment")
+                self.assertEqual(one["ref"], "UC 1.1", "Row 1203: the Commitment column is on, so the grey line is the id only")
                 self.assertEqual(g["rows"][1]["ref"], "UC 1.2", "no commitment, no dot")
                 self.assertEqual(one["av"], "PD")
                 self.assertEqual(g["rows"][3]["av"], None, "no owner, no avatar")
@@ -231,14 +231,14 @@ class Redesign:
                 p.until("document.querySelectorAll('.cols-menu [role=menuitemcheckbox]').length > 0", "the chooser opened")
                 words = [m[0] for m in p.js(MENU)]
                 self.assertEqual(len(words), 9, "nine rows: " + repr(words))
-                self.assertEqual([w_.split(" ")[0] for w_ in words], ["Use", "Where", "Status", "Owner", "Next", "Milestone", "Commitment", "Release", "On"], "in the order of the columns, then the optional ones")
+                self.assertEqual([w_.split(" ")[0] for w_ in words], ["Use", "Where", "Status", "Owner", "Commitment", "Next", "Milestone", "Release", "On"], "in the order of the columns, then the optional ones")
                 for lab in ("Use case", "Status"):
                     m = next(m for m in p.js(MENU) if m[0].startswith(lab))
                     self.assertEqual((m[1], m[2]), ("true", "true"), lab + " is locked on")
-                for lab in ("Commitment", "Release", "On the dashboard"):
+                for lab in ("Release", "On the dashboard"):
                     m = next(m for m in p.js(MENU) if m[0].startswith(lab))
                     self.assertEqual(m[1], "false", lab + " is off to start")
-                for lab in ("Where it stands", "Owner", "Next steps", "Milestone"):
+                for lab in ("Where it stands", "Owner", "Next steps", "Milestone", "Commitment"):   # Row 1203 AP2: Commitment is on to start
                     m = next(m for m in p.js(MENU) if m[0].startswith(lab))
                     self.assertEqual((m[1], m[2]), ("true", None), lab + " is on and can be switched")
                 p.js("[...document.querySelectorAll('.cols-menu [role=menuitemcheckbox]')].find((b) => b.textContent.startsWith('Status')).click()")
@@ -249,24 +249,21 @@ class Redesign:
                 p.until("[...document.querySelectorAll('#usecases thead th')].some((t) => t.textContent.trim() === 'Owner' && t.getBoundingClientRect().width > 1)", "Owner back")
 
     def test_r3_commitment_replaces_the_commitment_text_in_the_grey_line(self):
+        """Row 1203 AP2: the column is on to start at 1400 and 900 (so the grey line is the id only); switched off it is gone and the grey line repeats the commitment."""
         for w in self.widths():
             with self.subTest(width=w), chrome() as cdp:
                 p = self.open_page(cdp, w)
                 grey = "(() => document.querySelector('#usecases tr[data-uc] .meta2').textContent)()"
-                self.assertEqual(p.js(grey), "UC 1.1 · Committed")
+                colq = "(() => { const t = [...document.querySelectorAll('#usecases thead th')].find((x) => x.textContent.trim() === 'Commitment'); const c = document.querySelector('#usecases tr[data-uc] td.c-cm'); return [!!t && t.getBoundingClientRect().width > 1, c && c.textContent.trim(), !!t && !!c && Math.round(c.getBoundingClientRect().left) === Math.round(t.getBoundingClientRect().left)]; })()"
+                self.assertEqual(p.js(colq), [True, "Committed", True], "the column shows the commitment, to start, at both widths")
+                self.assertEqual(p.js(grey), "UC 1.1", "and the grey line does not repeat it (owner: Commitment replaces the grey line)")
                 p.js("document.querySelector('#usecases button[aria-label=Columns]').click()")
                 p.until("document.querySelectorAll('.cols-menu [role=menuitemcheckbox]').length > 0", "the chooser opened")
                 p.js("[...document.querySelectorAll('.cols-menu [role=menuitemcheckbox]')].find((b) => b.textContent.startsWith('Commitment')).click()")
-                p.until("[...document.querySelectorAll('#usecases thead th')].some((t) => t.textContent.trim() === 'Commitment')", "the Commitment column is in the header")
-                col = p.js("(() => { const t = [...document.querySelectorAll('#usecases thead th')].find((x) => x.textContent.trim() === 'Commitment'); const c = document.querySelector('#usecases tr[data-uc] td.c-cm'); return [t.getBoundingClientRect().width > 1, c && c.textContent.trim(), c && Math.round(c.getBoundingClientRect().left) === Math.round(t.getBoundingClientRect().left)]; })()")
-                if w == 1400:
-                    self.assertEqual(col, [True, "Committed", True], "the column shows the commitment")
-                    self.assertEqual(p.js(grey), "UC 1.1", "and the grey line no longer repeats it (owner: Commitment replaces the grey line)")
-                else:
-                    self.assertFalse(col[0], "900: the Commitment column is not drawn")
-                    self.assertEqual(p.js(grey), "UC 1.1 · Committed", "900: so the grey line keeps the commitment")
+                p.until("![...document.querySelectorAll('#usecases thead th')].some((t) => t.textContent.trim() === 'Commitment' && t.getBoundingClientRect().width > 1)", "the Commitment column is switched off")
+                self.assertEqual(p.js(grey), "UC 1.1 · Committed", "switched off, the grey line keeps the commitment")
                 reload_to_new_page(p.js, "document.querySelectorAll('#usecases [data-uc]').length > 0")
-                self.assertEqual(p.js("[...document.querySelectorAll('#usecases thead th')].some((t) => t.textContent.trim() === 'Commitment')"), True, "saved for this table and project in this browser")
+                self.assertEqual(p.js("[...document.querySelectorAll('#usecases thead th')].some((t) => t.textContent.trim() === 'Commitment')"), False, "saved for this table and project in this browser")
 
     # R4 ---------------------------------------------------------------------------------------------------------------------------
     def test_r4_grouped_list_keeps_its_headings_and_the_new_columns(self):

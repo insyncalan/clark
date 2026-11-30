@@ -17,7 +17,7 @@ import { blink } from "../stores/motion.js";
 import { RecordContextMenu } from "./RecordContextMenu.jsx";
 import { readArchivedUseCase, getArchived } from "../api.js";
 import { cameBackFrom } from "../stores/useCaseFocus.js";
-import { listOf, ucFor, tidy, recalled, keep, narrowed, countWords, rowSay, groupsOf, groupLabel, refBox, ON_WORDS, OFF_WORDS, SORTS, GROUPS, RAG } from "../logic/useCasesList.js";
+import { listOf, ucFor, tidy, recalled, keep, narrowed, countWords, rowSay, groupsOf, groupLabel, refBox, stepsWord, ON_WORDS, OFF_WORDS, SORTS, GROUPS, RAG } from "../logic/useCasesList.js";
 import { commitWords } from "../logic/commitment.js";
 import { UseCaseDetail } from "../components/UseCaseDetail.jsx";
 import { UCEDIT, openAdd } from "./UseCasesEdit.jsx";
@@ -31,7 +31,6 @@ import { NewTile } from "../components/NewTile.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { groupIcon, sortIcon } from "../menuIcons.js";
 import { useColumns } from "./ColumnsMenu.jsx";
-import { narrowHeader as narrow } from "./narrowHeader.js";
 import { ownerOf } from "../workItems.js";
 import { CommitChip } from "../components/CommitChip.jsx";
 import { classicTheme } from "../components/Contents.jsx";
@@ -67,14 +66,14 @@ function setEye(r, rowsShown) {
 
 // Row 1325: a row is a table row as the Work items rows are: the use case (its name, then a grey line with the reference and the commitment), where it stands,
 // the status, the owner, the next steps with a progress bar, the milestone, the optional columns, and the eye. A use case the client does not see is `off`.
-// With the Commitment column drawn (not at 900 and narrower, where it is not) the grey line no longer repeats the commitment.
+// With the Commitment column drawn (at every width, Row 1203) the grey line no longer repeats the commitment.
 const COLS = { item: "Use case", where: "Where it stands", status: "Status", owner: "Owner", steps: "Next steps", ms: "Milestone", cm: "Commitment", rel: "Release", dash: "On the dashboard" };
 const closedPct = (r) => (r.total ? Math.round(((r.total - r.open) / r.total) * 100) : 0);
 
 function ClassicRow({ r, stop, shown, cols }) {
   const open = () => { returning = r.id; openUseCase(r.id); };
   const eyeWords = r.on ? ON_WORDS : OFF_WORDS;
-  const own = ownerOf(r.u.owner), cmCol = cols.includes("cm") && !narrow.value, ref = refBox(r.u.ref);
+  const own = ownerOf(r.u.owner), cmCol = cols.includes("cm"), ref = refBox(r.u.ref);
   const cell = {
     item: <td class="c-item" data-col="item">
       <span class="t"><button type="button" class="ucl-go uctitle" tabIndex={stop ? 0 : -1} aria-label={rowSay(r)} title={`Open ${r.name}`} onFocus={() => { current.value = r.id; }} onClick={open}>{r.name}</button></span>
@@ -83,7 +82,7 @@ function ClassicRow({ r, stop, shown, cols }) {
     where: <td class="c-where" data-col="where"><span class={`where ucl-head uchead${r.headline ? "" : " none"}`} title={r.headline}>{r.headline || "No headline yet"}</span></td>,
     status: <td class="c-status ucl-st" data-col="status"><span class={`pill ${RAG[r.status] || "n"}`} data-status>{r.status}</span></td>,
     owner: <td class="c-owner" data-col="owner">{own.initials ? <span class="own"><span class="av" aria-hidden="true" title={own.text}>{own.initials}</span><span class="on">{own.text}</span></span> : own.text ? <span class="muted">{own.text}</span> : <span class="muted">{"\u2014"}</span>}</td>,
-    steps: <td class="c-steps" data-col="steps"><span class={`stp ucl-steps ucsteps num${r.open ? " some" : ""}`} data-steps><StepsBadge n={r.open} /></span>
+    steps: <td class="c-steps" data-col="steps"><span class={`stp ucl-steps ucsteps num${r.open ? " some" : ""}`} data-steps>{stepsWord(r.open)}</span>
       <span class="prg" role="img" aria-label={`${r.total - r.open} of ${plural(r.total, "work item")} closed`}><i style={{ width: `${closedPct(r)}%` }}></i></span></td>,
     ms: <td class="c-ms" data-col="ms">{r.ms.length ? <span class="mslab" title={r.ms.map((m) => m.name).join(", ")}>{r.ms[0].name}{r.ms.length > 1 ? ` +${r.ms.length - 1}` : ""}</span> : <span class="muted">{"\u2014"}</span>}</td>,
     cm: <td class="c-cm" data-col="cm">{r.commitment || <span class="muted">{"\u2014"}</span>}</td>,
