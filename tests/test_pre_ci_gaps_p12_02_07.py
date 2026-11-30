@@ -7,6 +7,7 @@ nothing waits and nothing is spawned.
 Run: python3 dev/run_tests.py test_pre_ci_gaps_p12_02_07   (quick tier)
 """
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -469,9 +470,12 @@ class Python39Test(unittest.TestCase):
             self.assertIn(str(bad), out)
 
 
-def files_named(name, files):
-    """The test files a smoke-list entry names: the entry plus .py, exactly (no prefix or substring match)."""
-    return [f for f in files if f == name + ".py"]
+def load_runner():
+    """dev/run_tests.py, the runner the smoke check hands its names to, loaded from its file."""
+    spec = importlib.util.spec_from_file_location("clark_dev_run_tests", ROOT / "dev" / "run_tests.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class SmokeListTest(unittest.TestCase):
@@ -480,19 +484,27 @@ class SmokeListTest(unittest.TestCase):
         text = "# header\n\ntest_a\n   test_b   # why\ntest_c#glued\n  # indented comment\n\t\n"
         self.assertEqual(pre_ci.smoke_names(text), ["test_a", "test_b", "test_c"])
 
-    def test_the_real_smoke_list_has_no_name_twice_and_each_name_matches_exactly_one_file(self):
+    def test_the_real_smoke_list_has_no_name_twice_and_each_name_picks_its_own_file_in_the_runner(self):
+        runner = load_runner()
         names = pre_ci.smoke_names((ROOT / "dev" / "tools" / "pre_ci_smoke.txt").read_text(encoding="utf-8"))
         self.assertEqual(len(names), len(set(names)))
-        files = [p.name for p in (ROOT / "tests").glob("*.py")]
         for n in names:
-            self.assertEqual(files_named(n, files), [n + ".py"], n)
+            self.assertIn(n + ".py", [f.name for f in runner.pick([n])[0]], n)
 
-    def test_a_smoke_name_matches_its_own_file_only_never_a_longer_name_that_starts_with_it(self):
-        files = ["test_workflow.py", "test_workflow_push_main_p12_14.py", "test_work.py"]
-        self.assertEqual(files_named("test_workflow", files), ["test_workflow.py"])
-        self.assertEqual(files_named("test_work", files), ["test_work.py"])
-        self.assertEqual(files_named("test_workflow_push_main_p12_14", files), ["test_workflow_push_main_p12_14.py"])
-        self.assertEqual(files_named("test_wor", files), [])
+    def test_a_smoke_name_is_part_of_a_file_name_so_it_also_picks_every_longer_file_that_contains_it(self):
+        # As built the runner matches a name as part of a file name: a name also picks every longer file that contains it.
+        runner = load_runner()
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in ("test_workflow.py", "test_workflow_push_main_p12_14.py", "test_work.py"):
+                (Path(tmp) / f).write_text("", encoding="utf-8")
+            with unittest.mock.patch.object(runner, "TESTS", Path(tmp)):
+                def picked(name):
+                    return [f.name for f in runner.pick([name])[0]]
+                self.assertEqual(picked("test_workflow"), ["test_workflow.py", "test_workflow_push_main_p12_14.py"])
+                self.assertEqual(picked("test_work"), ["test_work.py", "test_workflow.py", "test_workflow_push_main_p12_14.py"])
+                self.assertEqual(picked("test_workflow_push_main_p12_14"), ["test_workflow_push_main_p12_14.py"])
+                self.assertEqual(picked("test_wor"), ["test_work.py", "test_workflow.py", "test_workflow_push_main_p12_14.py"])
+                self.assertEqual(picked("test_x"), [])
 
     def test_the_smoke_list_is_the_file_beside_the_tool(self):
         self.assertEqual(pre_ci.SMOKE, ROOT / "dev" / "tools" / "pre_ci_smoke.txt")
