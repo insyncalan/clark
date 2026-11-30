@@ -6,9 +6,13 @@ import json
 import re
 import shutil
 import subprocess
+import functools
+import http.server
+import threading
 import unittest
 
 from _paths import ROOT
+from test_server import CHROME
 
 EDIT = ROOT / "src" / "clark" / "page" / "src" / "edit"
 PANEL = (EDIT / "AskPanel.jsx").read_text(encoding="utf-8")
@@ -85,6 +89,26 @@ class TickedList(unittest.TestCase):
         self.assertEqual(late["got"], 0, "an answer that comes after the stop is dropped")
         self.assertIn("P.watch(", PANEL)
         self.assertRegex(PANEL, r"return \(\) => stop\(\);|return stop;")
+
+    @unittest.skipUnless(CHROME, "Chrome is needed")
+    def test_the_default_timers_work_in_a_real_browser(self):
+        """Row 1797: node lets a native timer be called as a method of a plain object, Chrome throws "Illegal invocation"; so the default timers run in Chrome."""
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(EDIT))
+        handler.log_message = lambda *a, **k: None
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            page = ("<!doctype html><body><pre id=r>none</pre><script type=module>import * as P from '/askProgress.js'; const r = document.getElementById('r');"
+                    "try { const stop = P.watch(async () => null, () => {}); stop(); r.textContent = 'ok'; } catch (e) { r.textContent = 'threw: ' + e.message; }</script>")
+            (EDIT / "_probe1797.html").write_text(page, encoding="utf-8")
+            try:
+                out = subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--virtual-time-budget=3000", "--dump-dom",
+                                      f"http://127.0.0.1:{srv.server_address[1]}/_probe1797.html"], capture_output=True, text=True, timeout=90).stdout
+            finally:
+                (EDIT / "_probe1797.html").unlink()
+        finally:
+            srv.shutdown()
+        self.assertIn('<pre id="r">ok</pre>', out, "watch with its default timers starts and stops in Chrome")
 
     def test_a_stage_under_a_second_is_ticked_at_once_and_never_shown_in_progress(self):
         r = node("""
