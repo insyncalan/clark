@@ -149,7 +149,7 @@ class PageNote(Card):
         box.mkdir()
         data.mkdir()
         (box / "plan.doc").write_bytes(_doc_make.doc(main="The state of the plan is on track\r"))
-        (box / "plan.md").write_text("The plan is in this note.")       # a read file, so the page shows the notes now as well
+        (box / "plan.md").write_text("The plan is in this note.", encoding="utf-8")       # a read file, so the page shows the notes now as well
         (box / "other.bin").write_bytes(b"\x89BIN")
         reach = ask_passages.reach
         with mock.patch.object(reach.platform, "system", return_value=reach.platform.MAC):          # the folder as a Mac sees it (as the folder tests do), read for real here, then handed to the page
