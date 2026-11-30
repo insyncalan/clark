@@ -41,7 +41,7 @@ export function stubAiClient(opts = {}) {
     live(request) {
       client.calls.push(request);
       if (opts.fail) return Promise.reject(new Error("canned failure"));
-      return Promise.resolve({ answer: opts.answer || "", count: (request.items || []).length });
+      return Promise.resolve({ answer: opts.answer || "", count: (request.items || []).length + (request.sections || []).length });
     },
     suggest(request, signal) {
       client.calls.push(request);
@@ -103,7 +103,7 @@ export function realAiClient({ token, fetchFn } = {}) {
       const onAbort = () => { ctl.abort(); send("POST", "/api/ai/stop", {}).catch(() => {}); };
       if (signal) signal.addEventListener("abort", onAbort, { once: true });
       try {
-        const r = await send("POST", "/api/ai/live", { project: request.project, text: request.text, items: request.items }, ctl.signal);
+        const r = await send("POST", "/api/ai/live", { project: request.project, text: request.text, items: request.items, ...(request.sections && request.sections.length ? { sections: request.sections } : {}) }, ctl.signal);
         const b = await r.json().catch(() => null);
         if (signal && signal.aborted) throw stopped();
         if (r.status === 200 && b && b.ok === true && typeof b.answer === "string" && Number.isInteger(b.count)) return { answer: b.answer, count: b.count };

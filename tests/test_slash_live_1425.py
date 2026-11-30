@@ -118,11 +118,16 @@ class Live(Base):
     PICK = "#slash-live-pick input[type=checkbox]"
     STATUS = "Live on {}, read only, nothing changed"
 
+    def page_sections(self, code):
+        """The report sections the page's data holds for project `code`: what the store has (none unless a test seeded some)."""
+        return [dict(r) for r in self.demo.store.read("report_sections", project=code)]
+
     def serve(self):
         """The real server on the demo store: the page's data holds the demo project's two work items, and project XYZ has one the picker must never show."""
         titles = {self.one: "Draft the cut-over plan", self.two: "Book the review room"}
-        data = {"ABC": {**DATA["ABC"], "actions": [{"id": i, "description": t} for i, t in titles.items()]},
-                "XYZ": {**DATA["ABC"], "project": {"code": "XYZ", "name": "Other"}, "actions": [{"id": "XYZ-A-001", "description": "Not for this project"}]}}
+        data = {"ABC": {**DATA["ABC"], "actions": [{"id": i, "description": t} for i, t in titles.items()], "report_sections": self.page_sections("ABC")},
+                "XYZ": {**DATA["ABC"], "project": {"code": "XYZ", "name": "Other"}, "actions": [{"id": "XYZ-A-001", "description": "Not for this project"}],
+                        "report_sections": self.page_sections("XYZ")}}
         folder = Path(tempfile.mkdtemp(prefix="clark-test-"))
         self.addCleanup(shutil.rmtree, folder, True)
         s = Running(data_for=lambda code, archived=None: data.get(code), page_html=lambda: page.page_html(tempfile.mkdtemp(), theme="prototype-2.0"))
@@ -137,7 +142,7 @@ class Live(Base):
         self.assertTrue(wait(lambda: js(expr), seconds), f"{what}: {expr}")
 
     def open_editor(self, cdp, s, width=1400, dark=False):
-        sid = navigate(cdp, s.port, "")
+        sid = self.sid = navigate(cdp, s.port, "")
         cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, sid)
         cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{s.port}{self.EDITOR}"}, sid)
         js = lambda e: cdp.js(e, sid)          # noqa: E731
