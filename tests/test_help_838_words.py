@@ -2,7 +2,7 @@
 the single-key switch, the profile circle menu and the published-file filters say what the Classic page does.
 
 Run: python3 dev/run_tests.py test_help_838_words
-Quick tier: reads files, starts no browser. The words are the ones Jarvis approved (11-30 11:02); the code facts are read from the page's
+Quick tier: reads files, starts no browser. The words are the ones the delivery lead approved (30-11 11:02); the code facts are read from the page's
 own source in the same test, so a command or a menu entry that moves makes it fail.
 """
 import re
