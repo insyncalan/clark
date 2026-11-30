@@ -9,8 +9,8 @@ export const READY = true;
 
 export const isEmpty = (section, d) => !!fromFile.value && !milestoneRows(d && d.milestones, todayIso(), true).length;
 
-export function View({ section }) {
-  return <MsBlock place={`sec-${section.id}`} section={section} />;
+export function View({ section, tools }) {
+  return <MsBlock place={`sec-${section.id}`} tools={tools} section={section} />;
 }
 
 export function Configure({ section, tools }) {
