@@ -4,7 +4,7 @@ Run: python3 dev/run_tests.py test_use_cases_redesign_1325_b
 Chrome required (fails, never skips). Light mode. Design and format only; the prototype's words and example data are test content.
   Milestone label: 13px, --muted #475577, one line, ellipsis (base.css .mslab).
   Columns menu: 280px wide at 1400, 260px at 900, right-aligned under its button (extra.css .cols-menu).
-  900 wide: Where 25%, Status 96px, Owner 88px (avatar only), Next steps 124px, Milestone / Commitment / Release / On the dashboard not drawn (extra.css media query).
+  900 wide: Where 25%, Status 96px, Owner 88px (avatar only), Next steps 124px, Milestone / Release / On the dashboard not drawn (Row 1203 AP2: Commitment is drawn at 900) (extra.css media query).
 Cards (no Theme) is pinned unchanged by test_use_cases_redesign_1325.CardsAsOnMain.
 """
 import unittest
@@ -39,7 +39,7 @@ class Slice:
         with chrome() as cdp:
             p = self.open_page(cdp, 900)
             g = p.js(READ)
-            self.assertEqual(g["gone"], [True, True, True, True], "Milestone, Commitment, Release, On the dashboard are not drawn")
+            self.assertEqual(g["gone"], [True, False, True, True], "Milestone, Release, On the dashboard are not drawn; Row 1203 AP2: Commitment is drawn")
             self.assertEqual((g["w"]["status"], g["w"]["owner"], g["w"]["steps"]), (96, 88, 124))
             self.assertAlmostEqual(g["whereShare"], 0.25, delta=0.01)
 

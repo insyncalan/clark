@@ -44,7 +44,7 @@ def contrast(fg, bg):
     return (hi + 0.05) / (lo + 0.05)
 
 
-READY_CLASSIC = "document.querySelectorAll('#usecases tr.ucr[data-uc]').length > 0 && !!document.querySelector('#usecases .meta2 .cm')"      # row 1325: Classic draws the table
+READY_CLASSIC = "document.querySelectorAll('#usecases tr.ucr[data-uc]').length > 0 && !!document.querySelector('#usecases td.c-cm')"      # rows 1325 and 1203: Classic draws the table (Commitment is a column now)
 READY_CARDS = "document.querySelectorAll('#usecases .ucl-row[data-uc]').length > 0 && !!document.querySelector('#usecases .ucl-st .cchip')"      # Cards: the list as it was
 
 

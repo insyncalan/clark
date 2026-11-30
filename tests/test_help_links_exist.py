@@ -64,6 +64,8 @@ elif "const GROUPS = [" in VIEWS_JSX:
     CARD_NAMES = {"Essentials": "Essentials", "Profile": "Profile", "ClientFolder": "Publishing", "Personal": "Personal", "ReviewDays": "Freshness", "GanttSetting": "Gantt", "Diagnostics": "Logs and diagnostics",
                   "Projects": "Projects", "Data": "Data", "Safety": "Backups", "Update": "Version and updates", "Brands": "Brands", "People": "People", "AskSettings": "Asking", "Quit": "Quit"}
     NAMES = {n for _, n, _ in ENTRIES} | set(CARD_NAMES.values()) | {k["title"] for k in context_cards()} | {"AI"}
+    # row 838: the Classic menu's page names (Views.jsx GROUPS_CLASSIC) are names Help may use too
+    NAMES |= set(re.findall(r'\["[a-z]+", "([^"]+)", \[', re.search(r"const GROUPS_CLASSIC = \[(.*?)\n\];", VIEWS_JSX, re.S).group(1)))
     HEADS = set(re.findall(r'\w+: "([\w-]+-h)"', re.search(r"const HEADS = \{(.*?)\};", VIEWS_JSX, re.S).group(1)))
     ANCHORS = {k["card"]: k["card"] for k in context_cards()}
 else:
