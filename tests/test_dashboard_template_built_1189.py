@@ -136,6 +136,18 @@ class UseCasesFromTemplate(unittest.TestCase):
         self.assertIn("Configure: usecases.Configure", idx)
         self.assertIn("BUILT_IN_EDITS", (PAGE / "edit" / "templates" / "index.js").read_text(encoding="utf-8"))
 
+    def test_use_cases_is_a_templates_entry_not_a_built_in(self):
+        """Row 1189 AP2 (C2): the use cases card is a TEMPLATES entry (type usecases, builtIn true, id built-in-usecases), not a BUILT_INS one;
+        list offers it only while the report has no usecases section."""
+        import shutil
+        import subprocess
+        script = (f'import * as T from {json.dumps((PAGE / "logic" / "templates.js").as_uri())}; const u = (a) => a.filter((x) => x.type === "usecases");'
+                  'console.log(JSON.stringify({t: u(T.TEMPLATES).map((x) => [x.id, x.builtIn]), b: u(T.BUILT_INS).length,'
+                  ' none: u(T.list({sections: []})).length, has: u(T.list({sections: [{id: "a", type: "usecases"}]})).length}));')
+        got = subprocess.run([shutil.which("node"), "--input-type=module", "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(json.loads(got.stdout), {"t": [["built-in-usecases", True]], "b": 0, "none": 1, "has": 0})
+
 
 class MilestonesFromTemplate(unittest.TestCase):
     def test_milestones_comes_from_a_library_template(self):
