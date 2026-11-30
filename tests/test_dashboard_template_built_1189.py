@@ -16,7 +16,7 @@ import json
 import re
 import unittest
 
-from _paths import ROOT   # noqa: F401
+from _paths import ROOT, SRC   # noqa: F401
 
 import _demo as _d
 import _publish_fixture as fx
@@ -91,6 +91,60 @@ class PublishedFileMatchesTheView(unittest.TestCase):
         self.assertEqual([u["id"] for u in block["data"]["use_cases"]], ["PUB-U-001"])
         self.assertEqual(block["data"]["milestones"], json.loads(json.dumps(pub["data"]["milestones"])))
         self.assertEqual(block["data"]["use_cases"], json.loads(json.dumps(pub["data"]["use_cases"])))
+
+
+PAGE = SRC / "clark" / "page" / "src"
+
+
+def jsx(name):
+    return (PAGE / "components" / name).read_text(encoding="utf-8")
+
+
+def templates_entry(entry_id, store_type):
+    text = (PAGE / "logic" / "templates.js").read_text(encoding="utf-8")
+    block = text[text.index("export const TEMPLATES"):text.index("export const LATER")]
+    return re.search(r'\{ id: "%s",[^\n]*?type: "%s"' % (entry_id, store_type), block)
+
+
+class SupportingDocumentsFromTemplate(unittest.TestCase):
+    def test_supporting_documents_comes_from_the_documents_and_links_template(self):
+        """Row 1189 AP6: Section.jsx has no `docs` branch; the old docs section is drawn only by LegacySection.jsx; the library
+        holds the Files and links template whose store type is doclinks."""
+        self.assertIsNotNone(templates_entry("docs-links", "doclinks"))
+        self.assertEqual(re.findall(r'section\.type === "docs"', jsx("Section.jsx")), [])
+        self.assertEqual(len(re.findall(r'section\.type === "docs"', jsx("LegacySection.jsx"))), 1)
+
+
+class AtAGlanceFromTemplate(unittest.TestCase):
+    def test_at_a_glance_comes_from_the_glance_template(self):
+        """Row 1189 AP4: Section.jsx has no `glance` branch; the old glance section is drawn only by LegacySection.jsx; the library
+        holds glance-template whose store type is glancetemplate."""
+        self.assertIsNotNone(templates_entry("glance-template", "glancetemplate"))
+        self.assertEqual(re.findall(r'section\.type === "glance"', jsx("Section.jsx")), [])
+        self.assertEqual(len(re.findall(r'section\.type === "glance"', jsx("LegacySection.jsx"))), 1)
+
+
+class LegacyModuleIsTheOnlyDrawer(unittest.TestCase):
+    def test_legacy_section_is_the_only_file_that_draws_old_glance_and_docs(self):
+        """Row 1189 R1 (legacy module): no other component draws a saved old glance or docs section, and Section.jsx calls the
+        legacy module for them."""
+        import glob
+        import os
+        for f in sorted(glob.glob(str(PAGE / "components" / "*.jsx"))):
+            n = os.path.basename(f)
+            if n in ("LegacySection.jsx", "Dashboard.jsx"):
+                continue
+            self.assertEqual(re.findall(r'\.type === "(?:glance|docs)"', open(f, encoding="utf-8").read()), [], n)
+        sec = jsx("Section.jsx")
+        self.assertIn('import { LegacySection, isLegacy } from "./LegacySection.jsx"', sec)
+        self.assertIn("<LegacySection ", sec)
+        leg = jsx("LegacySection.jsx")
+        self.assertIn('new Set(["glance", "docs"])', leg)
+        self.assertIn("<Glance ", leg)
+        self.assertIn("<Documents />", leg)
+        self.assertIn("<tools.DocumentsEdit ", leg)
+        self.assertNotIn("<Glance ", sec)
+        self.assertNotIn("<Documents ", sec)
 
 
 if __name__ == "__main__":
