@@ -3601,6 +3601,7 @@ edge	test_feedback_tag_browser_1298.FeedbackTagBrowser.test_approved_words_exact
 basic	test_feedback_tag_node.Where.test_shown_in_every_settings_page	-
 basic	test_feedback_tag_node.Where.test_shown_in_help	-
 edge	test_feedback_tag_node.Words.test_email_text_has_kind_words_then_exactly_the_lines	-
+edge	test_feedback_tag_node.Words.test_page_words_first_page_is_projects_overview	-
 break	test_feedback_tag_node.Words.test_macos_alone_when_the_call_failed_or_has_no_system_line	-
 edge	test_feedback_tag_node.Killers.test_too_long_gives_no_link_and_words	-
 basic	test_filter_line.Fields.test_each_field	-
