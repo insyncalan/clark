@@ -23,7 +23,7 @@ MAX_ENTRIES = 2000                        # directory entries of one file (a mai
 MAX_STREAM = 1024 * 1024
 MAX_TEXT_STREAMS = 400                    # streams read from one file
 SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
-FREE, END, FATSECT, DIFSECT = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD, 0xFFFFFFFC
+FREE, END = 0xFFFFFFFF, 0xFFFFFFFE
 _NOT_TEXT = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
 _FILETIME_EPOCH = datetime.datetime(1601, 1, 1)
 
@@ -50,7 +50,7 @@ class _Ole:
             raise MsgRefused("odd sector size")
         self.data, self.ss, self.mini_ss = data, 1 << sector_shift, 1 << mini_shift
         n_fat, dir_start, _t, self.cutoff, mini_start, n_mini, difat_start, n_difat = struct.unpack_from("<IIIIIIII", data, 44)
-        self.n_sectors = max(0, (len(data) - 512) // self.ss)
+        self.n_sectors = max(0, (len(data) - self.ss) // self.ss)          # the header takes the first sector's room: 512 bytes in version 3, 4096 in version 4
         if self.cutoff != 4096 or n_fat == 0 or n_fat > self.n_sectors or n_mini > self.n_sectors or n_difat > self.n_sectors:
             raise MsgRefused("odd sizes")
         fat_sectors = [x for x in struct.unpack_from("<109I", data, 76) if x != FREE][:n_fat]
@@ -77,14 +77,14 @@ class _Ole:
         self.minifat = []
         if mini_start not in (END, FREE) and n_mini:
             raw = self._chain(mini_start, n_mini * self.ss)
-            self.minifat = list(struct.unpack(f"<{len(raw) // 4}I", raw[: len(raw) // 4 * 4]))
+            self.minifat = list(struct.unpack(f"<{len(raw) // 4}I", raw))
             self.mini_stream = self._chain(root.start, root.size) if root.size and root.start not in (END, FREE) else b""
         self.read_count = 0
 
     def _sector(self, n):
         if n >= self.n_sectors:
             raise MsgRefused("sector past the end")
-        at = 512 + n * self.ss
+        at = (n + 1) * self.ss
         got = self.data[at: at + self.ss]
         if len(got) != self.ss:
             raise MsgRefused("sector cut")

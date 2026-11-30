@@ -1,7 +1,7 @@
 """Row 1722: a writer for small made-up Outlook .msg files (an OLE compound file, version 3, 512-byte sectors), for the reader tests. Made-up data only."""
 import struct
 
-FREE, END, FATSECT = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD
+FREE, END, FATSECT, DIFSECT = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD, 0xFFFFFFFC
 SIG = bytes.fromhex("D0CF11E0A1B11AE1")
 
 
@@ -53,65 +53,92 @@ def mail(subject="Plan review", body="zqmsgbody the plan is on track", sender=("
     return root
 
 
-def build(tree):
-    """Write the OLE compound file for `tree` (a root storage as a dict)."""
-    entries = []                                     # [name, type, data|None, child, right]
+def build(tree, shift=9, mini_shift=6, pad=b"\x00", header_fats=109, per_block=None, difat_tail=False, dir_entries=0, balanced=False, cutoff=4096):
+    """Write the OLE compound file for `tree` (a root storage as a dict). Defaults make a version 3 file (512-byte sectors, 64-byte mini sectors).
+    shift 12 makes a version 4 file (4096-byte sectors, the header sector is 4096 bytes too). `pad` fills the unused end of a stream's last
+    sector. `header_fats` FAT sectors are named in the header, the rest in DIFAT blocks of `per_block` entries (at the tail of the block when
+    `difat_tail`). `dir_entries` pads the directory with unused entries to that count. `balanced` links siblings as a search tree (left and right)."""
+    ss, mss, epf = 1 << shift, 1 << mini_shift, (1 << shift) // 4
+    entries = []                                     # [name, type, data|None, child, right, left]
 
     def add(name, kind, data):
-        entries.append([name, kind, data, FREE, FREE])
+        entries.append([name, kind, data, FREE, FREE, FREE])
         return len(entries) - 1
+
+    def link(ids):
+        """The root of a search tree over `ids` (the middle one on top), its left and right set."""
+        if not ids:
+            return FREE
+        mid = len(ids) // 2
+        entries[ids[mid]][5], entries[ids[mid]][4] = link(ids[:mid]), link(ids[mid + 1:])
+        return ids[mid]
 
     def walk(me, kids):
         ids = [add(n, 1 if isinstance(v, dict) else 2, None if isinstance(v, dict) else v) for n, v in kids.items()]
-        for a, b in zip(ids, ids[1:]):
-            entries[a][4] = b
-        if ids:
-            entries[me][3] = ids[0]
+        if balanced:
+            entries[me][3] = link(ids)
+        else:
+            for a, b in zip(ids, ids[1:]):
+                entries[a][4] = b
+            if ids:
+                entries[me][3] = ids[0]
         for i, (n, v) in zip(ids, kids.items()):
             if isinstance(v, dict):
                 walk(i, v)
     walk(add("Root Entry", 5, None), tree)
     sectors, fat = [], []                            # sector data, FAT entries (by sector)
 
-    def alloc(data):
-        count = max(1, -(-len(data) // 512)) if data else 0
+    def alloc(data, fill=b"\x00"):
+        count = max(1, -(-len(data) // ss)) if data else 0
         first = len(sectors)
         for k in range(count):
-            sectors.append(data[k * 512:(k + 1) * 512].ljust(512, b"\x00"))
+            sectors.append(data[k * ss:(k + 1) * ss].ljust(ss, fill))
             fat.append(first + k + 1 if k + 1 < count else END)
         return first if count else END
     mini, minifat, starts = b"", [], {}
     for i, e in enumerate(entries):
         if e[1] == 2 and e[2] is not None:
-            if len(e[2]) < 4096:
+            if len(e[2]) < cutoff:
                 starts[i] = len(minifat) if e[2] else END
-                n = -(-len(e[2]) // 64)
+                n = -(-len(e[2]) // mss)
                 for k in range(n):
                     minifat.append(len(minifat) + 1 if k + 1 < n else END)
-                mini += e[2].ljust(n * 64, b"\x00")
+                mini += e[2].ljust(n * mss, pad)
             else:
-                starts[i] = alloc(e[2])
+                starts[i] = alloc(e[2], pad)
     mini_start = alloc(mini)
     mf = b"".join(struct.pack("<I", x) for x in minifat)
     minifat_start = alloc(mf)
     dirdata = b""
-    for i, (name, kind, data, child, right) in enumerate(entries):
+    for i, (name, kind, data, child, right, left) in enumerate(entries):
         raw = name.encode("utf-16-le")
         size = len(mini) if kind == 5 else len(data) if data is not None else 0
         start = mini_start if kind == 5 else starts.get(i, END)
-        dirdata += (raw.ljust(64, b"\x00") + struct.pack("<HBBIII", len(raw) + 2, kind, 1, FREE, right, child)
+        dirdata += (raw.ljust(64, b"\x00") + struct.pack("<HBBIII", len(raw) + 2, kind, 1, left, right, child)
                     + b"\x00" * 36 + struct.pack("<IQ", start, size))      # clsid 16, state 4, times 16, then start sector and size
-    dir_start = alloc(dirdata)
-    n_fat = 1
-    while len(fat) + n_fat > n_fat * 128:
+    dir_start = alloc(dirdata.ljust(dir_entries * 128, b"\x00"))
+    per_block = per_block or epf - 1
+    n_data, n_fat = len(sectors), 1
+    while True:
+        extra = max(0, n_fat - header_fats)
+        n_difat = -(-extra // per_block)
+        if n_data + n_fat + n_difat <= n_fat * epf:
+            break
         n_fat += 1
-    fat_start = len(sectors)
-    fat += [FATSECT] * n_fat
-    fat += [FREE] * (n_fat * 128 - len(fat))
+    fat_ids = [n_data + k for k in range(n_fat)]
+    difat_ids = [n_data + n_fat + k for k in range(n_difat)]
+    fat += [FATSECT] * n_fat + [DIFSECT] * n_difat
+    fat += [FREE] * (n_fat * epf - len(fat))
     for k in range(n_fat):
-        sectors.append(b"".join(struct.pack("<I", x) for x in fat[k * 128:(k + 1) * 128]))
-    difat = [fat_start + k for k in range(n_fat)] + [FREE] * (109 - n_fat)
-    header = (SIG + b"\x00" * 16 + struct.pack("<HHHHH", 0x3E, 3, 0xFFFE, 9, 6) + b"\x00" * 6
-              + struct.pack("<IIIIIIIII", 0, n_fat, dir_start, 0, 4096, minifat_start if minifat else END, -(-len(mf) // 512) if mf else 0, END, 0)
+        sectors.append(b"".join(struct.pack("<I", x) for x in fat[k * epf:(k + 1) * epf]))
+    rest = fat_ids[header_fats:]
+    for k in range(n_difat):
+        chunk = rest[k * per_block:(k + 1) * per_block]
+        slots = [FREE] * (epf - 1 - len(chunk)) + chunk if difat_tail else chunk + [FREE] * (epf - 1 - len(chunk))
+        sectors.append(b"".join(struct.pack("<I", x) for x in slots + [difat_ids[k + 1] if k + 1 < n_difat else END]))
+    difat = (fat_ids[:header_fats] + [FREE] * 109)[:109]
+    header = (SIG + b"\x00" * 16 + struct.pack("<HHHHH", 0x3E, 4 if shift == 12 else 3, 0xFFFE, shift, mini_shift) + b"\x00" * 6
+              + struct.pack("<IIIIIIIII", 0, n_fat, dir_start, 0, cutoff, minifat_start if minifat else END, -(-len(mf) // ss) if mf else 0,
+                            difat_ids[0] if difat_ids else END, n_difat)
               + b"".join(struct.pack("<I", x) for x in difat))
-    return header.ljust(512, b"\x00") + b"".join(sectors)
+    return header.ljust(max(512, ss), b"\x00") + b"".join(sectors)
