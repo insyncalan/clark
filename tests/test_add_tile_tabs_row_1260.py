@@ -53,10 +53,13 @@ class AddTile(Base):
         for width in (1400, 900):
             with self.subTest(width=width), chrome() as cdp:
                 sid = self.visit(cdp, width=width, hash_="#usecases&p=ABC", wait_for="#usecases")
-                got = self.probe(cdp, sid, "#usecases " + ROW, "ucAddPage")
-                self.assertFalse(got["inRow"], got)
+                self.assertFalse(self.probe(cdp, sid, "#usecases " + ROW, "ucAddPage")["inRow"], "not in the tab line")
+                got = self.probe(cdp, sid, "#usecases .head", "ucAddPage")     # far right of the heading row (the two asserts the tab-line version had)
+                self.assertTrue(got["inRow"], got)
                 self.assertTrue(got["inHead"], "row 1203 part B (AP5): the Use cases + is in the heading row, not the tab line: %s" % got)
                 self.assertEqual(got["dashed"], "dashed", "Row 1316 ruling 19-11: the Use cases + is dashed in Classic")
+                self.assertTrue(got["farRight"], got)
+                self.assertLessEqual(got["right"], 2, got)
                 self.assertEqual(got["label"], "Add use case")
 
     def test_milestones_has_no_tile_in_a_tabs_row(self):
