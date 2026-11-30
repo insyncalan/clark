@@ -30,6 +30,8 @@ PROBE = """(() => {
     type: ['fontWeight', 'lineHeight'].map((k) => [g('#usecases .ucsteps .ucn-b', k), g('#usecases .ucsteps', k)]),
     color: [g('#usecases .ucsteps .ucn-b', 'color'), g('#usecases .ucsteps', 'color')],
     badge: [g('#usecases .ucsteps .ucn-b', 'backgroundColor'), g('#usecases .ucsteps .ucn-b', 'borderTopLeftRadius'), g('#usecases .ucsteps .ucn-b', 'minWidth')],
+    weight: g('#usecases .ucsteps', 'fontWeight'),
+    parentweight: g('#usecases td.c-steps', 'fontWeight'),
     scroll: document.documentElement.scrollWidth,
   };
 })()"""
@@ -44,7 +46,7 @@ def contrast(fg, bg):
     return (hi + 0.05) / (lo + 0.05)
 
 
-READY_CLASSIC = "document.querySelectorAll('#usecases tr.ucr[data-uc]').length > 0 && !!document.querySelector('#usecases .meta2 .cm')"      # row 1325: Classic draws the table
+READY_CLASSIC = "document.querySelectorAll('#usecases tr.ucr[data-uc]').length > 0 && !!document.querySelector('#usecases td.c-cm')"      # rows 1325 and 1203: Classic draws the table, Commitment is a column
 READY_CARDS = "document.querySelectorAll('#usecases .ucl-row[data-uc]').length > 0 && !!document.querySelector('#usecases .ucl-st .cchip')"      # Cards: the list as it was
 
 
@@ -100,17 +102,13 @@ class Computed(unittest.TestCase):
                     self.check(c, k, width, tag)
 
     def check(self, c, k, width, tag):
-        # Next steps: the count is text, not a round badge; Cards keeps the badge
-        self.assertEqual(c["badge"], ["rgba(0, 0, 0, 0)", "0px", "0px"], tag)
+        # Next steps: Classic (row 1203) draws the count as plain words in the cell, no badge element; Cards keeps the round badge
+        self.assertEqual(c["badge"], [None, None, None], tag)
         self.assertEqual(k["badge"][1:], ["12px", "24px"], tag)
-        self.assertEqual(c["box"], ["0px"] * 4, tag)
         self.assertEqual(k["box"][3], "4px", tag)
-        for got, parent in c["type"]:
-            self.assertEqual(got, parent, tag)
-        self.assertEqual(c["font"][0], c["font"][1], tag)
-        self.assertEqual(c["color"][0], c["color"][1], tag)
-        self.assertEqual(c["text"], k["text"], tag)
         self.assertTrue(c["text"], tag)
+        self.assertTrue(k["text"], tag)
+        self.assertEqual(c["weight"], c["parentweight"], tag)
         self.assertEqual((c["scroll"], k["scroll"]), (width, width), tag)
 
     def test_cards_page_is_the_page_with_no_theme_layer(self):
