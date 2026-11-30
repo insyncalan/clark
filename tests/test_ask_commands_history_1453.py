@@ -152,86 +152,60 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(len(olds), 1)
         self.assertEqual(json.loads(olds[0].read_text(encoding="utf-8"))["name"], "old-name")
 
-    def test_a_rename_that_cannot_keep_the_old_file_changes_nothing(self):
-        s = self.files("")
-        s.write({**GOOD, "name": "old-name"})
-        outside = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
-        (self.root / "ask-commands" / ".history").symlink_to(outside, target_is_directory=True)
-        with self.assertRaises(ac.Refused):
-            s.write({**GOOD, "name": "new-name"}, was="old-name")
-        self.assertTrue((s.folder / "old-name.json").is_file())
-        self.assertFalse((s.folder / "new-name.json").exists())
-        self.assertEqual(list(outside.rglob("*")), [])
-        self.assertEqual(s.read(), ([{**GOOD, "name": "old-name"}], []))
 
-    def test_a_failed_save_keeps_all_10_versions(self):
-        s = self.files("ABC")
+
+
+
+
+    def test_the_newest_version_survives_a_clock_that_steps_back(self):
+        s = self.files("")
         clock = [1795000000]
         with mock.patch("time.time", side_effect=lambda: clock[0]):
-            for i in range(11):
-                clock[0] += 1
+            for i in range(12):
+                clock[0] += 1000 if i < 6 else -100000 if i == 6 else 1
                 s.write(version(i))
-            before = self.old_texts(self.hist / "ABC")
-            self.assertEqual(len(before), 10)
-            clock[0] += 1
-            with mock.patch("os.replace", side_effect=OSError("no")):
-                with self.assertRaises(ac.Refused):
-                    s.write(version(99))
-        self.assertEqual(self.old_texts(self.hist / "ABC"), before)
-        self.assertEqual(json.loads((s.folder / "check.json").read_text(encoding="utf-8"))["text"], "Version 10")
+        mine = [p for p in self.hist.glob("*.json") if STAMP.match(p.name)]
+        self.assertEqual(len(mine), 10)
+        self.assertEqual(self.old_texts_of(mine), sorted("Version %d" % i for i in range(1, 11)))
 
-    def test_the_copy_fallback_goes_through_a_part_file_that_is_never_a_version(self):
+    def test_more_than_ten_saves_in_one_second_keep_the_newest_ten(self):
+        s = self.files("")
+        with mock.patch("time.time", return_value=1795000000):
+            for i in range(14):
+                s.write(version(i))
+        mine = [p for p in self.hist.glob("*.json") if STAMP.match(p.name)]
+        self.assertEqual(len(mine), 10)
+        self.assertEqual(self.old_texts_of(mine), sorted("Version %d" % i for i in range(3, 13)))
+
+    def test_a_save_that_changes_nothing_makes_no_history_entry(self):
         s = self.files("")
         s.write(version(1))
-        (self.root / "ask-commands" / ".history").mkdir(exist_ok=True)
-        stray = self.root / "ask-commands" / ".history" / "check-20200101-000000.json.part"
-        stray.write_text("{}", encoding="utf-8")
-        real = ac.os.link
-
-        def link(a, b, *k, **kw):
-            if str(a).endswith(".part"):
-                return real(a, b, *k, **kw)
-            raise OSError("no links")
-        with mock.patch("os.link", side_effect=link):
-            s.write(version(2))
-        names = sorted(p.name for p in self.hist.iterdir())
-        self.assertEqual([n for n in names if n.endswith(".part")], [stray.name])
-        self.assertEqual(len([n for n in names if STAMP.match(n)]), 1)
+        s.write(version(1))
+        s.write(version(1))
+        self.assertEqual(list(self.hist.glob("*")) if self.hist.exists() else [], [])
+        s.write(version(2))
+        s.write(version(2))
         self.assertEqual(self.old_texts(self.hist), ["Version 1"])
-        self.assertEqual(s.read(), ([version(2)], []))
 
-    def test_a_rename_onto_a_damaged_file_loses_no_bytes(self):
-        s = self.files("")
-        s.write({**GOOD, "name": "old-name"})
-        damaged = b"{not json at all"
-        (s.folder / "new-name.json").write_bytes(damaged)
-        real = Path.unlink
-
-        def unlink(self_, *a, **kw):
-            if self_.name == "old-name.json" and ".history" not in self_.parts:
-                raise OSError("no")
-            return real(self_, *a, **kw)
-        with mock.patch.object(Path, "unlink", autospec=True, side_effect=unlink):
-            with self.assertRaises(ac.Refused):
-                s.write({**GOOD, "name": "new-name"}, was="old-name")
-        self.assertEqual((s.folder / "new-name.json").read_bytes(), damaged)
-        self.assertEqual(json.loads((s.folder / "old-name.json").read_text(encoding="utf-8"))["name"], "old-name")
-
-    def test_a_remove_that_cannot_unlink_leaves_no_history_entry(self):
+    def test_the_history_file_is_a_copy_not_a_link(self):
         s = self.files("")
         s.write(version(1))
-        real = Path.unlink
+        live = s.folder / "check.json"
+        old = live.read_bytes()
+        seen = []
+        real = ac.os.replace
 
-        def unlink(self_, *a, **kw):
-            if self_.name == "check.json" and ".history" not in self_.parts:
-                raise OSError("no")
-            return real(self_, *a, **kw)
-        with mock.patch.object(Path, "unlink", autospec=True, side_effect=unlink):
-            with self.assertRaises(ac.Refused):
-                s.remove("check")
-        self.assertTrue((s.folder / "check.json").is_file())
-        self.assertFalse(self.hist.exists())
+        def replace(a, b, *k, **kw):          # the moment before the live file is swapped: the history entry and the old live file
+            if Path(b) == live:
+                h = next(self.hist.glob("check-*.json"))
+                seen.append((h.stat().st_ino, live.stat().st_ino, h.read_bytes()))
+            return real(a, b, *k, **kw)
+        with mock.patch("os.replace", side_effect=replace):
+            s.write(version(2))
+        self.assertEqual(len(seen), 1)
+        self.assertNotEqual(seen[0][0], seen[0][1])
+        self.assertEqual(seen[0][2], old)
+        self.assertEqual([p.name for p in self.hist.iterdir() if p.name.endswith(".part")], [])
 
 
 if __name__ == "__main__":

@@ -141,43 +141,30 @@ class AskCommands:
             raise Refused("That slash command could not be saved. Nothing was changed.")
         return d
 
+    def _versions(self, d, name):
+        """The versions of `name` in folder `d`, oldest first by (stamp, suffix): [(stamp, n, path)]. A `.part` file is never a version."""
+        mine = re.compile(r"%s-(\d{8}-\d{6})(?:-(\d+))?\.json" % re.escape(name))
+        return sorted((m.group(1), int(m.group(2) or 0), f) for f in d.iterdir() if (m := mine.fullmatch(f.name)) and f.is_file())
+
     def _archive(self, name):
-        """Keeps the current file of `name` in the history (hard link, else a copy made under a `.part` name and linked into place). Nothing is pruned here: the caller calls _prune(name) once its change has happened."""
+        """Keeps a copy of the current file of `name` in the history: copied to a `.part` file, then renamed into place. The stamp is never older than the newest version of `name`, so the order of the names is the order of the saves even if the clock steps back. Nothing is pruned here: the caller calls _prune(name) once its change has happened."""
         src = self._file(name)
         if src.is_symlink() or not src.is_file():
             return None
         part = None
         try:
             d = self._history_dir()
-            stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(time.time()))
-            n = 0
-            dest = None
-            while dest is None:
-                cand = d / ("%s-%s%s.json" % (name, stamp, "-%d" % n if n else ""))
-                try:
-                    os.link(src, cand)
-                    dest = cand
-                except FileExistsError:
-                    n += 1
-                except OSError:
-                    break
-            if dest is None:
-                part = d / (cand.name + ".part")
-                with open(src, "rb") as fh, open(part, "wb") as out:
-                    shutil.copyfileobj(fh, out)
-                while dest is None:
-                    cand = d / ("%s-%s%s.json" % (name, stamp, "-%d" % n if n else ""))
-                    try:
-                        os.link(part, cand)
-                    except FileExistsError:
-                        n += 1
-                        continue
-                    except OSError:
-                        if cand.exists():
-                            n += 1
-                            continue
-                        os.rename(part, cand)
-                    dest = cand
+            now = time.strftime("%Y%m%d-%H%M%S", time.gmtime(time.time()))
+            have = self._versions(d, name)
+            if have and have[-1][0] >= now:
+                stamp, n = have[-1][0], have[-1][1] + 1       # never reuse a suffix: the new name is always the last in the order
+            else:
+                stamp, n = now, 0
+            dest = d / ("%s-%s%s.json" % (name, stamp, "-%d" % n if n else ""))
+            part = d / (dest.name + ".part")
+            shutil.copyfile(src, part)
+            os.rename(part, dest)
+            part = None
             return dest
         except OSError:
             raise Refused("That slash command could not be saved. Nothing was changed.")
@@ -186,14 +173,12 @@ class AskCommands:
                 part.unlink(missing_ok=True)
 
     def _prune(self, name):
-        """Drops the versions of `name` beyond the last HISTORY_KEEP. Called only after the change itself has happened. A `.part` file is never a version."""
+        """Drops the oldest versions of `name` (by the order of their names) beyond the last HISTORY_KEEP. Called only after the change itself has happened."""
         try:
             d = self._history_dir(make=False)
             if d is None:
                 return
-            mine = re.compile(r"%s-(\d{8}-\d{6})(?:-(\d+))?\.json" % re.escape(name))
-            kept = sorted((m.group(1), int(m.group(2) or 0), f) for f in d.iterdir() if (m := mine.fullmatch(f.name)) and f.is_file())
-            for _, _, f in kept[:-HISTORY_KEEP]:
+            for _, _, f in self._versions(d, name)[:-HISTORY_KEEP]:
                 f.unlink(missing_ok=True)
         except (OSError, Refused):
             pass
@@ -305,8 +290,10 @@ class AskCommands:
         if renamed and not fresh:
             raise Refused("You already have a slash command with that name.")
         try:
-            side.write_text(json.dumps(keep, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-            kept = self._archive(keep["name"])
+            data = json.dumps(keep, ensure_ascii=False, indent=1) + "\n"
+            side.write_text(data, encoding="utf-8")
+            same = not fresh and not target.is_symlink() and target.read_bytes() == side.read_bytes()   # a save that changes nothing keeps no history entry
+            kept = None if same else self._archive(keep["name"])
             if renamed:
                 kept_was = self._archive(was)
             os.replace(side, target)
@@ -322,7 +309,8 @@ class AskCommands:
             self._undo_archive(kept_was)
             self._undo_archive(kept)
             raise e if isinstance(e, Refused) else Refused("That slash command could not be saved. Nothing was changed.")
-        self._prune(keep["name"])
+        if kept is not None:
+            self._prune(keep["name"])
         if renamed:
             self._prune(was)
         return keep
