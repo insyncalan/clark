@@ -270,7 +270,7 @@ function UseCasesList() {
     const r = reorderViews(views, ids);
     if (r.ok) { saveViews(r.views); setTold(`Moved to place ${j + 1} of ${ids.length}.`); focusTab(id); }
   };
-  const tabItems = [{ id: "rename", name: "Rename view", icon: "pencil" }, ...(views.length > 1 ? [{ id: "move", name: "Move view", icon: "move" }] : []),
+  const tabItems = [...(classicTheme() ? [{ id: "new", name: "Save as new", icon: "plus" }] : []), { id: "rename", name: "Rename view", icon: "pencil" }, ...(views.length > 1 ? [{ id: "move", name: "Move view", icon: "move" }] : []),
     { id: "duplicate", name: "Duplicate view", icon: "copy" }, { id: "delete", name: "Delete view", icon: "trash", danger: true }];
   const [menu, setMenu] = useState(null);      // row 1203: the right-click menu on a row (the record, the point, the element that takes the focus back)
   const rowMenu = (e) => {      // a right click, the menu key or Shift+F10 on a row
@@ -314,8 +314,8 @@ function UseCasesList() {
         <button type="button" data-lay="table" aria-label="List" title="List" aria-pressed="true"><Icon name="table" /></button>
         <button type="button" data-lay="board" aria-label="Board" title="Board" aria-pressed="false" aria-disabled="true" onClick={() => say("problem", "There is no board for use cases yet.")}><Icon name="board" /></button>
       </div>
-      <Menu label="Group by" ariaLabel={`Group by: ${groupLabel(f.group)}`} chevron={false} id="ucl-group" btnCls="btn sm" menuLabel="Group by" items={GROUPS.map(([k, w]) => ({ id: k, name: w, icon: groupIcon(k), checked: f.group === k }))} onPick={(k) => set({ group: k })} />
-      <Menu label="Sort by" ariaLabel={`Sort by: ${(SORTS.find(([k]) => k === f.sort) || SORTS[0])[1]}`} chevron={false} id="ucl-sort" btnCls="btn sm" menuLabel="Sort by" items={SORTS.map(([k, w]) => ({ id: k, name: w, icon: sortIcon(k), checked: f.sort === k }))} onPick={(k) => set({ sort: k })} />
+      <Menu label="" icon="group" tip="Group by" ariaLabel="Group by" chevron={false} id="ucl-group" btnCls="btn sm vgb" menuLabel="Group by" items={GROUPS.map(([k, w]) => ({ id: k, name: w, icon: groupIcon(k), checked: f.group === k }))} onPick={(k) => set({ group: k })} />
+      <Menu label="" icon="bars" tip="Sort by" ariaLabel="Sort by" chevron={false} id="ucl-sort" btnCls="btn sm vgb" menuLabel="Sort by" items={SORTS.map(([k, w]) => ({ id: k, name: w, icon: sortIcon(k), checked: f.sort === k }))} onPick={(k) => set({ sort: k })} />
     </span>
   ) : null;
   const cols = cm.shown;
@@ -327,7 +327,7 @@ function UseCasesList() {
         <div>
           <h1>Use cases</h1>
         </div>
-        {rows.length ? null : <div class="hacts">{tools}</div>}
+        {rows.length && !classic ? null : <div class="hacts">{tools}</div>}
       </div>
       {rows.length ? (
         <div class="fviews ucl-views">
@@ -341,7 +341,7 @@ function UseCasesList() {
               ))}
             </div>
             <button type="button" class="vnew" id="ucl-viewNew" onClick={() => tabAct("new")}>{"+ New view"}</button>
-            {tools}
+            {classic ? null : tools}
           </div>
           {form ? (
             <form class="vform" onSubmit={submitName} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closeForm(); } }}>
