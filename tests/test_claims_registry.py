@@ -94,7 +94,7 @@ CLAIMS = [
     Claim("show-archived-button", "**Show archived**", HELP_FILE, selector(r"Show archived")),
     Claim("settings-logs-card", "Settings › Logs and diagnostics", HELP_FILE, component("Diagnostics")),
     Claim("settings-publishing-card", "Settings › Publishing", HELP_FILE, component("ClientFolder")),
-    Claim("settings-personal-card", "Settings › Personal", HELP_FILE, component("Personal")),
+    Claim("settings-personal-card", "Settings › Look", HELP_FILE, component("Personal")),
 ]
 
 

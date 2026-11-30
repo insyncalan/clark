@@ -141,7 +141,8 @@ class WhatIsShownIsOnThePage(unittest.TestCase):
 
     def on_page(self, label):
         label = re.sub(r"[‘’]", "'", label)
-        return bool(re.search(r"(?<![\w])" + re.escape(label) + r"(?![\w])", self.CORPUS)) or label in COMPUTED
+        slash = re.fullmatch(r"/(\w+)", label) and label[1:] in re.findall(r'\{ name: "(\w+)"', read("page", "src", "edit", "askSlash.js"))      # row 838: the ask box draws "/" + the command's name
+        return bool(re.search(r"(?<![\w])" + re.escape(label) + r"(?![\w])", self.CORPUS)) or label in COMPUTED or bool(slash)
 
     def missing(self, entries):
         return sorted({f"{e['id']}: {x}" for e in entries for x in self.labels_of(e) if not self.on_page(x)})
