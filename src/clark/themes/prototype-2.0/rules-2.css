@@ -502,6 +502,15 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .tpl-gal-warn { margin: 3px 0 0; color: var(--tone-red-text); font-size: 13px; }
 .tpl-gal-count { margin: 6px 0 0; font-size: 13px; }
 
+/* Row 1203 (Classic only): the ungrouped Use cases list is one tile (14px corners, 1px solid line, the mock-up's tile border written as rgb because no token has that value and the Row 1591 and 1592 scans refuse a hex); the Commitment column stays at 900 (rules.css hides it there); column heads are small capitals; the id is plain text. */
+.ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) { border: 1px solid rgb(217, 224, 239); border-radius: 14px; overflow: hidden; }
+@media (max-width: 900px) { .ucl-table th.c-cm, .ucl-table td.c-cm { display: table-cell; } .ucl-table col.c-cm { display: table-column; } }
+.ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) table.ucl-table thead th { text-transform: uppercase; letter-spacing: .08em; font-size: 14px; padding: 18px 16px; }
+.ucl-wrap > .wgroup:not(.ucl-group):has(+ .ucl-group) table.ucl-table thead th { text-transform: uppercase; letter-spacing: .08em; font-size: 14px; padding: 18px 16px; }   /* the grouped list's column header row: the same small capitals */
+#usecases .ucl-table .ucl-ref { border: 0; border-radius: 0; padding: 0; background: none; }
+#usecases .ucl-table .ucl-steps { background: none; }
+.ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) table.ucl-table thead th.c-eye .cols-btn { margin-right: -6px; }   /* the Columns icon stays at the right end of the header row with the 16px head padding */
+
 /* Row 1591 (Classic only; Cards keeps its own rule): in Edit the section title box fills the heading row (it was as wide as its text, about 65px), stays on one line, never breaks inside a word, and ends with an ellipsis until it is focused; focused, it scrolls so the whole text is reachable. */
 .sec-t:has(> .sec-title) { width: 100%; }   /* stays inline-block (rules.css .sec-t), so the section head's line box and height are the ones main has; a shrink-to-fit box would give the title's 100% only its own text width */
 .sec-t > .sec-title { vertical-align: top; box-sizing: border-box; width: 100%; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }

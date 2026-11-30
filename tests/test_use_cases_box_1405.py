@@ -55,13 +55,13 @@ class Box(Base):
                 with self.subTest(width=w, scheme=scheme), chrome() as cdp:
                     m = self.measure(cdp, w, scheme)
                     self.assertEqual(m["box"][:2], ["1px", "solid"], "the box is kept (1 px line)")
-                    self.assertEqual(m["box"][3], "12px", "the box keeps its 12 px radius")
+                    self.assertEqual(m["box"][3], "14px", "the box has the 14 px radius (row 1203)")
                     self.assertEqual(m["box"][4], "hidden", "the box clips its corners")
                     self.assertGreaterEqual(m["heads"], 5)
                     for t in m["th"]:
-                        self.assertEqual(t[1:5], ["8px", "8px", "12px", "12px"], "heads 8px 12px")
+                        self.assertEqual(t[1:5], ["18px", "18px", "16px", "16px"], "heads 18px 16px (row 1203)")
                         self.assertEqual(t[5:7], ["1px", "solid"], "one line under the heads")
-                        self.assertEqual(t[8:11], ["13px", "500", "1.04px"], "13px / 500 / .08em")
+                        self.assertEqual(t[8:11], ["14px", "500", "1.12px"], "14px / 500 / .08em (row 1203)")
                     self.assertEqual(m["firstL"], "12px")
                     self.assertEqual(m["lastR"], "12px")
                     for r in m["lastRowRules"]:
