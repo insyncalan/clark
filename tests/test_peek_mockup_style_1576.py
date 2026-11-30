@@ -61,8 +61,16 @@ class Style(unittest.TestCase):
         probe = (f"(() => {{ const e = document.querySelector({sel}); e.scrollIntoView({{block: 'center'}}); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;"
                  f" const t = document.elementFromPoint(x, y); return t && e.contains(t) ? [x, y] : null; }})()")
         self.assertTrue(wait(lambda: cdp.js(probe, sid)), f"the middle of {selector} is on screen and not covered")
-        r = cdp.js(probe, sid)
-        cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": r[0], "y": r[1]}, sid)
+
+        def settled():
+            """The same middle twice in a row (the peek has stopped sliding), the pointer sent there again, and the element answers :hover."""
+            a = cdp.js(probe, sid)
+            b = cdp.js(probe, sid)
+            if not a or a != b:
+                return False
+            cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": b[0], "y": b[1]}, sid)
+            return bool(cdp.js(f"document.querySelector({sel}).matches(':hover')", sid))
+        self.assertTrue(wait(settled), f"the pointer is on {selector} once it has stopped moving")
 
     def keyboard_focus(self, cdp, sid):
         key(cdp, sid, "ArrowDown")                                  # a key was pressed last: :focus-visible follows the keyboard
