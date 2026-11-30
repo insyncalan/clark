@@ -177,7 +177,7 @@ class ReportSectionsHasNoNeedsFromYou(unittest.TestCase):
         self.assertIn("Not shown on this page yet.", section)
         for t in ("raid", "actions", "decisions", "needs"):
             self.assertNotRegex(section, rf'section\.type === "{t}"')
-        self.assertIn('section.type === "docs"', section)       # Supporting documents are drawn now
+        self.assertIn('section.type === "docs"', read("page", "src", "components", "LegacySection.jsx"))       # a saved old Supporting documents section is still drawn (row 1189: by the legacy file)
 
     def test_help_has_no_needs_entry_and_no_task_for_it(self):
         ids = {x["id"] for x in SHOWN["howto"]["tasks"]} | {x["id"] for x in SHOWN["reference"]["sections"]}
