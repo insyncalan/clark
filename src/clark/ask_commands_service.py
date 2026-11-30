@@ -94,7 +94,7 @@ class AskCommandsService:
                     files.unfix(body["name"])
                     return self.answer(project, "")
                 if action == "undo":
-                    left = files.undo(body["name"])
+                    left = files.bring_back(body["name"])
                     status, out = self.answer(project, "")
                     out["undo_left"] = left
                     return status, out

@@ -325,7 +325,7 @@ class AskCommands:
             raise Refused("That slash command could not be saved. Nothing was changed.")
         self._prune(name)
 
-    def undo(self, name):
+    def bring_back(self, name):
         """Puts the newest history version of `name` back as the live file and removes that version from the history, so the next call walks one version further back. Returns how many versions are left. The file it replaces is not archived (an Undo adds no version: 2 changes and 2 Undos leave 0). An empty history is refused."""
         target = self._file(name)
         d = self._history_dir(make=False)
