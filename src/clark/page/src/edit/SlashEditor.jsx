@@ -89,6 +89,7 @@ export function SlashEditor() {
   const [aiState, setAiState] = useState("unknown"), [aiLine, setAiLine] = useState(""), [running, setRunning] = useState(false);
   const [aiUndo, setAiUndo] = useState(null), [added, setAdded] = useState([]), [sentence, setSentence] = useState(""), [verdict, setVerdict] = useState(null);
   const [items, setItems] = useState([]), [picked, setPicked] = useState([]);
+  const [sections, setSections] = useState([]), [pickedSec, setPickedSec] = useState([]);      // row 1788: the open project's text sections, none ticked
   const [live, setLive] = useState(null);      // null, or {state: "running"|"done"|"failed", n, answer, line}
   const liveCtl = useRef(null);
   const ctl = useRef(null);
@@ -112,7 +113,11 @@ export function SlashEditor() {
   useEffect(() => {      // the open project's own work items, for the live test's picker (scope all has none)
     if (scope !== "project") return;
     let gone = false;
-    readData(project).then((d) => { if (!gone && d) setItems(rowsOf(d).map((r) => ({ id: r.id, title: r.title || "" }))); });
+    readData(project).then((d) => {
+      if (gone || !d) return;
+      setItems(rowsOf(d).map((r) => ({ id: r.id, title: r.title || "" })));
+      setSections((Array.isArray(d.report_sections) ? d.report_sections : []).filter((x) => x && x.type === "text" && typeof x.id === "string").map((x) => ({ id: x.id, title: String(x.title || "") })));      // the kind the live run reads
+    });
     return () => { gone = true; };
   }, []);
   useEffect(() => { const c = aiClient(); Promise.resolve(c.refresh ? c.refresh() : null).then(() => setAiState(c.status())); }, []);
@@ -143,6 +148,8 @@ export function SlashEditor() {
     finally { if (ctl.current === mine) { ctl.current = null; setRunning(false); } }
   }
   const togglePick = (id) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setLive(null); };
+  const toggleSec = (id) => { setPickedSec((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setLive(null); };
+  const nothingPicked = !picked.length && !pickedSec.length;
   async function runLive(text) {
     const c = aiClient();
     if (c.refresh) await c.refresh();
@@ -151,9 +158,9 @@ export function SlashEditor() {
     if (st !== "ready") { setLive({ state: "failed", line: AI_LINES[st] || WORDS.failed }); return; }
     const mine = new AbortController();
     liveCtl.current = mine;
-    setLive({ state: "running", n: picked.length });
+    setLive({ state: "running", n: picked.length + pickedSec.length });
     try {
-      const r = await c.live({ project, text, items: picked }, mine.signal);
+      const r = await c.live({ project, text, items: picked, ...(pickedSec.length ? { sections: pickedSec } : {}) }, mine.signal);
       if (!mine.signal.aborted) setLive({ state: "done", n: r.count, answer: r.answer });
     } catch (e) {
       if (!mine.signal.aborted && !(e && e.name === "AbortError")) setLive({ state: "failed", line: e.message || AI_FAILED_LINE });
@@ -323,8 +330,13 @@ export function SlashEditor() {
                         <label key={it.id} class="slash-live-item"><input type="checkbox" value={it.id} checked={picked.includes(it.id)} disabled={!!live && live.state === "running"} onChange={() => togglePick(it.id)} /> <b>{it.id}</b> <span>{it.title}</span></label>
                       ))}
                     </div> : null}
+                    {sections.length ? <div class="slash-live-pick" id="slash-live-sections" role="group" aria-label={READS}>
+                      {sections.map((sec) => (
+                        <label key={sec.id} class="slash-live-item"><input type="checkbox" value={sec.id} checked={pickedSec.includes(sec.id)} disabled={!!live && live.state === "running"} onChange={() => toggleSec(sec.id)} /> <span>{sec.title}</span></label>
+                      ))}
+                    </div> : null}
                     <div class="row slash-live-actions">
-                      <button type="button" class="btn" id="slash-live-run" disabled={!picked.length || !draft.text.trim() || (!!live && live.state === "running")} onClick={() => runLive(parts.map((p) => p.t).join(""))}>{LIVE_RUN}</button>
+                      <button type="button" class="btn" id="slash-live-run" disabled={nothingPicked || !draft.text.trim() || (!!live && live.state === "running")} onClick={() => runLive(parts.map((p) => p.t).join(""))}>{LIVE_RUN}</button>
                       {live && live.state === "running" ? <button type="button" class="btn quiet" id="slash-live-stop" onClick={() => liveCtl.current && liveCtl.current.abort()}>{WORDS.stop}</button> : null}
                     </div>
                     {live && live.state !== "failed" ? <p class="muted" id="slash-live-status" role="status">{liveStatus(live.n)}</p> : null}
