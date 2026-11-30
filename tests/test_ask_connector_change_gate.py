@@ -111,15 +111,14 @@ class RacingCommand:
 
 class Racing(ask.Provider):
     """What the service is given: a real Chosen. The first question finishes (its answer is back, the Used line set), and a second question on the same
-    Chosen comes in BEFORE the service reads the line, finds the command busy, and gets the busy words (Chosen.ask clears the line on the way in)."""
+    Chosen comes in BEFORE the service reads the line, finds the command busy, and gets the busy words (row 1458: the line is kept per thread, so the second question no longer wipes it; the test name is kept for the manifest)."""
     name = "racing"
 
     def __init__(self, chosen, command):
         self.chosen, self.command = chosen, command
 
-    @property
-    def last_line(self):
-        return self.chosen.last_line
+    def take_line(self):
+        return self.chosen.take_line()
 
     def status(self):
         return self.chosen.status()
@@ -128,7 +127,9 @@ class Racing(ask.Provider):
         got = self.chosen.ask(request)
         self.command.lock.acquire()                       # the command is busy with some other run
         try:
-            self.second = self.chosen.ask(request)
+            other = threading.Thread(target=lambda: setattr(self, "second", self.chosen.ask(request)))      # row 1458: the second question is another thread's
+            other.start()
+            other.join(5)
         finally:
             self.command.lock.release()
         return got
@@ -150,9 +151,9 @@ class RaceGate(route.Base):
         return self.dry(got["reply"])[1]
 
     def test_the_second_question_wipes_the_line_the_first_one_set(self):
-        self.first_question()
+        dry = self.first_question()
         self.assertEqual(self.racing.second.message, "busy")
-        self.assertIsNone(self.chosen.last_line)         # the repro: the first question's line is gone before its reader has it
+        self.assertTrue(dry["from_source"])              # row 1458: the first question's line is no longer wiped by the second (no connector is On here, so only that line says a connector was read)
 
     def test_a_connector_on_and_the_line_wiped_still_needs_confirm(self):
         self.turn_on()
@@ -164,6 +165,7 @@ class RaceGate(route.Base):
         self.assertEqual(self.apply(plan["offer"], confirm=True)[0], 200)
 
     def test_no_connector_on_and_the_line_wiped_needs_no_extra_confirm(self):
+        self.command.line = None                         # row 1458: a run with no connector has no line (it is no longer wiped by a second ask)
         dry = self.first_question()
         self.assertFalse(dry["from_source"])
         self.assertFalse(dry["plans"][0]["needs_confirm"])
