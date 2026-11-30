@@ -319,5 +319,18 @@ class Body(test_peek_latest.Browser):
         self.assertNotRegex(src, r'data-pk-tab=["\']?details', "the old Details and Activity tab pair is replaced")
 
 
+class OnlyOwn(unittest.TestCase):
+    def test_the_file_runs_its_own_tests_and_not_the_inherited_peek_tests(self):
+        inherited = [n for n in dir(test_peek_latest.Browser) if n.startswith("test_")]
+        self.assertEqual(len(inherited), 16)
+        names = unittest.TestLoader().getTestCaseNames(Body)
+        self.assertEqual([n for n in names if n in inherited], [], "the 16 peek tests run in test_peek_latest only")
+        self.assertEqual(len(names), 17)
+
+
+for _n in [n for n in dir(test_peek_latest.Browser) if n.startswith("test_") and n not in Body.__dict__]:     # the inherited peek tests run in test_peek_latest
+    setattr(Body, _n, None)
+
+
 if __name__ == "__main__":
     unittest.main()
