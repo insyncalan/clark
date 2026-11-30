@@ -1,4 +1,4 @@
-"""Row 1203 slice 1 (AP1, AP2, AP3, AP6, AP7): the Use cases page tile and columns, as the approved mock-up draws them. Classic only (Cards is frozen).
+"""Row 1203 slices 1 and 2 (AP1, AP2, AP3, AP6, AP7; AP4, AP5, AP11): the Use cases page tile, columns and controls, as the approved mock-up draws them. Classic only (Cards is frozen).
 
 Run: python3 dev/run_tests.py test_use_cases_redesign_1203
 Chrome required (fails, never skips). 1400 and 900 px, light mode. Every check is a computed style, a measured position or the page's own text in Chrome.
@@ -7,6 +7,10 @@ Chrome required (fails, never skips). 1400 and 900 px, light mode. Every check i
   AP3  no commitment reads an em dash in the cell and as the group's head (not "None").
   AP6  the column heads are small capitals: uppercase, letter-spacing .08em, 14px, padding 18px 16px; the words are unchanged in the markup.
   AP7  the first column is the title and a plain-text id line (no box); the next steps are plain words with no dark circle.
+  AP4  Group by and Sort by are icon-only buttons, 34x32, title and aria-label "Group by" / "Sort by", at the right end of the filter line.
+  AP5  the Add use case button is a child of the heading row, on the h1's line at its right, not in the tab line.
+  AP11 the saved-view tab menu has Save as new, Rename view, Move view, Duplicate view, Delete view; Save as new adds a view like + New view.
+  (AP10 is already on main: no row button, right click gives Archive and Delete; pinned by tests/test_record_delete_1148.py.)
 """
 import unittest
 
@@ -48,6 +52,25 @@ FIRST = """(() => {
     const solid = kids.filter((e) => { const b = cs(e).backgroundColor; return b !== 'rgba(0, 0, 0, 0)' && b !== 'transparent' && e.getBoundingClientRect().width > 1; });
     return { line: (q('.meta2', r) || {}).textContent, ref: ref && [cs(ref).borderTopWidth, cs(ref).borderTopStyle, cs(ref).paddingTop, cs(ref).paddingRight, cs(ref).backgroundColor],
       steps: st && st.textContent.trim(), circle: qa('.ucn-b', st || r).length, solid: solid.length, prg: q('.prg', r) ? cs(q('.prg', r)).display : null }; }); })()"""
+
+
+CTRL = """(() => {
+  const q = (s) => document.querySelector(s), r = (e) => (e ? e.getBoundingClientRect() : null);
+  const one = (id) => { const b = q('#usecases #' + id); if (!b) return null; const x = r(b); return { w: x.width, h: x.height, title: b.getAttribute('title'), aria: b.getAttribute('aria-label'), text: b.textContent.trim(), svg: b.querySelectorAll('svg').length, left: x.left, right: x.right }; };
+  const line = r(q('#usecases .fline-tail')) || r(q('#usecases [data-fline]'));
+  return { group: one('ucl-group'), sort: one('ucl-sort'), lineRight: line && line.right, noScroll: document.documentElement.scrollWidth <= innerWidth }; })()"""
+
+HEADROW = """(() => {
+  const q = (s) => document.querySelector(s), r = (e) => (e ? e.getBoundingClientRect() : null), cs = (e) => getComputedStyle(e);
+  const a = q('#usecases #ucAddPage'), h = q('#usecases h1'), head = q('#usecases .head'), tabs = q('#usecases .fvrow');
+  const x = r(a), y = r(h), z = r(head), t = r(tabs);
+  return { inHead: !!(head && a && head.contains(a)), inTabs: !!(tabs && a && tabs.contains(a)), dy: x && y ? Math.abs((x.top + x.height / 2) - (y.top + y.height / 2)) : null,
+    gapRight: x && z ? z.right - x.right : null, afterTitle: x && y ? x.left >= y.right : null, aboveTabs: x && t ? x.bottom <= t.top + 0.5 : null,
+    border: a ? cs(a).borderTopStyle : null, h: x ? x.height : null, noScroll: document.documentElement.scrollWidth <= innerWidth }; })()"""
+
+TABMENU = """(() => { const b = document.querySelector('#usecases #ucl-viewTabMenu'); if (b) b.click(); return !!b; })()"""
+TABITEMS = """[...document.querySelectorAll('#ucl-viewTabMenuList [role=menuitem]')].map((b) => b.textContent.trim())"""
+TABNAMES = """[...document.querySelectorAll('#usecases .vtabs .vtab')].map((t) => t.textContent.trim())"""
 
 
 class Slice:
@@ -118,6 +141,48 @@ class Slice:
                     self.assertEqual(r["prg"], "none", "no progress bar")
                 self.assertEqual(rows[0]["steps"], "1 next step")
                 self.assertEqual(rows[1]["steps"], "3 next steps")
+
+    def test_group_by_and_sort_by_are_icon_only_34x32(self):
+        for w in self.widths():
+            with self.subTest(width=w), chrome() as cdp:
+                p = self.open_page(cdp, w)
+                c = p.js(CTRL)
+                for k, word in (("group", "Group by"), ("sort", "Sort by")):
+                    b = c[k]
+                    self.assertIsNotNone(b, word + " button drawn")
+                    self.assertEqual((round(b["w"]), round(b["h"])), (34, 32), word + " is 34x32")
+                    self.assertEqual((b["title"], b["aria"]), (word, word), word + ": title and aria-label are the plain words")
+                    self.assertEqual((b["text"], b["svg"]), ("", 1), word + ": no text, one icon")
+                    self.assertLessEqual(b["right"], c["lineRight"] + 0.5, word + " is inside the filter line, at its right end")
+                self.assertLess(c["group"]["left"], c["sort"]["left"], "Group by then Sort by")
+                self.assertTrue(c["noScroll"], "no sideways scroll")
+
+    def test_the_add_button_is_in_the_heading_row(self):
+        for w in self.widths():
+            with self.subTest(width=w), chrome() as cdp:
+                p = self.open_page(cdp, w)
+                a = p.js(HEADROW)
+                self.assertTrue(a["inHead"], "the Add use case button is a child of the heading row")
+                self.assertFalse(a["inTabs"], "and not in the tab line")
+                self.assertLessEqual(a["dy"], 2, "on the h1's line")
+                self.assertTrue(a["afterTitle"], "after the title")
+                self.assertTrue(a["aboveTabs"], "above the tab line")
+                self.assertLessEqual(a["gapRight"], 2, "at the heading's right end")
+                self.assertEqual((a["border"], round(a["h"])), ("dashed", 28), "it keeps its look")
+                self.assertTrue(a["noScroll"], "no sideways scroll")
+
+    def test_the_view_tab_menu_has_the_five_actions(self):
+        for w in self.widths():
+            with self.subTest(width=w), chrome() as cdp:
+                p = self.open_page(cdp, w)
+                before = p.js(TABNAMES)
+                self.assertTrue(p.js(TABMENU), "the open tab has its menu button")
+                p.until("!!document.querySelector('#ucl-viewTabMenuList')", "the tab menu opened")
+                self.assertEqual(p.js(TABITEMS), ["Save as new", "Rename view", "Move view", "Duplicate view", "Delete view"])
+                self.assertTrue(p.js("document.querySelector('#ucl-viewTabMenuList [data-kind=delete]').classList.contains('danger')"), "Delete is in the warning colour")
+                p.js("document.querySelector('#ucl-viewTabMenuList [data-kind=new]').click()")
+                p.until(f"{TABNAMES}.length === {len(before) + 1}", "Save as new added a view")
+                self.assertTrue(p.js("document.documentElement.scrollWidth <= innerWidth"), "no sideways scroll")
 
 
 class Classic(Slice, Redesign, Base):
