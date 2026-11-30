@@ -766,6 +766,7 @@ class Provider:
         return "not_signed_in"
 
     def ask(self, prompt, tools=()):
+        del prompt, tools     # the shape only: the arguments are named for the providers that fill it in
         raise NotImplementedError
 
 
