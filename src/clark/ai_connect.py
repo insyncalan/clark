@@ -422,7 +422,9 @@ class AiConnect:
         self.lines[name] = lines
         self.reports[name] = readiness.copy_text(lines)
         places = tuple(getattr(getattr(provider, "command", None), "places", ()) or ())
-        fix = fix_offered.offer(provider.label, name, code, out.get("found"), out.get("passed_over", []), places)
+        lacking = getattr(getattr(provider, "command", None), "flag_lacking", None) or {}
+        flag = next((lacking[p] for p, why in out.get("passed_over", []) if why == "flags_missing" and p in lacking), "")
+        fix = fix_offered.offer(provider.label, name, code, out.get("found"), out.get("passed_over", []), places, missing_flag=flag)
         self.fixes[name] = fix
         if code is not None:
             LOG.info("ai: %s checked, %s", name, code)

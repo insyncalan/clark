@@ -61,7 +61,7 @@ class Fix(base.NativeProgram):
         self.assertIn("https://claude.com/claude-code", cases["shortcut_broken"][0]["action"]["text"])
         self.assertIn("~/.local/bin/claude", cases["not_installed"][0]["reason"])
         self.assertIn("/opt/homebrew/bin/claude", cases["not_installed"][0]["reason"])
-        self.assertEqual(cases["too_old"][0]["reason"], "Update Claude: claude update. This version of Claude does not have the flag --safe-mode that clark needs.")
+        self.assertEqual(cases["too_old"][0]["reason"], "Bring Claude up to date: claude update. This version of Claude does not have the flag --safe-mode that clark needs.")
         self.assertIn("1 December 2026", cases["signed_out"][0]["reason"])
         self.assertIn("(offline)", cases["request_failed"][0]["reason"])
         for code, klass in (("no_network", "offline"), ("slow", "slow"), ("limit", "refused"), ("no_answer", "refused")):
@@ -80,14 +80,14 @@ class Fix(base.NativeProgram):
         link.parent.mkdir()
         link.symlink_to(self.d / "gone")
         other = self.d / "sh" / "other"
-        other.write_text("keep")
+        other.write_text("keep", encoding="utf-8")
         places = (str(link),)
         self.assertEqual(fix_offered.remove_broken(str(link), places, confirmed=False)[0], "asks")
         self.assertTrue(link.is_symlink(), "0 deletes without a click")
         good = self.program(folder=self.d / "good")
         self.assertEqual(fix_offered.remove_broken(str(good), (str(good),), confirmed=True)[0], "refused", "a working file is never touched")
         self.assertEqual(fix_offered.remove_broken(str(other), places, confirmed=True)[0], "refused", "a path that is not a listed shortcut is never touched")
-        self.assertTrue(good.exists() and other.read_text() == "keep")
+        self.assertTrue(good.exists() and other.read_text(encoding="utf-8") == "keep")
         self.assertEqual(fix_offered.remove_broken(str(link), places, confirmed=True)[0], "removed")
         self.assertFalse(link.is_symlink() or link.exists())
         self.assertEqual(sorted(p.name for p in link.parent.iterdir()), ["other"], "0 files touched but the link")
@@ -145,3 +145,21 @@ for _name in dir(base.NativeProgram):            # the inherited rule tests belo
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Wired(base.Fake):
+    """The words that reach the person come from the real check: the flag that is missing is named (the result of the check is passed to offer)."""
+    native = True
+
+    def test_a_command_without_a_needed_flag_names_that_flag_in_the_offer(self):
+        self.put("help", "\n".join(f"  {f} <x>   something" for f in (*ac.NEEDED_FLAGS, ac.MODEL_FLAG) if f != "--safe-mode"))
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        claude = Probe("claude", failed="unreadable", why="x")
+        claude.command = self.make()
+        connect = ai_connect.AiConnect(d, claude, Probe("chatgpt"))
+        connect.verify({"provider": "claude"})
+        fix = connect.fixes["claude"]
+        self.assertEqual(fix["case"], "too_old")
+        self.assertIn("--safe-mode", fix["reason"], "the flag the command lacks is named")
+        self.assertEqual(fix["action"]["text"], "claude update")
