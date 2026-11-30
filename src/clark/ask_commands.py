@@ -325,6 +325,31 @@ class AskCommands:
             raise Refused("That slash command could not be saved. Nothing was changed.")
         self._prune(name)
 
+    def bring_back(self, name):
+        """Puts the newest history version of `name` back as the live file and removes that version from the history, so the next call walks one version further back. Returns how many versions are left. The file it replaces is not archived (an Undo adds no version: 2 changes and 2 Undos leave 0). An empty history is refused."""
+        target = self._file(name)
+        d = self._history_dir(make=False)
+        have = self._versions(d, name) if d is not None else []
+        if not have:
+            raise Refused("That slash command could not be saved. Nothing was changed.")
+        newest = have[-1][2]
+        try:
+            if newest.is_symlink() or target.is_symlink():
+                raise Refused("That slash command could not be saved. Nothing was changed.")
+            data = newest.read_bytes()
+            rec = json.loads(data.decode("utf-8"))
+            if not isinstance(rec, dict) or rec.get("name") != name:
+                raise ValueError(name)
+            self.folder.mkdir(parents=True, exist_ok=True)
+            self._swap(target, data)
+        except (OSError, ValueError):
+            raise Refused("That slash command could not be saved. Nothing was changed.")
+        try:
+            self._undo_archive(newest)               # removes the used version (and an emptied history folder)
+        except OSError:
+            raise Refused("That slash command could not be saved. Nothing was changed.")
+        return len(have) - 1                         # versions still in the history
+
     def remove(self, name):
         """Removes one of the person's own slash commands."""
         mine, _ = self.read()
