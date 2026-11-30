@@ -619,6 +619,24 @@ class Workflow(unittest.TestCase):
                 self.assertRegex(ln.strip(), r"^(if:|[A-Z_]+:|run-name:|group:|cancel-in-progress:)", ln)
 
 
+class Upgrade(unittest.TestCase):
+    """Row 1535 step 4, AP2: the upgrade test runs for every release."""
+
+    def test_the_release_gate_runs_the_upgrade_test(self):
+        text = code(WORKFLOW.read_text(encoding="utf-8"))
+        # a release branch, and a pull request into one, is the full run, never the affected-tests-only run
+        self.assertEqual(len(re.findall(r"release-\*\|v\*-release\*\) FULL=1; REL=1", text)), 2)
+        self.assertIn('if [ "$EVENT" = "pull_request" ] && [ -z "$FULL" ]; then SCOPE="--changed origin/$BASE"; fi', text)
+        self.assertNotIn("--quick", [ln for ln in text.splitlines() if 'run_tests.py -j "$JOBS" $SCOPE --shard' in ln][0])
+        # the test file is one the suite runs: it exists, holds the test, and is not on the quarantine list the release run leaves out
+        test = ROOT / "tests" / "test_preferences_upgrade_1535.py"
+        self.assertIn("def test_every_preference_survives_each_path(self)", test.read_text(encoding="utf-8"))
+        quarantine = (ROOT / "dev" / "tools" / "quarantine.txt").read_text(encoding="utf-8").splitlines() if (ROOT / "dev" / "tools" / "quarantine.txt").exists() else []
+        self.assertNotIn(test.name, [ln.split("#")[0].strip() for ln in quarantine])
+        # and the gate document says so in step 3a, the line the release follows
+        self.assertIn("python3 dev/run_tests.py test_preferences_upgrade_1535", (ROOT / "dev" / "RELEASING.md").read_text(encoding="utf-8"))
+
+
 class WideByTestFiles(unittest.TestCase):
     """A pull request that changes 8 or more tests/test_*.py files runs six Ubuntu shards, not three (PR 1339 timed out three times at
     30 minutes on three). The plan step's own lines are run in bash on a made-up file list."""
