@@ -1,4 +1,4 @@
-"""A small deterministic JPEG encoder for tests of src/clark/section_kinds/jpeg_read.py (row 1451). Standard library only.
+"""A small deterministic JPEG encoder for tests of src/clark/section_kinds/jpegread/__init__.py (row 1451). Standard library only.
 
 encode(rows_rgb, w, h, progressive=False, grey=False, subsample=(1, 1), restart=0, exif=False, quality=90) -> bytes
   rows_rgb   h rows, each w*3 bytes (R, G, B)

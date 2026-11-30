@@ -1,4 +1,4 @@
-"""Row 1451: the server-side JPEG decoder (src/clark/section_kinds/jpeg_read.py), standard library only.
+"""Row 1451: the server-side JPEG decoder (src/clark/section_kinds/jpegread/__init__.py), standard library only.
 
 Run: python3 dev/run_tests.py test_jpeg_read_1451
 The pictures come from tests/jpeg_fixtures.py, a small encoder written for the tests. Checked: baseline, progressive, grey, 2x2 subsampled and
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import jpeg_fixtures as F  # noqa: E402
 
-from clark.section_kinds.jpeg_read import JpegError, read_jpeg, strip_camera  # noqa: E402
+from clark.section_kinds.jpegread import JpegError, read_jpeg, strip_camera  # noqa: E402
 
 W, H = 37, 29
 MAE_MAX = 6.0          # mean absolute error against the source picture (quality 90 on a smooth gradient)
