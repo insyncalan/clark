@@ -159,7 +159,7 @@ class Wired(base.Fake):
         claude.command = self.make()
         connect = ai_connect.AiConnect(d, claude, Probe("chatgpt"))
         connect.verify({"provider": "claude"})
-        fix = connect.fixes["claude"]
+        fix = connect.splash.view()["card"]["fix"]
         self.assertEqual(fix["case"], "too_old")
         self.assertIn("--safe-mode", fix["reason"], "the flag the command lacks is named")
         self.assertEqual(fix["action"]["text"], "claude update")

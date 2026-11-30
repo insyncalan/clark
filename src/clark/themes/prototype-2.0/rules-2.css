@@ -663,3 +663,4 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 .ready-card p { margin: 0 0 8px; font-size: 14px; }
 .ready-card .ready-actions { margin: 8px 0 0; }
 .ready-card .btn { padding: 5px 12px; border-radius: 6px; font-size: 14px; border: 1px solid var(--ready-edge); background: var(--ready-panel); color: var(--ready-ink); }
+.set-cards .frame:not(#gantt-setting) .ready-card .btn:not(.pri):not(.ok), .set-cards .frame:not(#gantt-setting) .ready-card .btn:not(.pri):not(.ok):hover { border-color: var(--ready-edge); }

@@ -313,20 +313,21 @@ class Splash(Base):
         cdp.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": computer or "light"}]}, sid)
 
     def test_in_chrome_the_splash_colours_light_and_dark_at_1400_and_900(self):
-        hold = threading.Event()
-        probe = Probe("claude", hold=hold)
-        self.addCleanup(hold.set)
         html = lambda: page.layer_theme(page.page_html(tempfile.mkdtemp()), theme.css("prototype-2.0"))      # noqa: E731
         s = Running(data_for=lambda code, archived=None: DATA.get(code), page_html=html)
         self.addCleanup(s.close)
-        s.httpd.ai_connect = ai_connect.AiConnect(self.d, probe, Probe("chatgpt"))
-        threading.Thread(target=lambda: s.httpd.ai_connect.start_check("start", True), daemon=True).start()
-        self.assertTrue(wait(lambda: probe.requests, 10))
-        time.sleep(ready_splash.SHOW_AFTER + 0.2)
         seen = {}
         for name, mode, computer in APPEARANCES:
             for width in WIDTHS:
                 with self.subTest(appearance=name, width=width), chrome() as cdp:
+                    # a check is held for at most 30 s (ready_splash.LIMIT): each page gets its own, so none has run out when it is read
+                    hold = threading.Event()
+                    self.addCleanup(hold.set)
+                    probe = Probe("claude", hold=hold)
+                    s.httpd.ai_connect = ai_connect.AiConnect(self.d, probe, Probe("chatgpt"))
+                    threading.Thread(target=lambda: s.httpd.ai_connect.start_check("start", True), daemon=True).start()
+                    self.assertTrue(wait(lambda: probe.requests, 10))
+                    time.sleep(ready_splash.SHOW_AFTER + 0.2)
                     sid = navigate(cdp, s.port, "")
                     self.appearance(cdp, sid, mode, computer)
                     cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{s.port}/"}, sid)
