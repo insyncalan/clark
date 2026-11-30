@@ -6,6 +6,7 @@ It runs inside a fixture repository with a bare remote (tests/_pr_fixture.py): n
 Run: python3 dev/run_tests.py test_shard_commit   (quick tier)
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,21 @@ class Fixture(PrFixture):
     def run_tool(self, *args):
         r = subprocess.run([sys.executable, str(TOOL), *args], cwd=self.dir, env=self.env, capture_output=True, text=True)
         return r.returncode, r.stdout + r.stderr
+
+    def run_tool_spied(self, *args):
+        """Run the tool with a git in front of the real one that logs every call; returns (code, output, [argv lines])."""
+        shim = Path(tempfile.mkdtemp(prefix="git-spy-"))
+        log = shim / "calls.log"
+        real = shutil.which("git")
+        (shim / "git").write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' % (log, real))
+        (shim / "git").chmod(0o755)
+        try:
+            env = dict(self.env, PATH=str(shim) + os.pathsep + self.env.get("PATH", ""))
+            r = subprocess.run([sys.executable, str(TOOL), *args], cwd=self.dir, env=env, capture_output=True, text=True)
+            calls = log.read_text().splitlines() if log.exists() else []
+        finally:
+            shutil.rmtree(shim, ignore_errors=True)
+        return r.returncode, r.stdout + r.stderr, calls
 
     def remote_branches(self):
         out = subprocess.run(["git", "-C", str(self.remote), "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads"], capture_output=True, text=True).stdout
@@ -130,6 +146,58 @@ class RefusalTest(unittest.TestCase):
         with Fixture() as pr:
             pr.remove(FILE)
             self.refused(pr, FILE, "--run-id", "7", "--push")
+
+
+class HostileArgumentTest(unittest.TestCase):
+    """Read of #2546: --remote and --file are caller input; neither may reach git unless it is the one expected value."""
+    def test_a_remote_that_starts_with_a_dash_is_refused_and_git_is_never_called(self):
+        for bad in ("--upload-pack=x", "-x", "--receive-pack=touch pwned", "-", "", "a b", "ori;gin", "origin\n--force"):
+            with Fixture() as pr:
+                pr.write(FILE, NEW)
+                code, out, calls = pr.run_tool_spied("--run-id", "7", "--push", "--remote=" + bad)
+                self.assertEqual(code, 2, (bad, out))
+                self.assertIn("not checked", out.lower())
+                self.assertIn("remote", out)
+                self.assertEqual(calls, [], bad)
+                self.assertEqual(pr.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
+
+    def test_a_plain_remote_name_and_a_https_or_ssh_url_are_accepted_by_the_check(self):
+        import shard_commit
+        for ok in ("origin", "upstream-2", "my.remote_1", "https://github.com/o/r.git", "ssh://git@github.com/o/r.git"):
+            self.assertTrue(shard_commit.remote_ok(ok), ok)
+        for bad in ("--x", "-x", "", "a b", "file:///etc", "../x", "/abs/path", "-o/x", "https://-x/y", "https://h/a b"):
+            self.assertFalse(shard_commit.remote_ok(bad), bad)
+
+    def test_a_file_other_than_the_shard_times_file_is_refused_and_git_is_never_called(self):
+        for bad in ("src/clark/mod.py", "README.md", "dev/tools/shard_commit.py", "../shard_times.txt", "/etc/passwd",
+                    "dev/tools/../../src/x.py", "dev/tools/shard_times.txt/", "-x", "--all", "dev/tools/shard_times.txt2"):
+            with Fixture() as pr:
+                pr.write(bad if not bad.startswith(("/", ".", "-")) and bad != FILE else "src/ignored.txt", "X = 1\n")
+                pr.write(FILE, NEW)
+                code, out, calls = pr.run_tool_spied("--run-id", "7", "--file=" + bad)
+                self.assertEqual(code, 2, (bad, out))
+                self.assertIn("not checked", out.lower())
+                self.assertEqual(calls, [], bad)
+                self.assertEqual(pr.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
+
+    def test_a_different_tracked_file_that_is_the_only_change_is_not_committed(self):
+        with Fixture() as pr:
+            pr.write("src/clark/mod.py", "test_mod.py 1.0\n")
+            pr.commit("a tracked file")
+            pr.write("src/clark/mod.py", "test_mod.py 2.0\n")
+            head = pr.git("rev-parse", "HEAD")
+            code, out, calls = pr.run_tool_spied("--run-id", "7", "--file", "src/clark/mod.py")
+            self.assertEqual(code, 2, out)
+            self.assertEqual(pr.git("rev-parse", "HEAD"), head)
+            self.assertEqual(calls, [])
+
+    def test_the_push_has_a_double_dash_before_the_remote_and_the_ref(self):
+        with Fixture() as pr:
+            pr.write(FILE, NEW)
+            code, out, calls = pr.run_tool_spied("--run-id", "7", "--push")
+            self.assertEqual(code, 0, out)
+            pushes = [c.split() for c in calls if c.startswith("push")]
+            self.assertEqual(pushes, [["push", "--", "origin", "shard-times-7:refs/heads/shard-times-7"]])
 
 
 class ExistingBranchTest(unittest.TestCase):

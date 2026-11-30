@@ -9,7 +9,7 @@ branch shard-times-<run id> (the branch is new: it never writes over a branch th
 
 Exit 0: committed (and pushed when asked), or noop (the file did not change: no branch, nothing pushed). Exit 1: the push
 was refused (a branch of that run already exists on the remote). Exit 2: not checked, nothing committed and nothing pushed:
-the run id is not digits, the file is missing or holds no time, or another file changed too.
+the run id is not digits, --file is not the shard-times file, the remote is not a plain name or an https/ssh URL, the file is missing or holds no time, or another file changed too.
 
 LIMIT: it commits a branch, it does not open the pull request. A pull request opened with the workflow's own token starts no
 checks, so the branch is turned into a pull request by the pipeline's hands on GitHub (nightly_handover in Bifrost 2.0).
@@ -26,6 +26,15 @@ from shard_refresh import read_times
 
 DEFAULT_FILE = "dev/tools/shard_times.txt"
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
+
+
+REMOTE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
+REMOTE_URL = re.compile(r"(?:https|ssh)://[A-Za-z0-9_][A-Za-z0-9._~@:/+-]{0,499}")
+
+
+def remote_ok(remote):
+    """A remote is a plain name or an https/ssh URL; never anything that starts with a dash (git would read it as an option)."""
+    return bool(REMOTE_NAME.fullmatch(remote) or REMOTE_URL.fullmatch(remote))
 
 
 def git(*args, check=True, env=None):
@@ -49,6 +58,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not re.fullmatch(r"\d{1,20}", a.run_id):
         return refuse("the run id %r is not digits" % a.run_id)
+    if a.file != DEFAULT_FILE:
+        return refuse("--file %r is not %s, the only file this tool commits" % (a.file, DEFAULT_FILE))
+    if not remote_ok(a.remote):
+        return refuse("the remote %r is not a plain remote name or an https/ssh URL" % a.remote)
     path = Path(a.file)
     if not path.is_file():
         return refuse("%s is missing" % a.file)
@@ -69,7 +82,7 @@ def main(argv=None):
         git("commit", "-q", "-m", "Shard times: refreshed from the real times of nightly run %s\n\nOne file, dev/tools/shard_times.txt, made by the nightly's shard-times job." % a.run_id, env=who)
         out.update(result="done", branch=branch, sha=git("rev-parse", "HEAD").stdout.strip())
         if a.push:
-            pushed = git("push", a.remote, "%s:refs/heads/%s" % (branch, branch), check=False)
+            pushed = git("push", "--", a.remote, "%s:refs/heads/%s" % (branch, branch), check=False)
             if pushed.returncode:
                 print("Shard commit: the push of %s was refused, nothing was overwritten (%s)" % (branch, (pushed.stderr or "").strip().splitlines()[-1:] or ""))
                 return 1
