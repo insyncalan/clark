@@ -49,15 +49,14 @@ class AddTile(Base):
                 self.assertFalse(got["inHead"], got)
                 self.assertTrue(got["label"], got)
 
-    def test_use_cases_tile_is_dashed_at_the_far_right_of_the_tabs_row(self):
+    def test_use_cases_tile_is_dashed_in_the_heading_row(self):
         for width in (1400, 900):
             with self.subTest(width=width), chrome() as cdp:
                 sid = self.visit(cdp, width=width, hash_="#usecases&p=ABC", wait_for="#usecases")
                 got = self.probe(cdp, sid, "#usecases " + ROW, "ucAddPage")
-                self.assertTrue(got["inRow"], got)
+                self.assertFalse(got["inRow"], got)
+                self.assertTrue(got["inHead"], "row 1203 part B (AP5): the Use cases + is in the heading row, not the tab line: %s" % got)
                 self.assertEqual(got["dashed"], "dashed", "Row 1316 ruling 19-11: the Use cases + is dashed in Classic")
-                self.assertTrue(got["farRight"], got)
-                self.assertLessEqual(got["right"], 2, got)
                 self.assertEqual(got["label"], "Add use case")
 
     def test_milestones_has_no_tile_in_a_tabs_row(self):
@@ -80,7 +79,7 @@ class CardsUnchanged(AddTile):
                 self.assertFalse(got["inRow"], got)
 
     test_work_items_tile_is_dashed_at_the_far_right_of_the_tabs_row = None
-    test_use_cases_tile_is_dashed_at_the_far_right_of_the_tabs_row = None
+    test_use_cases_tile_is_dashed_in_the_heading_row = None
     test_milestones_has_no_tile_in_a_tabs_row = None
 
 

@@ -614,6 +614,10 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shadow: none; }
 /* Row 1572 (Classic only; Cards keeps its look): the buttons of the slash command editor page change colour at once with the theme. The shared 120ms colour fade (edit.css) would otherwise show Cancel in the light theme's grey for a moment after the dark tokens are set (a contrast reading of 2.318 in CI, most likely, not proven). Colour only: the background, border and text colour change at once, the press movement (transform) keeps its fade; no token changes. */
 #slash-page button { transition-property: transform; }
+/* Row 1203 part B: Group by and Sort by are icon-only 34x32 buttons (the Work items Group by button's box; the #usecases id rules in rules.css and rules-1b.css would keep them 28 high and auto wide), and the Add use case button sits in the heading row on the h1's line, at its right, not in the tab line. */
+#usecases #ucl-group, #usecases #ucl-sort { width: 34px; height: 32px; min-width: 0; padding: 2px var(--space-2); gap: 0; }
+#usecases .head { align-items: center; }
+#usecases .head .ucl-tools { margin-bottom: 0; }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
 .fline-tail .vicons .seg.lsw button[aria-pressed="true"]:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
 @media (max-width: 900px) { .vtabs { flex-wrap: wrap; overflow-x: visible; } }

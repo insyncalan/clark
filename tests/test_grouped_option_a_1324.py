@@ -142,7 +142,7 @@ class App(ucl.Setup):
         self.click(p, "#ucl-group")
         p.until("!!document.querySelector('.ddmenu [role=menuitemradio]')", "the Group by menu")
         p.js(f"[...document.querySelectorAll('.ddmenu [role=menuitemradio]')].find(b => b.textContent.replace('✓', '').trim() === {json.dumps(word)}).click()")
-        p.until(f"document.querySelector('#ucl-group').getAttribute('aria-label') === {json.dumps('Group by: ' + word)}", f"grouped by {word}")
+        p.until("document.querySelectorAll('#usecases .ucl-group .grp-b').length > 0", f"grouped by {word}")      # row 1203 part B: the button's aria-label is the plain \"Group by\" now, the group heads are the proof
 
     def probe(self, p):
         return p.js(f"({PROBE})('ucl', '#usecases', 'tr.ucr[data-uc]', '.ucl-table.hdr')")
