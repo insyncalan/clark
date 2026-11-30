@@ -86,7 +86,7 @@ class TheFiveJobs(unittest.TestCase):
 
     def test_the_contents_list_of_start_here_has_the_three_groups(self):
         r = run_node(RAW, "HL.tabList('start').map((g) => [g.group, g.entries.map((e) => e.place)])")
-        self.assertEqual(r[0], ["Start here", ["start-top", "start-loop", "start-jobs"]], "the hero card and the loop come first (row 903), under one heading")
+        self.assertEqual(r[0], ["Start here", ["start-top", "start-loop", "start-first", "start-jobs"]], "the hero card and the loop come first (row 903), under one heading")
         self.assertEqual(r[1], ["The five jobs", [JOB_PLACES[i] for i in JOBS]])
         self.assertEqual(r[2][0], "Also under How do I...")
         # the two jobs that open a guide leave their how-to entries here, so those stay reachable
@@ -162,7 +162,7 @@ class TheNewEntries(unittest.TestCase):
         self.assertEqual(r[0], "howto-publish-the-report")
 
     def test_the_remaining_held_entries_stay_held(self):
-        for i in ("improve-wording-with-ai", "find-work-items", "import-and-export", "update-a-milestone"):
+        for i in ("improve-wording-with-ai", "find-work-items", "keep-the-use-cases", "read-the-milestones"):
             self.assertIn(i, LATER["howto"], i)
             self.assertNotIn(i, [t["id"] for t in shown_content()["howto"]["tasks"]])
 
@@ -177,7 +177,7 @@ class WhatNext(unittest.TestCase):
     def test_a_held_place_is_never_a_what_next_link(self):
         held = ["howto-" + i for i in LATER["howto"]] + ["ref-" + i for i in LATER["reference"]]
         self.assertTrue(held)
-        r = run_node(RAW, "HL.nextOf(%s)" % json.dumps(held + ["start-first"]))
+        r = run_node(RAW, "HL.nextOf(%s)" % json.dumps(held + ["start-foot"]))
         self.assertEqual(r, [])
 
     def test_no_next_list_gives_nothing(self):

@@ -21,7 +21,7 @@ from test_report_editor import Base
 from test_help_navigation import MOCKUP
 import build_page  # noqa: E402
 
-HELD_PLACES = ("howto-find-work-items", "howto-import-and-export", "howto-improve-wording-with-ai", "ref-peek")     # still held: never shown, never linked
+HELD_PLACES = ("howto-find-work-items", "howto-keep-the-use-cases", "howto-improve-wording-with-ai", "ref-peek")     # still held: never shown, never linked
 SIZES = (1400, 900)
 THEMES = ("light", "dark")
 
@@ -183,7 +183,7 @@ class Nav(Base):
         with chrome() as cdp:
             p = self.in_help(cdp)
             self.assertEqual(p.js("[...document.querySelectorAll('.hp-idx a')].map(a => a.textContent)"),
-                             [shown_content()["start"]["hero"]["title"], shown_content()["start"]["text"]["loop_title"], "Start here"] + [j[1] for j in shown_content()["start"]["jobs"]] + [x["t"] for x in shown_content()["howto"]["tasks"] if x["id"] not in [j[0] for j in shown_content()["start"]["jobs"] if len(j) < 5]] + [shown_content()["start"]["text"]["where_title"], shown_content()["start"]["text"]["rules_title"]])   # a job that opens a guide leaves its how-to entry in the list
+                             [shown_content()["start"]["hero"]["title"], shown_content()["start"]["text"]["loop_title"], shown_content()["start"]["text"]["first_title"], "Start here"] + [j[1] for j in shown_content()["start"]["jobs"]] + [x["t"] for x in shown_content()["howto"]["tasks"] if x["id"] not in [j[0] for j in shown_content()["start"]["jobs"] if len(j) < 5]] + [shown_content()["start"]["text"]["where_title"], shown_content()["start"]["text"]["rules_title"]])   # a job that opens a guide leaves its how-to entry in the list
             self.assertEqual(p.js("document.querySelector('.hp-idx a[aria-current]').textContent"), shown_content()["start"]["hero"]["title"])
             self.assertEqual(p.js("getComputedStyle(document.querySelector('.hp-idx')).position"), "sticky")
 

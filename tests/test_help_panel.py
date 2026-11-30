@@ -92,7 +92,7 @@ class Panel(Base):
         with chrome() as cdp:
             p = self.in_help(cdp)
             self.assertEqual(p.js("[...document.querySelectorAll('.hp-tabs [role=tab]')].map(b => b.textContent)"), ["Start here", "How do I…", "Reference"])
-            self.assertEqual(p.js("document.querySelectorAll('.hp-first li').length"), 0, "no held entry on Start here")
+            self.assertEqual(p.js("document.querySelectorAll('.hp-first li').length"), 5, "Your first ten minutes is shown (row 838)")
             # row 903: the hero card and The loop (five steps, the last a Your call step) sit above the jobs
             self.assertEqual(p.js("document.querySelectorAll('.hp-hero h2').length"), 1, "the hero card")
             self.assertEqual(p.js("document.querySelectorAll('.hp-steps li').length"), 5, "the loop has five steps")
@@ -152,7 +152,7 @@ class Panel(Base):
             p.until("!!document.querySelector('.hp-idx a')", "the contents list")
             p.js("document.querySelector('.hp-idx a[data-hlink=ref-keys]').click()")
             p.until("!!document.querySelector('#hp-ref-keys.hp-found')", "a contents link opens its place and flashes it")
-            self.assertEqual(p.js("document.querySelector('[data-hlink=ref-milestone-peek], [data-hlink=ref-picker], [data-hlink=howto-publish-the-report]')"), None)
+            self.assertEqual(p.js("document.querySelector('[data-hlink=ref-milestone-peek], [data-hlink=ref-top-bar], [data-hlink=howto-publish-the-report]')"), None)
             self.assertTrue(p.js("location.hash.indexOf('#dashboard') === 0"), "the page left is the Dashboard")
 
     def test_focus_goes_back_to_what_had_it_when_help_closes(self):                     # MEDIUM
