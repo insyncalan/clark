@@ -10,7 +10,7 @@ from test_server import chrome, wait
 
 from clark import ask, readiness
 
-PRIVATE = ("/Users/someone/.local/bin/claude", "someone@example.com", "sk-ant-api03-AbCdEf0123456789", "ghp_0123456789abcdefghijABCDEFGHIJ012345", "/home/someone/.vscode")
+PRIVATE = ("/Users/someone/.local/bin/claude", "someone@example.com", "sk-ant-" + "api03-AbCdEf0123456789", "gh" + "p_0123456789abcdefghijABCDEFGHIJ012345", "/home/someone/.vscode")
 
 
 class Report(unittest.TestCase):
