@@ -1705,26 +1705,50 @@ class _Pipe:
         return self.call("Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": True}, session)["result"].get("value")
 
 
+CHROME_START_TRIES = 3          # a Chrome that closes its pipe before it has answered one call is started again, up to this many starts in all
+
+
+def first_answer(pipe):
+    """True when Chrome answers its first call; False when it closes the pipe before that (the one failure that is started again:
+    CI runs 46374751333 and 46401684740 had `Chrome closed the pipe` on the first call of a fresh Chrome, in test_peek_fields, even alone).
+    Any other error is raised as it is."""
+    try:
+        pipe.call("Browser.getVersion")
+        return True
+    except BrokenPipeError:               # Chrome was already gone when the call was written
+        return False
+    except RuntimeError as e:
+        if "Chrome closed the pipe" in str(e):
+            return False
+        raise
+
+
 @contextlib.contextmanager
 def chrome():
     """Headless Chrome with a fresh profile, driven over its DevTools pipe. It is started and stopped through run_support
-    (both keychain flags; stopped on exit, on SIGTERM and by the runner's group kill), so no dialog and no orphan (#104)."""
-    to_r, to_w = os.pipe()
-    from_r, from_w = os.pipe()
-    prof = tempfile.mkdtemp(prefix="clark-chrome-profile-")
-    try:
-        proc = start_chrome(chrome_command(CHROME, prof), to_r, from_w)
-        command = list(proc.args) if isinstance(getattr(proc, "args", None), (list, tuple)) else None
-        os.close(to_r)
-        os.close(from_w)
+    (both keychain flags; stopped on exit, on SIGTERM and by the runner's group kill), so no dialog and no orphan (#104).
+    A Chrome that closes its pipe before it answers its first call is stopped and started again (CHROME_START_TRIES starts in all);
+    the last start is handed over as it is, so a Chrome that never starts still fails with its own message."""
+    for start in range(1, CHROME_START_TRIES + 1):
+        to_r, to_w = os.pipe()
+        from_r, from_w = os.pipe()
+        prof = tempfile.mkdtemp(prefix="clark-chrome-profile-")
         try:
-            yield _Pipe(to_w, from_r, proc, command)
+            proc = start_chrome(chrome_command(CHROME, prof), to_r, from_w)
+            command = list(proc.args) if isinstance(getattr(proc, "args", None), (list, tuple)) else None
+            os.close(to_r)
+            os.close(from_w)
+            try:
+                pipe = _Pipe(to_w, from_r, proc, command)
+                if first_answer(pipe) or start == CHROME_START_TRIES:
+                    yield pipe
+                    return
+            finally:
+                stop_chrome(proc)                  # asked, waited for, killed if need be, reaped
+                os.close(to_w)
+                os.close(from_r)
         finally:
-            stop_chrome(proc)                  # asked, waited for, killed if need be, reaped
-            os.close(to_w)
-            os.close(from_r)
-    finally:
-        remove_profile(prof)                   # not TemporaryDirectory: Chrome's helpers may still be writing (Linux)
+            remove_profile(prof)                   # not TemporaryDirectory: Chrome's helpers may still be writing (Linux)
 
 
 class PipeStuck(unittest.TestCase):
