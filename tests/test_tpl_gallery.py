@@ -9,6 +9,7 @@ Needs Chrome (the #33 harness) for the page tests. Fictional data only.
 import json
 import unittest
 
+from _paths import SRC
 from _classic_page import classic
 from _pictures import GOOD, GOOD_JPEG, GOOD_WEBP, PictureSteps, check, data, jpeg, published
 from _pictures_cases import PicturePage
@@ -122,6 +123,23 @@ class InThePage(PicturePage):
             p.saved()
             self.assertEqual(self.body(ref)["items"], {"1": {"caption": "<p>Fictional caption</p>"}})
             self.assertEqual(self.body(ref)["pictures"], {"1": pic})
+
+    def test_half_width_is_offered_and_a_half_width_gallery_is_two_across(self):
+        """Row 1233 (AP19): the catalogue offers the gallery at full and half width, and a half-width gallery draws two across at 1400 and 900."""
+        text = (SRC / "clark" / "page" / "src" / "logic" / "templates.js").read_text(encoding="utf-8")
+        self.assertRegex(text, r'id: "gallery"[^\n]*fit: \["full", "half"\]', "half width is offered")
+        gid = self.add({"v": 2, "pictures": {"1": GOOD, "2": GOOD, "3": GOOD}}, title="Fictional half")
+        sel = f"[data-id={json.dumps(gid)}]"
+        classic(self)
+        with self.chrome() as cdp:
+            p = self.visit(cdp)
+            p.until(f"document.querySelectorAll('{sel} .tpl-gal img').length === 3", "three pictures drawn")
+            p.js(f"(() => {{ const x = document.querySelector('{sel}'); x.className = x.className.replace(/slot-\\w+/, 'slot-left'); return true; }})()")
+            for width in (1400, 900):
+                cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
+                p.until(f"window.innerWidth === {width}", "the width is set")
+                tops = p.js(f"[...document.querySelectorAll('{sel} .tpl-gal img')].map(e => Math.round(e.getBoundingClientRect().top))")
+                self.assertEqual(len([t for t in tops if t == tops[0]]), 2, (width, tops))
 
     def test_t11_two_half_width_galleries_pair_side_by_side_at_1400_and_stack_at_900(self):
         """Row 1233 (AP19, ticket test 11, the page half): on the Classic page two half-width galleries share a row at 1400 and stack at 900."""

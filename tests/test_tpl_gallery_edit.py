@@ -188,7 +188,7 @@ class Grid(Page):          # AP1, AP2
 
 
 class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
-    def test_tile_at_both_widths_radius_12_border_2_selected_is_accent(self):
+    def test_tile_radius_12_border_2_and_selected_is_accent(self):
         for page in (1400, 900):
             self.mount(many(3), page)
             self.assertEqual(self.style(".tpl-gal-tile:nth-child(1)", "borderTopLeftRadius", "borderTopWidth", "borderTopStyle", "borderTopColor"),
@@ -207,13 +207,13 @@ class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
             self.val(f"document.querySelector('.tpl-gal-tile:nth-child(3)').dispatchEvent(new KeyboardEvent('keydown', {{key: {json.dumps(key)}, bubbles: true}}))")
             self.until("document.querySelector('.tpl-gal-tile:nth-child(3).sel')", f"{key!r} selects")
 
-    def test_frame_radius_9_cover_and_the_blue_grey_ground(self):
+    def test_frame_radius_9_cover_and_background(self):
         for page in (1400, 900):
             self.mount(many(2), page)
             self.assertEqual(self.style(".tpl-gal-frame", "borderTopLeftRadius", "overflow", "backgroundColor"), ["9px", "hidden", "rgb(230, 235, 246)"])   # --grey-100 (the mock-up draws #E8EDF8, a hex the Classic guards refuse)
             self.assertEqual(self.style(".tpl-gal-frame img", "objectFit"), ["cover"])
 
-    def test_add_tile_is_dashed_and_gone_at_six(self):
+    def test_add_tile_is_dashed_with_min_height_120(self):
         for page, _ in WIDTHS:
             with self.subTest(page):
                 self.add_tile_at(page)
@@ -249,7 +249,7 @@ class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
                     self.cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 2, "y": 2, "button": "none", "buttons": 0}, self.sid)
             self.dark(False)
 
-    def test_the_empty_area_is_one_large_dashed_area_with_the_words(self):
+    def test_empty_area_has_min_height_200_and_its_words(self):
         for page in (1400, 900):
             self.mount("", page)
             self.assertEqual(self.count(".tpl-gal-tile"), 0)
@@ -261,11 +261,12 @@ class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
             self.assertEqual(self.style(".tpl-gal-empty b", "fontSize")[0], "28px")
             self.assertEqual(self.style(".tpl-gal-empty span", "fontSize")[0], self.style(".tpl-gal-empty", "fontSize")[0], "the words keep the inherited size")
 
-    def test_caption_13px_muted_margin_8_2_0_at_both_widths(self):
+    def test_caption_under_the_frame_13px_muted(self):
         for page in (1400, 900):
             self.mount(many(2, {"items": {"1": {"caption": "Fictional site visit"}}}), page)
             self.assertEqual(self.count(".tpl-gal-tcap"), 1, "only an image with a caption has one")
             self.assertEqual(self.text(".tpl-gal-tcap"), "Fictional site visit")
+            self.assertGreaterEqual(self.val("document.querySelector('.tpl-gal-tcap').getBoundingClientRect().top"), self.val("document.querySelector('.tpl-gal-frame').getBoundingClientRect().bottom"), "the caption sits under the frame")
             self.assertEqual(self.style(".tpl-gal-tcap", "fontSize", "color", "marginTop", "marginRight", "marginBottom", "marginLeft", "textAlign"),
                              ["13px", "rgb(71, 85, 119)", "8px", "2px", "0px", "2px", "start"])
 
@@ -392,7 +393,7 @@ class Adding(Page):        # the file picker, the drop, the refusals
 
 
 class Words(Page):         # the fields and the count line
-    def test_description_caption_then_the_count_line_last_and_no_300(self):
+    def test_count_note_has_no_300_dpi_and_the_fields_words(self):
         self.mount(many(3))
         kids = self.val("[...document.querySelector('.tpl-gal-edit').children].map(e => e.className || e.tagName)")
         self.assertLess(kids.index("tpl-gal-fields"), self.val("[...document.querySelector('.tpl-gal-edit').children].findIndex(e => e.hasAttribute('data-count'))"))
