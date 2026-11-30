@@ -580,9 +580,18 @@ class ClaudeCommand(ask.Provider):
         self.failed = None                     # the short code of the check that last failed (see command and login_problem), None when none did
         self.connector_runner = None           # row 1306: the discovery command's seam for tests (None: the real one)
         self.last_used = ""                    # row 1306: the Used line of the last connector run (names only), "" when none was used
-        self.last_line = None                  # row 1306: the whole UsedLine of the last run that had a connector On and found, None otherwise
+        self.mine = threading.local()          # row 1458: the Used line is kept per thread (a question runs on one thread), never shared between two asks
+        self.last_line = None                  # row 1306: the whole UsedLine of the last run that had a connector On and found, None otherwise (this thread's: see last_line below)
         self.last_tokens = None                # row 1294: the tokens the command reported for the last answered question, None when none were
         self.passed = None                     # (path, when) of the last sign-in check status() passed, used once by ask()
+
+    @property
+    def last_line(self):
+        return getattr(self.mine, "line", None)      # row 1458: the line of the run this thread made last
+
+    @last_line.setter
+    def last_line(self, value):
+        self.mine.line = value
 
     # ----- the checks -----
     def command(self):
