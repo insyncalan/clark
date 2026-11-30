@@ -347,18 +347,27 @@ def _same_as_original(numbers):
     return "shape" not in numbers and "crop" not in numbers
 
 
-def _make_framed(original, numbers, width_max=None, framed_max=None):
+def _make_framed(original, numbers, width_max=None, framed_max=None, jpeg=False):
     """The framed copy (a data address) of `original`; the original itself when nothing is cut and it is not too wide.
-    `width_max` and `framed_max` are this template's limits; the Image gallery (row 1233) passes its own and shares the rest."""
+    `width_max` and `framed_max` are this template's limits; the Image gallery (row 1233) passes its own and shares the rest.
+    `jpeg` (row 1451, the Image gallery only): a JPEG is read here (clark.jpeg_read) and cut like a PNG, the framed copy is a PNG; one that cannot be read is refused
+    in the picture words. Every other caller still cuts a PNG only."""
     width_max, framed_max = width_max or WIDTH_MAX, framed_max or FRAMED_MAX      # read when called (a test may change the module's limits)
     kind, raw = _decode_data(original)
     if _same_as_original(numbers):
         size = png_size(raw) if kind == "png" else (_jpeg_size(raw) if kind == "jpeg" else _webp_size(raw))
         if size is not None and size[0] <= width_max and len(raw) <= framed_max:
             return original
-    if kind != "png":
+    if kind == "jpeg" and jpeg:
+        from clark import jpeg_read
+        try:
+            w, h, ch, rows = jpeg_read.read_jpeg(raw, PIXELS_MAX)
+        except jpeg_read.JpegError:
+            raise Bad(NOT_A_PICTURE) from None
+    elif kind != "png":
         raise Bad(CANT_FRAME)
-    w, h, ch, rows = _read_png(raw)
+    else:
+        w, h, ch, rows = _read_png(raw)
     x0, y0, x1, y1 = _window(w, h, numbers)
     rows = [r[x0 * ch:x1 * ch] for r in rows[y0:y1]]
     rows, nw, nh = _smaller(rows, x1 - x0, y1 - y0, ch, width_max)

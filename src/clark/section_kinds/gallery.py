@@ -12,7 +12,7 @@ gallery becomes version 2 when columns, shape or order is chosen (row 1620); a w
 pictures it holds are slots "1" to "6" of a version 2 body too, so nothing is migrated. The fields:
 - `columns` 2 or 3 (default 3, left out when 3): how many across at full width. The page shows two across at half width and at 900 px.
 - `shape` for ALL the images: "4:3" (default, left out), "square", "16:9" or "whole" (never the default). A shape other than "whole" is
-  cut here, by clark, from a PNG. A version 1 body has none and is published exactly as 1.0.7 did (no columns, no shape: the page draws
+  cut here, by clark, from a PNG or a JPEG (row 1451: read here, clark.jpeg_read; the default shape still leaves a JPEG as stored). A version 1 body has none and is published exactly as 1.0.7 did (no columns, no shape: the page draws
   it 4:3 as before); only a version 2 body publishes `columns` and `shape`, always both.
 - `order`: the slots in the order shown, all six (only when it is not the plain order 1 to 6). Dragging an image changes this and nothing
   else, so its caption, description, framing and image move with it. All six slots are listed (the pictures stay where they are).
@@ -169,7 +169,7 @@ def _numbers(item, shape, image):
 
 
 def _make(original, numbers):
-    return imagecap._make_framed(original, numbers, WIDTH_MAX, FRAMED_MAX)
+    return imagecap._make_framed(original, numbers, WIDTH_MAX, FRAMED_MAX, jpeg=True)
 
 
 def _check_v2(value):
