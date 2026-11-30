@@ -126,7 +126,7 @@ class Service(unittest.TestCase):
     def test_a_rename_removes_the_old_file(self):
         self.post({"scope": "all", "action": "save", "record": GOOD})
         self.assertEqual(self.post({"scope": "all", "action": "save", "was": "monday", "record": {**GOOD, "name": "weekly"}})[0], 200)
-        self.assertEqual(sorted(p.name for p in self.root.rglob("*.json")), ["weekly.json"])
+        self.assertEqual(sorted(p.name for p in self.root.rglob("*.json") if ".history" not in p.parts), ["weekly.json"])   # the old file is kept in .history (row 1453)
 
     def test_the_twenty_first_is_refused(self):
         for i in range(20):
