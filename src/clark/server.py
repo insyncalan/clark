@@ -41,6 +41,7 @@ Routes:
 - POST /api/providers/model {model, accept?}: the model asking uses, from a fixed list
 - POST /api/providers/size {size}: Size of one question in tokens, a whole number from 10,000 to 500,000 (row 1293; settings.json)
 - POST /api/providers/place {provider, action: "choose" pattern | "remove" place, confirm}: the Claude chosen among several, and the optional removal of one broken shortcut (row 1626)
+- GET /api/providers/ready: the splash and the failure card of the readiness check (row 1626)
 - GET /api/providers/progress; POST /api/providers/verify {provider}: the re-check (row 1492), one real request; POST /api/providers/cancel {provider}
 - POST /api/providers/test {}: Test the connection (row 1294): one short question to each model that is on, and how long each took
 - POST /api/page-error   the page reports a fault: one short line in the log at most, rate-limited (#110; log_routes.py)
@@ -1629,7 +1630,7 @@ class BrandLibrary:
 GET_ROUTES = {"/api/projects": projects_route, "/api/projects-overview": projects_overview_route, "/api/data": data_route, "/api/publication": publisher_route("latest"),
               "/api/export": export_route, "/api/section-file": section_file_read_route, "/api/use-cases": use_cases_route, "/api/backups": safety_route("listing"),
               "/api/movement": movement_route, "/api/activity": activity_route, "/api/milestones": milestones_route, "/api/ask-folders": ask_folders_route("read"), "/api/ask-instructions": ask_instructions_route("read"), "/api/ask-commands": ask_commands_route("read"),
-              "/api/ask-enabled": app_settings_route("read_ask"), "/api/ask-connectors": ask_connectors_read_route, "/api/ask-files": ask_files_read_route, "/api/ask-new-projects": ask_new_read_route, "/api/theme": app_settings_route("read_theme"), "/api/providers": ai_connect_route("get"), "/api/providers/progress": ai_connect_route("progress"), "/api/ask/status": ask_route("status"), "/api/ask/progress": ask_progress_route, "/api/ask-usage": ask_route("usage_read"), "/api/ai/status": ask_route("status", "ai"),
+              "/api/ask-enabled": app_settings_route("read_ask"), "/api/ask-connectors": ask_connectors_read_route, "/api/ask-files": ask_files_read_route, "/api/ask-new-projects": ask_new_read_route, "/api/theme": app_settings_route("read_theme"), "/api/providers": ai_connect_route("get"), "/api/providers/progress": ai_connect_route("progress"), "/api/providers/ready": ai_connect_route("ready"), "/api/ask/status": ask_route("status"), "/api/ask/progress": ask_progress_route, "/api/ask-usage": ask_route("usage_read"), "/api/ai/status": ask_route("status", "ai"),
               "/api/profile": profile_route("get"), "/api/preferences": preferences_route("get"), "/api/people": people_route("people_list"), "/api/update": update_route("status"), "/api/diagnostics": logs_route("diagnostics"),
               "/api/publications": past_route("listing"), "/api/past-report": past_route("open"), "/api/as-at": as_at_route, "/api/demo": demo_route("status"),
               "/api/brands": brand_route("listing"), "/api/notices": notices_route}
