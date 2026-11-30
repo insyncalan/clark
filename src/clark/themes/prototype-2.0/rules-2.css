@@ -618,12 +618,6 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shadow: none; }
 /* Row 1572 (Classic only; Cards keeps its look): the buttons of the slash command editor page change colour at once with the theme. The shared 120ms colour fade (edit.css) would otherwise show Cancel in the light theme's grey for a moment after the dark tokens are set (a contrast reading of 2.318 in CI, most likely, not proven). Colour only: the background, border and text colour change at once, the press movement (transform) keeps its fade; no token changes. */
 #slash-page button { transition-property: transform; }
-/* Row 1630 (Classic only; Cards keeps the ordinary row): the ask clark row in the quick bar is highlighted, as the approved mock-up (row 1630, option A) draws it: a brand-blue-tint wash, a 3px left edge in brand-blue-strong, an AI badge (an outlined pill with the spark, in status-blue-text) in place of the kind word, the label at weight 500, the send key in status-blue-text. The same first or last. Selected, it keeps the wash and its outline is brand-blue-strong (brand-blue on the dark wash is only 2.83:1). Tokens only; 12px, 7px, 14px and 3px are the mock-up's own lengths, with no token. */
-.pal-row[data-kind="ask clark"] { background: var(--brand-blue-tint); box-shadow: inset 3px 0 0 var(--brand-blue-strong); }
-.pal-row[data-kind="ask clark"] .ai-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 7px; border: 1px solid var(--status-blue-text); border-radius: 999px; color: var(--status-blue-text); font-size: 12px; font-weight: 600; letter-spacing: .04em; line-height: 1.3; }
-.pal-row[data-kind="ask clark"] .pal-label { font-weight: 500; }
-.pal-row[data-kind="ask clark"] .pal-more { color: var(--status-blue-text); }
-.pal-row[data-kind="ask clark"].on { background: var(--brand-blue-tint); outline-color: var(--brand-blue-strong); }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
 .fline-tail .vicons .seg.lsw button[aria-pressed="true"]:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
 @media (max-width: 900px) { .vtabs { flex-wrap: wrap; overflow-x: visible; } }
@@ -642,3 +636,10 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 [id="add-page-box"] .ap-chips i { font-style: normal; font-size: var(--size-caption); background: var(--grey-100); border-radius: 999px; padding: 1px 9px; }
 [id="add-page-box"] .ap-preview { background: var(--grey-50); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
 [id="add-page-box"] .ap-part { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--grey-500); border-radius: var(--radius); background: var(--surface); }
+
+/* Row 1630 (Classic only; Cards keeps the ordinary row): the ask clark row in the quick bar is highlighted, as the approved mock-up (row 1630, option A) draws it: a brand-blue-tint wash, a 3px left edge in brand-blue-strong, an AI badge (an outlined pill with the spark, in status-blue-text) in place of the kind word, the label at weight 500, the send key in status-blue-text. The same first or last. Selected, it keeps the wash and its outline is brand-blue-strong (brand-blue on the dark wash is only 2.83:1). Tokens only; 12px, 7px, 14px and 3px are the mock-up's own lengths, with no token. */
+.pal-row[data-kind="ask clark"] { background: var(--brand-blue-tint); box-shadow: inset 3px 0 0 var(--brand-blue-strong); }
+.pal-row[data-kind="ask clark"] .ai-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 7px; border: 1px solid var(--status-blue-text); border-radius: 999px; color: var(--status-blue-text); font-size: 12px; font-weight: 600; letter-spacing: .04em; line-height: 1.3; }
+.pal-row[data-kind="ask clark"] .pal-label { font-weight: 500; }
+.pal-row[data-kind="ask clark"] .pal-more { color: var(--status-blue-text); }
+.pal-row[data-kind="ask clark"].on { background: var(--brand-blue-tint); outline-color: var(--brand-blue-strong); }
