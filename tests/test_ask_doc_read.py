@@ -226,6 +226,40 @@ class Refusals(unittest.TestCase):
         with self.assertRaises(doc_read().DocRefused):
             doc_read().read(dm.doc(main=["a zqdocbody\r"] + ["b"] * n))
 
+    def overlapping(self, n, each, gap=0):
+        """A tiny .doc whose n pieces of `each` characters start `gap` bytes after the previous one, in a stream of `each` bytes."""
+        body = b"a" * ((n - 1) * gap + each)
+        cps = [i * each for i in range(n + 1)]
+        pcds = b"".join(struct.pack("<HIH", 0, ((dm.TEXT_AT + i * gap) * 2) | dm.COMPRESSED, 0) for i in range(n))
+        plc = b"".join(struct.pack("<I", x) for x in cps) + pcds
+        clx = b"\x02" + struct.pack("<I", len(plc)) + plc
+        fib = dm.fib(n * each, 0, 0, 0, len(clx), dm.TEXT_AT + len(body))
+        return dm.ole(fib.ljust(dm.TEXT_AT, b"\x00") + body, clx)
+
+    def test_1999_overlapping_pieces_are_refused_and_the_memory_stays_small(self):
+        import tracemalloc
+        raw = self.overlapping(1999, 400000)
+        self.assertLess(len(raw), 1 << 20)
+        tracemalloc.start()
+        try:
+            with self.assertRaises(doc_read().DocRefused):
+                doc_read().read(raw)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 50 * 1024 * 1024, peak)
+
+    def test_a_main_text_over_the_character_cap_is_refused(self):
+        raw = self.overlapping(2, 100, gap=100)
+        self.assertTrue(doc_read().read(raw).lines)
+        with mock.patch.object(doc_read(), "MAX_CHARS", 199), self.assertRaises(doc_read().DocRefused):
+            doc_read().read(raw)
+
+    def test_two_pieces_that_share_one_byte_are_refused_and_touching_pieces_are_read(self):
+        with self.assertRaises(doc_read().DocRefused):
+            doc_read().read(self.overlapping(2, 100, gap=99))
+        self.assertTrue(doc_read().read(self.overlapping(2, 100, gap=100)).lines)
+
     def test_a_doc_is_an_eml_refusal_so_both_paths_count_it_as_type(self):
         from clark import eml_read
         self.assertTrue(issubclass(doc_read().DocRefused, eml_read.EmlRefused))

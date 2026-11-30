@@ -7,6 +7,7 @@ The text is found as [MS-DOC] says: the FIB (flags, ccpText, the Clx position an
 first ccpText characters are read: footnotes, headers, footers, comments and the rest that follow the main text in character positions are not.
 Anything unsafe or unreadable raises DocRefused (an EmlRefused, so the callers count the file as `type`, never as a password):
 - a file over MAX_BYTES (the caller passes `truncated` when the file was cut at that size); a file that is not an OLE file or has a damaged or hostile one;
+- more than MAX_CHARS characters of main text; pieces of the main text that share bytes of the stream (a 1 MB file must not decode to gigabytes);
 - an encrypted file; a Word older than Word 97; a FIB, Clx or piece table that does not fit the file; more than MAX_PIECES pieces;
 - no text to read.
 """
@@ -17,6 +18,7 @@ from clark import eml_read, msg_read
 
 MAX_BYTES = eml_read.MAX_BYTES
 MAX_ENTRIES = msg_read.MAX_ENTRIES
+MAX_CHARS = MAX_BYTES                             # characters decoded from the main text of one file (the text size cap)
 MAX_PIECES = 2000                                 # pieces of the piece table of one file (the whole table, footnotes and headers too)
 WIDENT, MIN_NFIB = 0xA5EC, 0x00C1
 F_ENCRYPTED, F_WHICH_TABLE = 0x0100, 0x0200
@@ -80,6 +82,21 @@ def _pieces(clx):
 def _main_text(word, ccp_text, pieces):
     if ccp_text == 0 or ccp_text > pieces[-1][1]:
         raise DocRefused("ccpText does not fit the pieces")
+    if ccp_text > MAX_CHARS:
+        raise DocRefused("too big")
+    used, spans = 0, []
+    for first, last, offset, width in pieces:
+        if first >= ccp_text:
+            break
+        count = min(last, ccp_text) - first
+        used += count
+        if used > MAX_CHARS:
+            raise DocRefused("too big")
+        if count:
+            spans.append((offset, offset + count * width))
+    spans.sort()
+    if any(b[0] < a[1] for a, b in zip(spans, spans[1:])):
+        raise DocRefused("pieces share bytes")      # fast-saved pieces may sit out of order in the file, never on top of each other
     out = []
     for first, last, offset, width in pieces:
         if first >= ccp_text:
