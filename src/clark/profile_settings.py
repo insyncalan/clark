@@ -19,6 +19,11 @@ class Profile:
         self.data_dir = data_dir
         self.lock = threading.Lock()                 # two windows saving at once take turns; the file is replaced whole each time
 
+    def kept_preferences(self):
+        """Row 1769: the seam of /api/preferences for this data folder (the browser preferences kept beside settings.json)."""
+        from clark import preference_file
+        return preference_file.Preferences(self.data_dir)
+
     def get(self):
         """(200, {"ok": true, "name", "email", "alias"}): what was saved, "" for each that was not."""
         return 200, {"ok": True, **settings.profile(self.data_dir)}
