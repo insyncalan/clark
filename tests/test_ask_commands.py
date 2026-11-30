@@ -307,7 +307,7 @@ class AskCommandsKillersTest(unittest.TestCase):
         self.s.write(GOOD)
         self.s.write({**GOOD, "name": "other"})
         self.s.remove("check")
-        self.assertEqual(sorted(p.name for p in self.d.iterdir()), ["other.json"])
+        self.assertEqual(sorted(p.name for p in self.d.iterdir() if p.is_file()), ["other.json"])   # the old file is kept in .history (row 1453)
 
     def test_remove_and_reset_refuse_names_that_could_leave_the_folder(self):
         with self.assertRaises(ac.Refused):

@@ -4,10 +4,14 @@
 A file is `<name>.json` holding {name, menu, text, scope, result} (a person's own version of a built-in also has "replaces": that name; an
 AI-written one has "ai": true). read() skips a file it cannot trust and lists it, so one damaged file never hides the rest. write() checks
 every rule first, then writes to a side file and renames it over the real one, so a stop half way leaves the old file whole.
+Row 1453: the old file of every change, rename, remove and reset is kept in `ask-commands/.history/<project code, or none>/<name>-<YYYYMMDD-HHMMSS UTC>[-n].json`
+(a hard link or copy is made before the rename, so the old bytes are never lost), the last HISTORY_KEEP per command. read() never lists them.
 """
 import json
 import os
 import re
+import shutil
+import time
 from pathlib import Path
 
 FOLDER = "ask-commands"
@@ -19,6 +23,9 @@ LOCKED = ("history", "new")
 FIELDS = ("name", "menu", "text", "scope", "result")
 FILE_LIMIT = 8 * 1024          # a valid file is at most about 1,200 characters; anything bigger is not one of ours
 NAME_RE = re.compile(r"[a-z][a-z0-9-]*")
+HISTORY = ".history"
+HISTORY_KEEP = 10
+PROJECT_RE = re.compile(r"[A-Z][A-Z0-9]{2,6}")
 
 
 class Refused(Exception):
@@ -108,12 +115,99 @@ class AskCommands:
     def __init__(self, root, builtins=LOCKED, sub=""):
         """`sub` is a project's code: its commands are in a folder of their own inside `ask-commands` (the same names there win in that project)."""
         self.folder = Path(root) / FOLDER / sub
+        self.sub = sub
         self.builtins = tuple(builtins)
 
     def _file(self, name):
         if name_problem(name, (), name):           # a name that passes is only a-z, 0-9 and hyphen: no path can be built from it
             raise Refused("That is not a name a slash command can have.")
         return self.folder / (name + ".json")
+
+    def _history_dir(self, make=True):
+        """The folder of this scope's old versions (made when needed). A project code that is not a code, or a link in the way, is refused."""
+        if self.sub and not PROJECT_RE.fullmatch(self.sub):
+            raise Refused("That slash command could not be saved. Nothing was changed.")
+        base = self.folder.parent if self.sub else self.folder
+        base = base / HISTORY
+        d = base / self.sub if self.sub else base
+        for p in (base, d):
+            if p.is_symlink():
+                raise Refused("That slash command could not be saved. Nothing was changed.")
+        if make:
+            d.mkdir(parents=True, exist_ok=True)
+        elif not d.is_dir():
+            return None
+        if not str(d.resolve()).startswith(str((base.parent).resolve()) + os.sep):
+            raise Refused("That slash command could not be saved. Nothing was changed.")
+        return d
+
+    def _archive(self, name):
+        """Keeps the current file of `name` in the history (hard link, else a copy made under a `.part` name and linked into place). Nothing is pruned here: the caller calls _prune(name) once its change has happened."""
+        src = self._file(name)
+        if src.is_symlink() or not src.is_file():
+            return None
+        part = None
+        try:
+            d = self._history_dir()
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(time.time()))
+            n = 0
+            dest = None
+            while dest is None:
+                cand = d / ("%s-%s%s.json" % (name, stamp, "-%d" % n if n else ""))
+                try:
+                    os.link(src, cand)
+                    dest = cand
+                except FileExistsError:
+                    n += 1
+                except OSError:
+                    break
+            if dest is None:
+                part = d / (cand.name + ".part")
+                with open(src, "rb") as fh, open(part, "wb") as out:
+                    shutil.copyfileobj(fh, out)
+                while dest is None:
+                    cand = d / ("%s-%s%s.json" % (name, stamp, "-%d" % n if n else ""))
+                    try:
+                        os.link(part, cand)
+                    except FileExistsError:
+                        n += 1
+                        continue
+                    except OSError:
+                        if cand.exists():
+                            n += 1
+                            continue
+                        os.rename(part, cand)
+                    dest = cand
+            return dest
+        except OSError:
+            raise Refused("That slash command could not be saved. Nothing was changed.")
+        finally:
+            if part is not None:
+                part.unlink(missing_ok=True)
+
+    def _prune(self, name):
+        """Drops the versions of `name` beyond the last HISTORY_KEEP. Called only after the change itself has happened. A `.part` file is never a version."""
+        try:
+            d = self._history_dir(make=False)
+            if d is None:
+                return
+            mine = re.compile(r"%s-(\d{8}-\d{6})(?:-(\d+))?\.json" % re.escape(name))
+            kept = sorted((m.group(1), int(m.group(2) or 0), f) for f in d.iterdir() if (m := mine.fullmatch(f.name)) and f.is_file())
+            for _, _, f in kept[:-HISTORY_KEEP]:
+                f.unlink(missing_ok=True)
+        except (OSError, Refused):
+            pass
+
+    def _undo_archive(self, dest):
+        """A change that did not happen leaves no history entry behind (and no empty history folder)."""
+        if dest is None:
+            return
+        dest.unlink(missing_ok=True)
+        for d in ((dest.parent, dest.parent.parent) if self.sub else (dest.parent,)):
+            try:
+                d.rmdir()
+            except OSError:
+                break
 
     def read(self):
         """(records, damaged): the good records sorted by name, and the file names that were skipped."""
@@ -205,25 +299,53 @@ class AskCommands:
         target = self._file(keep["name"])
         self.folder.mkdir(parents=True, exist_ok=True)
         side = target.with_name(target.name + ".part")
+        kept = kept_was = None
+        renamed = bool(was and was != keep["name"] and rep is None)
+        fresh = not target.exists()
+        if renamed and not fresh:
+            raise Refused("You already have a slash command with that name.")
         try:
             side.write_text(json.dumps(keep, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            kept = self._archive(keep["name"])
+            if renamed:
+                kept_was = self._archive(was)
             os.replace(side, target)
-        except OSError:
+            if renamed:
+                try:
+                    self._file(was).unlink(missing_ok=True)
+                except OSError:
+                    if fresh:
+                        target.unlink(missing_ok=True)
+                    raise
+        except (OSError, Refused) as e:
             side.unlink(missing_ok=True)
-            raise Refused("That slash command could not be saved. Nothing was changed.")
-        if was and was != keep["name"] and rep is None:
-            self._file(was).unlink(missing_ok=True)
+            self._undo_archive(kept_was)
+            self._undo_archive(kept)
+            raise e if isinstance(e, Refused) else Refused("That slash command could not be saved. Nothing was changed.")
+        self._prune(keep["name"])
+        if renamed:
+            self._prune(was)
         return keep
+
+    def _drop(self, name):
+        """Archives the file of `name`, removes it, then prunes; a file that cannot be removed leaves no history entry."""
+        kept = self._archive(name)
+        try:
+            self._file(name).unlink(missing_ok=True)
+        except OSError:
+            self._undo_archive(kept)
+            raise Refused("That slash command could not be saved. Nothing was changed.")
+        self._prune(name)
 
     def remove(self, name):
         """Removes one of the person's own slash commands."""
         mine, _ = self.read()
         if not any(m["name"] == name and not m.get("replaces") for m in mine):
             raise Refused("Only your own slash commands can be removed.")
-        self._file(name).unlink(missing_ok=True)
+        self._drop(name)
 
     def reset(self, name):
         """Drops the person's version of a built-in; the built-in's own text comes back."""
         mine, _ = self.read()
         if any(m["name"] == name and m.get("replaces") for m in mine):
-            self._file(name).unlink(missing_ok=True)
+            self._drop(name)
