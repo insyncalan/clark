@@ -47,12 +47,12 @@ class Fixture(PrFixture):
         shim = Path(tempfile.mkdtemp(prefix="git-spy-"))
         log = shim / "calls.log"
         real = shutil.which("git")
-        (shim / "git").write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' % (log, real))
+        (shim / "git").write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' % (log, real), encoding="utf-8")
         (shim / "git").chmod(0o755)
         try:
             env = dict(self.env, PATH=str(shim) + os.pathsep + self.env.get("PATH", ""))
             r = subprocess.run([sys.executable, str(TOOL), *args], cwd=self.dir, env=env, capture_output=True, text=True)
-            calls = log.read_text().splitlines() if log.exists() else []
+            calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
         finally:
             shutil.rmtree(shim, ignore_errors=True)
         return r.returncode, r.stdout + r.stderr, calls
