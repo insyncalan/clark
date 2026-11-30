@@ -21,7 +21,7 @@ def check(kind, body):
     return sb.check(kind, body, BODY_RULES)
 
 
-PURE_LIBRARY = ("base64", "binascii", "hashlib", "re", "struct", "zlib")      # #96: standard library parts that read no file and no database (row 1223: hashlib, struct and zlib read and cut the bytes of an image in imagecap.py)
+PURE_LIBRARY = ("base64", "binascii", "hashlib", "operator", "re", "struct", "zlib")      # #96: standard library parts that read no file and no database (row 1451: operator picks the columns of a decoded JPEG row in section_kinds/jpeg_read.py; row 1223: hashlib, struct and zlib read and cut the bytes of an image in imagecap.py)
 
 
 class Generic(unittest.TestCase):

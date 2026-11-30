@@ -1,4 +1,4 @@
-"""Row 1451 (follow-up of 1233): a JPEG for the Image gallery. Server: clark reads a JPEG (src/clark/jpeg_read.py, standard library only) and cuts it to the shape the person
+"""Row 1451 (follow-up of 1233): a JPEG for the Image gallery. Server: clark reads a JPEG (src/clark/section_kinds/jpeg_read.py, standard library only) and cuts it to the shape the person
 chose, like a PNG; the default shape still leaves a JPEG as stored; an unreadable JPEG is refused with the existing words and nothing is stored; the stored original carries no
 camera details (the server refuses them, the page strips them); the limits do not change. Page (class Page): a JPEG that already fits (1 MiB, 1,600 px) is kept as a JPEG
 with its camera details dropped; a PNG and a JPEG that does not fit go the PNG way as before.
@@ -14,7 +14,7 @@ from test_tpl_gallery_edit import HELPERS, ID, Page as Base
 from _pictures import data
 from jpeg_fixtures import GPS_MARK, MAKE_MARK, arithmetic, cmyk, encode, gradient, truncated, twelve_bit
 from test_imagecap_full_server import decode
-from clark import jpeg_read
+from clark.section_kinds import jpeg_read
 from clark.section_kinds import gallery, imagecap
 from clark.section_kinds.base import Bad
 from clark.section_kinds.textimage import CAMERA_DETAILS

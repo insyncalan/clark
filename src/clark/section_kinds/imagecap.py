@@ -32,6 +32,7 @@ import re
 import struct
 import zlib
 
+from clark.section_kinds import jpeg_read
 from clark.section_kinds.base import Bad
 from clark.section_kinds.textimage import (ADD_PICTURE_BUTTON, BIG_PICTURE, NOT_A_PICTURE, NOT_CONTENT, OLD_VERSION, PICTURES, TEXT_LIMIT, UNKNOWN_FIELD, frame, line,
                                            picture, pictures_of, put, set_picture)
@@ -350,7 +351,7 @@ def _same_as_original(numbers):
 def _make_framed(original, numbers, width_max=None, framed_max=None, jpeg=False):
     """The framed copy (a data address) of `original`; the original itself when nothing is cut and it is not too wide.
     `width_max` and `framed_max` are this template's limits; the Image gallery (row 1233) passes its own and shares the rest.
-    `jpeg` (row 1451, the Image gallery only): a JPEG is read here (clark.jpeg_read) and cut like a PNG, the framed copy is a PNG; one that cannot be read is refused
+    `jpeg` (row 1451, the Image gallery only): a JPEG is read here (clark.section_kinds.jpeg_read) and cut like a PNG, the framed copy is a PNG; one that cannot be read is refused
     in the picture words. Every other caller still cuts a PNG only."""
     width_max, framed_max = width_max or WIDTH_MAX, framed_max or FRAMED_MAX      # read when called (a test may change the module's limits)
     kind, raw = _decode_data(original)
@@ -359,7 +360,6 @@ def _make_framed(original, numbers, width_max=None, framed_max=None, jpeg=False)
         if size is not None and size[0] <= width_max and len(raw) <= framed_max:
             return original
     if kind == "jpeg" and jpeg:
-        from clark import jpeg_read
         try:
             w, h, ch, rows = jpeg_read.read_jpeg(raw, PIXELS_MAX)
         except jpeg_read.JpegError:
