@@ -93,13 +93,12 @@ export const tabKeeps = (id) => (TABS.find(([k]) => k === id) || TABS[0])[2];
 const uniq = (xs) => [...new Set(xs.filter(Boolean))];
 export const GROUPS = [["status", "Status"], ["commitment", "Commitment"], ["on", ON_WORDS], ["nothing", "Nothing"]];
 export const groupLabel = (id) => (GROUPS.find(([k]) => k === id) || GROUPS[GROUPS.length - 1])[1];
-export const NONE_LABEL = "None";                                                // the group of the rows with no commitment (the Milestones cell's word)
 /** The groups of `shown` (already narrowed and ordered): [{key, label, rows}] in the group's own order. `words` is the server's commitment list, in its order. */
 export function groupsOf(shown, group, words) {
   const by = (keys, keyOf, label) => keys.map((k) => ({ key: k, label: label(k), rows: shown.filter((r) => keyOf(r) === k) })).filter((g) => g.rows.length);
   if (group === "status") return by(uniq([...STATUS_WORDS, ...shown.map((r) => r.status)]), (r) => r.status, (k) => k);
   if (group === "on") return by(["on", "off"], (r) => (r.on ? "on" : "off"), (k) => (k === "on" ? ON_WORDS : OFF_WORDS));
-  if (group === "commitment") return by([...uniq([...(words || []), ...shown.map((r) => r.commitment)]), ""], (r) => r.commitment || "", (k) => k || NONE_LABEL);
+  if (group === "commitment") return by([...uniq([...(words || []), ...shown.map((r) => r.commitment)]), ""], (r) => r.commitment || "", (k) => k || "\u2014");
   return [{ key: "", label: "", rows: shown }];
 }
 

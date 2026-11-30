@@ -19,7 +19,7 @@ from test_ask_panel import Stub
 from test_report_editor import Base
 
 NAME = "prototype-2.0"
-RULES = (ROOT / "src/clark/themes/prototype-2.0/rules.css").read_text(encoding="utf-8")
+RULES = (ROOT / "src/clark/themes/prototype-2.0/rules.css").read_text(encoding="utf-8") + (ROOT / "src/clark/themes/prototype-2.0/rules-1b.css").read_text(encoding="utf-8")
 CARDS_STYLE_MD5 = ["7195b3107c3b5022f3b40ad1dfbbe484"]        # page_html(branding=NO_BRAND, theme=None) on origin/main d3724869, before this row
 # keyframes of the panel's running animation, the end positions, the timing, and the panel's width
 PROBE = """(() => { const el = document.querySelector('#ask-panel'), a = el.getAnimations()[0]; if (!a) return null;

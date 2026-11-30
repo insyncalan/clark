@@ -4,7 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { askFilesRead, askFilesChange, words } from "./publishApi.js";
 
-const FILES_LINE = "Files: text, Markdown and CSV (5 files of 10 MB, for that question only). A project can turn these off for itself.";
+const FILES_LINE = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself.";
 
 function useFiles(code) {
   const [state, setState] = useState(null);          // null: not read yet; "unavailable"; or {on, off_here}

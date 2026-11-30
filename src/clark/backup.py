@@ -40,9 +40,9 @@ from pathlib import Path
 try:
     import fcntl                       # macOS and Linux; not on Windows, where only the in-process flag guards a restore
 except ImportError:
-    fcntl = None
+    fcntl = None  # type: ignore[assignment]      # the name is None where the module does not exist
 
-from clark import platform, published_copies, settings, store as clark_store, timefmt, typed
+from clark import platform, preference_file, published_copies, settings, store as clark_store, timefmt, typed
 from clark.store import Invalid
 
 # The default number of each kind of copy kept (whole number, 1 to 365). The number used is the data folder's settings.json
@@ -341,6 +341,7 @@ def finish(pending, kept):
         return
     if kept:
         prune(pending.folder, newest_has_rows=pending.has_rows, protect=(pending.path,))
+        copy_preferences(pending.data_dir, pending.folder)       # row 1769: the person's kept choices sit beside the backups (never raises)
         copy_out(pending.data_dir, pending.path, pending.has_rows)      # #622: only a copy that is kept goes to the copy folder
     else:
         with contextlib.suppress(OSError):
@@ -368,6 +369,7 @@ def make(path, folder, onedrive_roots, tag=None, protect=(), family=None):
     prune(folder, newest_has_rows=summary["rows"]["projects"] > 0, protect=(final, *protect))     # after a good copy only, and never an error
     if not os.path.lexists(final):
         raise Invalid(refusal(tag, folder, Invalid(SAVED)))         # removed straight after it was made
+    copy_preferences(Path(path).parent, folder)       # row 1769: the person's kept choices sit beside the backups (never raises)
     copy_out(Path(path).parent, final, summary["rows"]["projects"] > 0)     # #622: never raises
     return final
 
@@ -469,12 +471,48 @@ def _copy_worker(data_dir, folder, final, keep, has_rows):
                 raise Invalid(COPY_REFUSED)
             _copy_into(folder, final, keep, has_rows)
             _copy_kept(data_dir, folder)
+            copy_preferences(data_dir, folder)
         except Exception as e:
             warning = copy_warning_text(folder, e)
             LOG.warning("%s", warning)
             set_copy_warning(warning)
         else:
             set_copy_warning(None)
+
+
+def copy_preferences(data_dir, folder):
+    """Row 1769: the data folder's preferences.json is copied beside a backup (into `folder`: the backups folder, or the copy folder), under exactly
+    that name, whole and read back, replacing the one there: a backup carries the person's choices as they are now. No file there, nothing is
+    copied and the one already beside the backups stays. Never raises. True when it was copied."""
+    try:
+        source = Path(data_dir) / preference_file.FILE
+        if source.is_symlink() or not source.is_file():
+            return False
+        part = Path(folder) / f".{preference_file.FILE}.{os.getpid()}.{secrets.token_hex(4)}.part"
+        platform.private_file(part)
+        try:
+            _copy_checked(source, part)
+            platform.replace_file(part, Path(folder) / preference_file.FILE)
+        finally:
+            _clear(part)
+        return True
+    except Exception as e:
+        LOG.warning("preferences: the copy beside a backup could not be made (%s)", plain_reason(e))
+        return False
+
+
+def bring_back_preferences(data_dir, folder):
+    """Row 1769: after a restore, the preferences.json kept beside the backups (`folder`) comes back into the data folder, but only when the data
+    folder has none: a file there (readable or not) is the person's own, newer than the backup's, and is never replaced. Never raises.
+    True when it was put back."""
+    try:
+        source, dest = Path(folder) / preference_file.FILE, Path(data_dir) / preference_file.FILE
+        if os.path.lexists(dest) or source.is_symlink() or not source.is_file():
+            return False
+        return platform.write_file_unless_exists(dest, source.read_bytes())
+    except Exception as e:
+        LOG.warning("preferences: the file could not be put back (%s)", plain_reason(e))
+        return False
 
 
 KEPT_NAME = re.compile(r"[A-Z][A-Z0-9]{2,6}-[1-9][0-9]{0,5}\.(?:html|json|archived)")      # a kept publication's files, and nothing else (no temporary file, no link)
@@ -559,6 +597,7 @@ def bring_in(copy_folder, name, backups_dir, onedrive_roots=None):
     platform.private_file(part)
     try:
         _copy_checked(chosen, part)
+        bring_back_preferences(backups_dir, Path(copy_folder))     # row 1769: the copy folder's preferences.json, when the backups folder has none
         if os.path.lexists(dest):
             if dest.is_file() and not dest.is_symlink() and dest.read_bytes() == part.read_bytes():
                 return dest
@@ -638,7 +677,7 @@ def restore_over(store, name):
     return restore_path(store.path, name, store.backups_dir, store.onedrive_roots, store)
 
 
-_UNDER_WAY = set()                      # the databases a restore is working on in this process (a read must not finish it half-way)
+_UNDER_WAY: set[str] = set()                      # the databases a restore is working on in this process (a read must not finish it half-way)
 _UNDER_WAY_LOCK = threading.Lock()
 RESTORE_BUSY = "A restore is under way. Wait a moment and reload."
 LOCK_SUFFIX = ".restore.lock"           # clark.db.restore.lock: held exclusively by a restore; made by the restorer, never removed, never made by a reader
@@ -784,6 +823,7 @@ def _restore_path(path, name, folder, onedrive_roots, store):
     finally:
         if probe is not None:
             probe.close()
+    bring_back_preferences(path.parent, folder)        # row 1769: only when the data folder has none
     moved = any(aside.iterdir())
     if not moved:
         aside.rmdir()                     # there was no database to move aside
@@ -960,4 +1000,5 @@ def restore_into(folder, name, backups_dir, onedrive_roots=None):
     except BaseException:
         dest.unlink(missing_ok=True)
         raise
+    bring_back_preferences(folder, backups_dir)       # row 1769: the choices kept beside the backups come with it (the folder is new: nothing there to replace)
     return dest

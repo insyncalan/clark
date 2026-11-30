@@ -15,11 +15,13 @@ is not a Word file and one over the size limit are refused in words (the big one
 none of it.
 """
 import base64
+import inspect
 import json
 import re
 import sqlite3
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from _paths import SRC
@@ -91,6 +93,23 @@ class Screens(unittest.TestCase):
             p.js("document.querySelector('[data-mode=edit]').click()")
             p.until("document.querySelector('[data-mode=edit]').getAttribute('aria-pressed') === 'true'", "Edit")
         return p
+
+    DIALOG_STATE = ("(() => { const d = document.querySelector('#word-import-dialog'); "
+                    "return d ? 'dialog text: ' + d.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) : ''; })()")
+
+    def dialog_state(self, p):
+        """'' once the import box is gone, else its text (the state a failed wait reports; one read, no wait)."""
+        return p.js(self.DIALOG_STATE)
+
+    def preview_ready(self, p, what="the preview"):
+        """Row 1718: wait until the preview is shown AND the page has put focus on Add (it does so in an effect after the plan renders); an Enter sent before that goes nowhere. By state, no fixed sleep."""
+        p.until("!!document.querySelector('#word-import-dialog [data-add]')", what)
+        p.until("!!document.activeElement && document.activeElement.matches('#word-import-dialog [data-add]')", "focus is on Add")
+
+    def dialog_closed(self, p, what, seconds=30):
+        """Wait (by state, polling, no fixed sleep) until the import box is gone; on a timeout the message names `what` and the box's state."""
+        if not wait(lambda: not self.dialog_state(p), seconds):
+            self.fail("%s: the import box is still open, %s" % (what, self.dialog_state(p) or "dialog text: (none)"))
 
     def menu(self, p):
         p.js("document.querySelector('#profile-btn').click()")
@@ -627,15 +646,56 @@ class Import(Screens):
             before = self.counts()
             self.open_import(p)
             self.read_it(p)
-            p.until("!!document.querySelector('#word-import-dialog [data-add]')", "the preview")
+            self.preview_ready(p)
             p.key("Enter", code="Enter", vk=13)                          # Enter in the box is the Add button
-            p.until("!document.querySelector('#word-import-dialog')", "added")
+            self.dialog_closed(p, "added")
             self.assertEqual(self.sent[1][1]["accept"], "all")
             after = self.counts()
             self.assertEqual((after["actions"] - before["actions"], after["raid"] - before["raid"], after["decisions"] - before["decisions"]), (2, 1, 1))
             p.js("document.querySelector('.toast [data-undo]').click()")
             p.until("/Undone/.test(document.querySelector('.toast .toast-text').textContent)", "undone")
             self.assertEqual(self.counts(), before)
+
+    def test_enter_before_focus_is_on_add_adds_nothing_and_preview_ready_waits_for_the_focus(self):
+        """Row 1718: the cause of the CI failure. Enter does nothing while focus is off Add (the page moves it there after the plan renders), so the tests wait for that focus.
+        Mutant: preview_ready drops its focus wait, or the page stops focusing Add: red."""
+        with chrome() as cdp:
+            self.start()
+            p = self.page(cdp, edit=True)
+            self.open_import(p)
+            self.read_it(p)
+            self.preview_ready(p)
+            p.js("document.activeElement.blur()")
+            self.assertFalse(p.js("document.activeElement.hasAttribute('data-add')"), "focus is off Add")
+            p.key("Enter", code="Enter", vk=13)
+            self.assertTrue(p.js("!!document.querySelector('#word-import-dialog [data-add]')"), "Enter with focus off Add leaves the preview open")
+            self.assertEqual(len(self.sent), 1, "and sends nothing to add")
+            p.js("document.querySelector('#word-import-dialog [data-add]').focus()")
+            p.key("Enter", code="Enter", vk=13)
+            self.dialog_closed(p, "added once focus is on Add")
+
+    def test_dialog_state_helper_adds_no_wait_and_no_skip(self):
+        class Fake:
+            def __init__(self, state):
+                self.state, self.reads = state, 0
+
+            def js(self, expr):
+                self.reads += 1
+                return self.state
+
+        slept = []
+        with mock.patch("time.sleep", slept.append):
+            gone = Fake("")
+            self.dialog_closed(gone, "added")
+            self.assertEqual((gone.reads, slept), (1, []), "a closed box costs one read and no wait")
+            with self.assertRaises(AssertionError) as e:
+                self.dialog_closed(Fake("dialog text: Add 4 items"), "added", seconds=0.01)
+        said = str(e.exception)
+        self.assertIn("added", said, "the message names the missing condition")
+        self.assertIn("still open", said)
+        self.assertIn("dialog text: Add 4 items", said, "the message holds the box's state")
+        src = inspect.getsource(Screens.dialog_closed) + inspect.getsource(Screens.dialog_state)
+        self.assertNotRegex(src, r"skip|time\.sleep")
 
     def test_closing_the_preview_adds_nothing_and_the_same_file_can_be_read_again(self):
         with chrome() as cdp:
@@ -730,7 +790,7 @@ class Import(Screens):
             p = self.page(cdp, edit=True)
             self.open_import(p)
             self.read_it(p)
-            p.until("!!document.querySelector('#word-import-dialog [data-add]')", "the preview")
+            self.preview_ready(p)
             p.key("Enter", code="Enter", vk=13)
             p.until("!document.querySelector('#word-import-dialog')", "added")
             self.open_import(p)
@@ -825,8 +885,7 @@ class Import(Screens):
             self.assertEqual(self.focus_is(p), "profile-btn")
             self.open_import(p)
             self.read_it(p)
-            p.until("!!document.querySelector('#word-import-dialog [data-add]')", "the preview")
-            self.assertTrue(p.js("document.activeElement.hasAttribute('data-add')"), "focus is on Add")
+            self.preview_ready(p)
             p.js("document.querySelector('.wi-item input[data-n=\"1\"]').focus()")
             p.key(" ", code="Space", vk=32)
             p.until("document.querySelector('#word-import-dialog [data-add]').innerText === 'Add 3 items'", "Space unticks an item")

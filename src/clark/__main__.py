@@ -24,6 +24,7 @@ import shutil
 import socket
 import signal
 import sys
+import threading
 import tempfile
 from pathlib import Path
 
@@ -605,6 +606,8 @@ def main(argv=None, out=None, err=None, serve=server.serve, open_url=platform.op
         folders_seam = ask_folders.AskFolders(store.path, roots, data_dir=store.path.parent, indexer=indexer)
         folders_seam.start_missing()                                # Row 1366: a saved folder with no index file is read from launch, not only once the page or a question asks
         connect, asker = ai_connect.chain(store.path.parent)       # #54: Settings › AI; asking goes through it
+        if store.ask_enabled():                                    # row 1626: at every start while asking is on, the readiness check runs in the background and the page does not wait for it
+            threading.Thread(target=lambda: connect.start_check("start", True), daemon=True).start()
         draft_seam = draft_email_feed.make(
             store.data_for, profile=lambda: {"name": who.get()[1]["name"], "own_domains": who.own_domains()},
             rules_for=lambda c: draft_email_feed.rules_from_inputs(publish.read_inputs(store, c)),
@@ -655,7 +658,7 @@ def main(argv=None, out=None, err=None, serve=server.serve, open_url=platform.op
             shutil.rmtree(scratch, ignore_errors=True)
 
 
-def stop(signum, frame):
+def stop(_signum, frame):
     raise KeyboardInterrupt
 
 

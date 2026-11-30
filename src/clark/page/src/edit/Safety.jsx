@@ -2,13 +2,14 @@
 // The server decides and checks everything; this draws its answers in plain words (logic/safety.js). `api` and `reload` are
 // seams for the tests; the page passes neither.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { listBackups, previewBackup, restoreBackup, setCopyFolder } from "./safetyApi.js";
+import { listBackups, previewBackup, restoreBackup, resetPreferences, setCopyFolder } from "./safetyApi.js";
 import * as L from "../logic/safety.js";
+import { ask } from "./Bulk.jsx";
 
 // Item 1200: the example shown in the empty copy-folder box (placeholder text, not a value).
 export const COPY_PLACEHOLDER = "/Users/you/OneDrive/clark backups";
 
-const REAL = { list: listBackups, preview: previewBackup, restore: restoreBackup, setCopyFolder };
+const REAL = { list: listBackups, preview: previewBackup, restore: restoreBackup, setCopyFolder, resetPrefs: resetPreferences };
 
 // Copy my backups to (#622): one optional folder, off until a path is saved. Saved by the Save button or Enter (never by leaving the box,
 // because saving makes the folder when it isn't there). An empty box turns it off. The server decides; a refusal is shown under the box
@@ -50,7 +51,29 @@ export function CopyFolder({ list, api, saved, row }) {
   );
 }
 
-export function Safety({ api = REAL, reload = () => window.location.reload(), store }) {
+// Row 1781: the line that says the preferences are kept, and Reset all preferences. The button asks first, in the house question (Bulk.jsx `ask`, with
+// Cancel); only its yes resets, and the page then reloads with the defaults. A reset the server did not take changes nothing and says so (the page's
+// own words for that).
+export function PrefsReset({ api, reload, local }) {
+  const [failed, setFailed] = useState(false);
+  async function reset() {
+    const r = await api.resetPrefs();
+    if (!(r.status === 200 && r.body && r.body.ok === true)) { setFailed(true); return; }
+    L.clearPrefs(local);
+    reload();
+  }
+  return (
+    <div class="prefs-reset" id="prefs">
+      <p class="muted" id="prefs-kept">{L.PREFS_KEPT}</p>
+      <div class="row">
+        <button type="button" class="btn sm" id="prefs-reset" aria-describedby="prefs-said" onClick={() => { setFailed(false); ask(L.PREFS_RESET, reset, { yesLabel: L.PREFS_RESET, cancelFirst: true }); }}>{L.PREFS_RESET}</button>
+      </div>
+      <div id="prefs-said" role={failed ? "alert" : "status"} aria-live="polite">{failed ? L.GENERIC : ""}</div>
+    </div>
+  );
+}
+
+export function Safety({ api = REAL, reload = () => window.location.reload(), store, local = (() => { try { return window.localStorage; } catch (e) { return null; } })() }) {
   const [state, setState] = useState({ phase: "loading", list: null, message: "" });
   const [panel, setPanel] = useState(null);                  // null, or {name, preview, confirming}
   const [busy, setBusy] = useState(false);
@@ -155,6 +178,7 @@ export function Safety({ api = REAL, reload = () => window.location.reload(), st
           )}
         </div>
       ) : null}
+      <PrefsReset api={api} reload={reload} local={local} />
       <div class="pub-msg" ref={msgEl} tabIndex={-1} role={msg && msg.kind === "error" ? "alert" : "status"} aria-live="polite">{msg ? <p class={msg.kind}>{msg.text}</p> : null}</div>
     </section>
   );

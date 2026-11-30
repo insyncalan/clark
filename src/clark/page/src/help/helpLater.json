@@ -1,68 +1,27 @@
 {
  "about": "Help entries held back until the part of clark they describe is on the page. The source (helpContent.json) stays whole. Each id here is hidden from all three tabs, the search, the contents lists and Open-at-a-place. To release an entry when its item has merged: remove its line here, then run tests/test_help_shown.py: it checks every bold name, key and screen of what is shown against the page's own source, and names anything the page still lacks.",
  "start": {
-  "first": "Import and the profile circle",
   "foot": "the how-to entries"
  },
  "howto": {
   "find-work-items": "work item filters",
-  "choose-what-the-client-sees": "the client view",
-  "import-and-export": "Import and Export",
-  "use-the-tiles": "At a glance tiles",
   "keep-the-use-cases": "use cases",
   "add-supporting-documents": "supporting documents",
-  "update-a-milestone": "the milestone peek",
-  "act-on-a-slipped-milestone": "the Movement actions and the Internal note (#458)",
   "read-the-milestones": "timeline and calendar",
-  "format-text": "the editor",
   "improve-wording-with-ai": "the AI menu",
   "show-progress": "the Progress tracker template (it can be added once it is in the Add a section box)"
  },
  "reference": {
   "top-bar": "the project menu and profile circle",
-  "dashboard": "the peek, Week ending and On this page",
-  "picker": "the picker (nothing opens it yet)",
   "milestone-peek": "the milestone peek",
   "timeline-calendar": "timeline and calendar",
   "editor": "the editor",
   "ai-menu": "the AI menu",
   "client-page": "the published page",
   "excel": "Excel import (the page only exports today)",
-  "saving": "history and ask clark",
   "icons": "the icons it names (many are not on the page yet)"
  },
- "keys": [
-  {
-   "at": 6,
-   "keys": "[[Mod+Enter]]",
-   "waits_for": "the editor"
-  },
-  {
-   "at": 7,
-   "keys": "[[/]] in an editor",
-   "waits_for": "the editor"
-  },
-  {
-   "at": 12,
-   "keys": "[[Enter]] or [[Space]]",
-   "waits_for": "a section menu on the grip"
-  },
-  {
-   "at": 13,
-   "keys": "[[Alt+Left]] [[Alt+Right]]",
-   "waits_for": "At a glance tiles"
-  },
-  {
-   "at": 14,
-   "keys": "[[Enter]] or [[Space]]",
-   "waits_for": "use cases"
-  },
-  {
-   "at": 16,
-   "keys": "[[Mod+Z]]",
-   "waits_for": "the editor"
-  }
- ],
+ "keys": [],
  "missing": {
   "howto-check-before-you-publish": "the Not reviewed in 14 days chip in the Publish box, which the page does not have yet"
  },

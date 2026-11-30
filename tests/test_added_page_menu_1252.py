@@ -60,6 +60,26 @@ class AddedPageTab(Base):
             tabs = p.js(TABS)
             self.assertEqual(tabs[-3:], ["Gantt", "Alpha page", "Beta page"], tabs)
 
+    def check_order(self, width):
+        self.add("Alpha page")
+        self.add("Beta page")
+        self.add("Secret page", hidden=1)
+        with sqlite3.connect(str(self.store.path)) as con:
+            con.execute("UPDATE projects SET show_gantt_editor = 1 WHERE code = 'ABC'")
+        with chrome() as cdp:
+            p = self.open_page(cdp, width)
+            tabs = p.js(TABS)
+            self.assertEqual(tabs, ["Dashboard", "Work items", "Milestones", "Use cases", "Gantt", "Alpha page", "Beta page"], tabs)
+            self.assertNotIn("Settings", tabs, "Settings is no tab (row 976): it opens from the profile menu, so the added pages end the tab row")
+
+    def test_menu_order_after_gantt_and_no_settings_tab_1400(self):
+        """Regression pin (passes on main, no red-first): the whole tab row after adding pages, Gantt then the added pages in order, hidden one left out, Settings not a tab."""
+        self.check_order(1400)
+
+    def test_menu_order_after_gantt_and_no_settings_tab_900(self):
+        """Regression pin (passes on main, no red-first): the same order at 900."""
+        self.check_order(900)
+
     def test_address_opens_the_page_and_a_hidden_one_falls_back(self):
         pid = self.add("Supplier status")
         gone = self.add("Hidden page", hidden=1)

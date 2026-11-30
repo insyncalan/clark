@@ -14,7 +14,7 @@ import html
 import re
 from dataclasses import dataclass
 
-from clark import glance, publish, sanitise
+from clark import glance, publish, sanitise, secret_screen
 from clark import ask
 from clark import milestones, timefmt
 from clark.ask import BUDGET, ID_PATTERN, MAX_PASSAGE, Passage
@@ -280,3 +280,56 @@ def project_data(store, code, question="", budget=BUDGET, as_at=None, limit=None
     chosen, left = choose(passages, question, budget, ask.MAX_PASSAGES if limit is None else limit)     # the request takes at most MAX_PASSAGES: more is refused
     counts = tuple((k, sum(p.text.count("\n") + 1 for p in chosen if p.label == LABELS[k]), t) for k, t in totals.items() if t)
     return ProjectData(chosen, facts_of(selected, inputs.get("as_at") if _is_day(inputs.get("as_at")) else None), left, secret, timefmt.day_text(inputs.get("as_at")) if _is_day(inputs.get("as_at")) else "", counts, cut)
+
+
+# ===== Row 1610: the text of a report section =====
+SECTION_LABEL = "report: sections"
+SECTION_KINDS = ("text",)          # the kinds whose body is the editor's own text; the JSON-body kinds (section_bodies) wait for a later row
+SECTION_SHARE = BUDGET // 2        # the project's share of the budget (ask_service.PROJECT_SHARE is the same number)
+_BREAKS = re.compile(r"</(p|li|div|h[1-6]|tr)>|<br\s*/?>", re.I)
+
+
+@dataclass(frozen=True)
+class SectionData:
+    """The picked sections' text as passages. `secret` is how many lines or titles were left out because they looked like a password or a
+    key, `left_out` how many passages did not fit the limits, `cut` how many lines were longer than MAX_PASSAGE and were cut."""
+    passages: tuple
+    secret: int = 0
+    left_out: int = 0
+    cut: int = 0
+
+
+def section_lines(section):
+    """One section as lines: its ID and title, then one line per paragraph of its text. Empty for a kind that is not read."""
+    if section.get("type") not in SECTION_KINDS:
+        return []
+    head = " | ".join(x for x in (str(section.get("id") or ""), plain(section.get("title") or "")) if x)
+    body = publish.clean_html(section.get("body") or "")
+    paragraphs = [plain(x) for x in _BREAKS.sub("\n", body).split("\n")]
+    return [head] + [x for x in paragraphs if x]
+
+
+def section_passages(store, code, ids):
+    """Row 1610: the text of the sections `ids` of project `code`, read only (publish.read_inputs' one read-only transaction), a hidden section
+    included (read for the owner, as hidden rows are). A section of another project or a kind that is not the editor's own text is not read.
+    The limits of the work-item path hold: a line is cut at MAX_PASSAGE, a line (or a title) that looks like a password or a key is left out
+    and counted, at most ask.MAX_PASSAGES passages and the project's share of the budget. Raises publish.PublishError for a code that is not a project."""
+    wanted = set(ids)
+    inputs = publish.read_inputs(store, code, None, ask=True)
+    passages, secret, cut, lines_all = [], 0, 0, 0
+    for section in inputs.get("sections") or ():
+        if section.get("id") not in wanted:
+            continue
+        lines = section_lines(section)
+        if not lines:
+            continue
+        if secret_screen.name_looks_like_secret(plain(section.get("title") or "")):
+            secret += 1
+            continue
+        keep = [x for x in lines if not ask._secret(x)]      # every line is screened whole, whatever its length
+        more, _n = _cut_screened(SECTION_LABEL, keep)
+        cut += long_rows(keep)
+        passages += more
+        secret += len(lines) - len(keep)
+    chosen, left = choose(passages, "", SECTION_SHARE, ask.MAX_PASSAGES)
+    return SectionData(chosen, secret, left, cut)

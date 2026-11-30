@@ -17,21 +17,22 @@
 # NO Tests run on a push to main (Bifrost 2.0 P7, the owner, 26-11): a change was tested in Mergify's combined run (branch mergify/merge-queue/*, or the merge_group event) before it merged.
 #
 # macOS (the owner, 24-11-2026, row 1602: "require the Mac smoke set only; run the full suite nightly as advisory"):
-#  - REQUIRED: the Mac smoke set (one job, the files that test what is Mac-specific) on a release branch and on a
-#    pull request into one, on a pull request that changes Mac-specific code (platform.py, updates.py, the launcher and the package
+#  - SMOKE SET: the Mac smoke set (one job, the files that test what is Mac-specific) runs on a release branch and on a
+#    pull request into one, but there it is reported and never required (P12-18, the owner 23-11 and 26-11: a macOS failure never blocks);
+#    it is REQUIRED on a pull request that changes Mac-specific code (platform.py, updates.py, the launcher and the package
 #    files), and on a pull request that carries the label `full-ci`. Nothing else asks for a Mac.
 #  - ADVISORY: the full macOS suite (the newest Python, every file, nine shards) runs in the nightly on main only; a red shard shows
 #    in the run and never turns "Tests passed" red (continue-on-error, set by the plan for `schedule`).
 #  - ON DEMAND: a hand-started run with macos=true (Actions > Tests > Run workflow, or gh workflow run Tests --ref <branch> -f macos=true)
-#    adds the full macOS suite, required for that run, in place of the smoke set. Use it for a change that needs a full Mac run.
+#    adds the full macOS suite, ADVISORY for that run (P12-18: a red shard shows, never turns "Tests passed" red), in place of the smoke set. Use it for a change that needs a full Mac run.
 #    When "files" names test files (a word with test_ in it, e.g. -f files="--repeat 10 test_ask_btn_dot_1349.py"), the macOS side is
 #    ONE job (shard 1/1, which holds every named file), not nine: run 45805635711 named one file and started nine macOS jobs, eight of
 #    them with no file to run, and macOS runners are the scarce ones (the owner, 26-11). The plan decides (output macmatrix).
 # A macOS runner that fails to start is re-run once before anyone calls it a failure.
 #
 # macOS shards: one job with a matrix of nine (of one when test files are named; the plan writes the list), so `needs.macos.result` is ONE value for the whole matrix (success only if all
-# shards pass; skipped when the job's `if` is false). Each runs two test files at a time (JOBS 2): three Chrome tests at once on the
-# 3-vCPU, 7 GB runner starved each other, which made the flake. The gate reads that result, so it never depends on a shard's name.
+# shards pass; skipped when the job's `if` is false). Each runs one test file at a time (JOBS 1, row 1625; it was 2): three Chrome tests at once on the
+# 3-vCPU, 7 GB runner starved each other, which made the flake, and two at once still stalled at the first call of a fresh page under load. The gate reads that result, so it never depends on a shard's name.
 #
 # The gate: "Tests passed" is the one result to require. A gate row can be absent because a job with `needs` has no check run
 # until its needs finish (so it is missing while a needed job still runs). A stale red gate appeared when concurrency cancelled a
@@ -121,6 +122,8 @@ jobs:
             workflow_dispatch) FULL=1; if [ "$MACOS_INPUT" = "true" ]; then MACOS=1; fi ;;
             schedule) FULL=1; MACOS=1; ADVISORY=1 ;;      # every nightly run on main: the full Ubuntu matrix and the full macOS suite, ADVISORY: a red shard shows, the gate stays green (the owner, 24-11, row 1602)
           esac
+          # A hand-started run with macos=true: the full Mac shards run, advisory (P12-18, G2: a macOS failure never blocks). After the case above, which sets MACOS.
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$MACOS" ]; then ADVISORY=1; fi
           case "$BRANCH" in
             release-*|v*-release*) FULL=1; REL=1 ;;
             cut-v*) FULL=1; SMOKE=1; CUT=1 ;;      # a release cut (cut-v1.3.13): the Mac smoke set runs and is reported, but it is never part of "Tests passed" (the owner, 26-11, row 1602, question 74: "the smoke set runs on every cut and is reported, but never stops it")
@@ -134,9 +137,9 @@ jobs:
           case ",$LABELS," in
             *,full-ci,*) FULL=1; SMOKE=1 ;;
           esac
-          # A release branch, and a pull request into one, runs the Mac smoke set (required), not the full macOS suite (the owner, 24-11, row 1602).
-          # The full suite on a release line is still there on demand: a hand-started run with macos=true (the line above clears the smoke set then).
-          if [ -n "$REL" ]; then SMOKE=1; fi
+          # A release branch, and a pull request into one, runs the Mac smoke set, reported and never required (CUT=1: the gate ignores the result; P12-18, G1), not the full macOS suite (the owner, 24-11, row 1602).
+          # The full suite on a release line is still there on demand: a hand-started run with macos=true (advisory; the macOS line below clears the smoke set then).
+          if [ -n "$REL" ]; then SMOKE=1; CUT=1; fi
           # A pull request that changes a guarded file is the full Ubuntu matrix without the label, and macOS only when the file is
           # Mac-specific (platform, updates, the launcher and the package files); the release gate runs macOS on everything else. A file moved away from a guarded path counts too (#593):
           # the API gives the old name as previous_filename, so both names are listed. The changed files come from the API
@@ -374,6 +377,28 @@ jobs:
       - name: Compile every .py file on Python 3.9
         run: python3 dev/tools/pre_ci.py --compile39
 
+  manifest:
+    # Why: a pull request that adds test ids without regenerating tests/core_manifest.txt (built by `core_select.py --write`, at most 10,000 ids)
+    # used to show red only late (test_core_manifest). This job makes it red on the pull request itself (the owner, 29-11).
+    # Needs more than a bare checkout: --check reads `git log` and `git blame`, so the whole history is fetched (fetch-depth: 0).
+    # After this lands, every pull request that adds or renames a test id also commits the regenerated manifest.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+    name: ubuntu-24.04 · Python 3.x · core manifest check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.x"
+
+      - name: The core manifest is current
+        run: python3 dev/tools/core_select.py --check
+
   shard-times:
     # The nightly only: one refreshed dev/tools/shard_times.txt from the real times of this run's Ubuntu shards, uploaded as the
     # artifact `shard-times`. This workflow stays read-only and opens nothing itself. The one-file pull request that brings the
@@ -493,7 +518,7 @@ jobs:
       - name: Tests
         env:
           FILES: ${{ github.event.inputs.files }}
-          JOBS: 2
+          JOBS: 1
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
           CLARK_RESULTS: ${{ runner.temp }}/test-results.json
@@ -556,7 +581,7 @@ jobs:
     # with its own flag. So a FAILED or cancelled required job fails the gate, and a job skipped by the cheap path does not.
     # (A cancelled run posts no gate at all, see the header.)
     name: Tests passed
-    needs: [plan, tests, tests-py39, macos, macos-smoke, named, py39-compile]
+    needs: [plan, tests, tests-py39, macos, macos-smoke, named, py39-compile, manifest]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
@@ -574,6 +599,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           NAMED: ${{ needs.named.result }}
           COMPILE39: ${{ needs.py39-compile.result }}
+          MANIFEST: ${{ needs.manifest.result }}
         run: |
           echo "plan: $PLAN; Linux 3.x: $TESTS; Linux 3.9: $PY39 (required: ${WANT_PY39:-no}); macOS: $MACOS (required: ${WANT_MACOS:-no})"
           test "$PLAN" = "success"
@@ -581,8 +607,11 @@ jobs:
           # a pull request also needs its named tests and the Python 3.9 compile check; no other event runs them
           echo "named tests: $NAMED; Python 3.9 compile: $COMPILE39"
           if [ "$EVENT" = "pull_request" ]; then test "$NAMED" = "success"; test "$COMPILE39" = "success"; else test "$NAMED" = "skipped"; test "$COMPILE39" = "skipped"; fi
+          # a pull request and a merge-queue run also need the core manifest check (core_select.py --check); no other event runs it
+          echo "core manifest check: $MANIFEST"
+          if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "merge_group" ]; then test "$MANIFEST" = "success"; else test "$MANIFEST" = "skipped"; fi
           if [ -n "$WANT_PY39" ]; then test "$PY39" = "success"; else test "$PY39" = "skipped"; fi
-          # the full macOS shards are never required on a pull request, a push to main or a release line (the Mac smoke set below is the Mac check there); only a hand-started run with macos=true requires them, and the nightly is advisory (ADVISORY=1: no check here)
+          # the full macOS shards are never required on a pull request, a push to main or a release line (the Mac smoke set below is the Mac check there); a hand-started run with macos=true and the nightly are advisory too (ADVISORY=1: no check here)
           if [ "$EVENT" = "pull_request" ]; then :; elif [ -n "$WANT_MACOS" ] && [ -z "$ADVISORY" ]; then test "$MACOS" = "success"; elif [ -z "$WANT_MACOS" ]; then test "$MACOS" = "skipped"; fi
           # a release cut (cut-v*): the Mac smoke set runs and its result is shown, but a red smoke never turns "Tests passed" red (the owner, 26-11, row 1602)
           if [ -n "$CUT" ]; then echo "Mac smoke set on a cut (reported, never required): $SMOKE"; SMOKE=skipped; WANT_SMOKE=""; fi

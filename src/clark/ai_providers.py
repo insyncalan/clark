@@ -42,8 +42,8 @@ class Provider:
 
 class Subscription(Provider):
     """A person's own signed-in command as a provider. `command` is a seam for the tests."""
-    contexts = {}
-    names = {}
+    contexts: dict[str, int] = {}
+    names: dict[str, str] = {}
 
     def __init__(self, command):
         self.command = command
@@ -105,7 +105,7 @@ class Chosen(ask.Provider):
     def __init__(self, providers, pick, off_words):
         self.providers, self.pick, self.off_words = tuple(providers), pick, off_words
         self.last_tokens = None            # row 1294: the tokens the chosen command reported for the last answered question, None when none were
-        self.last_line = None              # row 1306: the whole UsedLine of the last answered question's connector run, None when none (or ChatGPT)
+        self.mine = threading.local()      # row 1458: the whole UsedLine (row 1306) of the question this thread asked last, None when none (or ChatGPT); per thread, never shared
         self.lock = threading.Lock()       # one run at a time across providers, even if the person switches while a question runs (ai_service.busy reads it)
         for provider in self.providers:
             provider.command.lock = self.lock
@@ -130,13 +130,17 @@ class Chosen(ask.Provider):
     def ask(self, request):
         provider, model, prefer = self._active()
         self.last_tokens = None
-        self.last_line = None
+        self.mine.line = None
         if provider is None:
             return ask.Failure(self.off_words)
         got = provider.ask(request, model, prefer=prefer)
         self.last_tokens = getattr(provider.command, "last_tokens", None) if isinstance(got, str) else None      # row 1294: read at once, before a choice can change
-        self.last_line = getattr(provider.command, "last_line", None) if isinstance(got, str) else None      # row 1306: read at once, before a choice can change
+        self.mine.line = getattr(provider.command, "last_line", None) if isinstance(got, str) else None      # row 1306: read at once, before a choice can change
         return got
+
+    def take_line(self):
+        """Row 1458: the Used line of the question this thread asked last (None: no connector in the run). Another thread's ask never changes it."""
+        return getattr(self.mine, "line", None)
 
     def stop(self, owner=None):
         return any([p.stop(owner) for p in self.providers])     # every one: a run may have started before the choice changed

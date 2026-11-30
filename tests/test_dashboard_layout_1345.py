@@ -68,7 +68,7 @@ class Layout(_test_classic_dashboard_1345.Dash):
 
 class Text(unittest.TestCase):
     def test_the_layout_block_is_one_comment_then_these_lines(self):
-        rules = (theme_folder() / "rules.css").read_text(encoding="utf-8")
+        rules = ((theme_folder() / "rules.css").read_text(encoding="utf-8") + (theme_folder() / "rules-1b.css").read_text(encoding="utf-8"))
         start = rules.index(MARK)
         block = rules[start:rules.index("/* Row ", start + 1)]
         self.assertEqual(rules.count(MARK), 1)
