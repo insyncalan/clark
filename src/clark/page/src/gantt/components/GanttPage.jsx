@@ -158,7 +158,7 @@ export function GanttPage({ host, tools, above = null, below = null, today }) {
 
   return (
     <>
-    {Toggle ? <div class="rbar" id="gantt-bar"><Toggle pill />{editing && BarNote ? <BarNote /> : null}</div> : null}      {/* above the banner, as the Dashboard's bar is */}
+    {Toggle ? <div class="rbar" id="gantt-bar"><Toggle pill icons={classic} />{editing && BarNote ? <BarNote /> : null}</div> : null}      {/* above the banner, as the Dashboard's bar is */}
     <section class="frame report gp" id="gantt-page" data-mode={editing ? "edit" : "view"} data-gp-shown={layout}>
       {fromFile.value || classic ? null : <Cover title={editing && Title ? <Title text={title} label={E.titleLabel} onSave={saveTitle} /> : title} lines={coverLine(project, now)} />}      {/* issue 1146: a published file shows these words in its one top bar. Row 1197 (Classic): the approved Gantt page has no Cover band (the header carries the name and week); TD 1471: Edit has no title box either, the title is edited in Settings > Gantt */}
       {above ? <div class="gp-slot gp-above" data-slot="above">{above}</div> : null}

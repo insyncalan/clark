@@ -84,6 +84,20 @@ class Toolbar(GP.Page):
                 self.click(".modes [data-mode=edit]")
                 self.until("document.querySelector('#gantt-page').dataset.mode === 'edit'", "Edit")
 
+    def test_the_pill_shows_two_icons_not_words(self):
+        for scheme in ("light", "dark"):
+            for width in (1400, 900):
+                with self.subTest(scheme=scheme, width=width):
+                    self.look(width, scheme)
+                    self.mount(mode="edit")
+                    m = self.val("""(() => { const p = document.querySelector('.modes'), b = n => p.querySelector('[data-mode=' + n + ']');
+                      return {ico: p.querySelectorAll('svg.tb-ico').length, text: p.textContent.trim(), al: [b('view').getAttribute('aria-label'), b('edit').getAttribute('aria-label')],
+                        title: [b('view').getAttribute('title'), b('edit').getAttribute('title')]}; })()""")
+                    self.assertEqual(m["ico"], 2, "the eye and the pencil")
+                    self.assertEqual(m["text"], "", "no word drawn as text in the pill")
+                    self.assertEqual(m["al"], ["View", "Edit"])
+                    self.assertTrue(m["title"][0].startswith("View") and m["title"][1].startswith("Edit"), m["title"])
+
     def test_view_has_no_cover_and_edit_has_the_title_box_on_one_flat_line(self):      # name kept (cited by the row); since TD 1471 it pins that Edit has NO title box
         # TD 1471: the title is edited in Settings > Gantt, so Edit has no title box and no flat line; View is as it was.
         for width in (1400, 900):
