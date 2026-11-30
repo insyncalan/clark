@@ -23,6 +23,32 @@ from clark import ai_connect, page, ready_splash, theme
 
 EDIT = SRC / "clark" / "page" / "src" / "edit"
 WIDTHS = (1400, 900)
+TEXT_FLOOR = 4.5        # WCAG 1.4.3: text against what it sits on
+EDGE_FLOOR = 3.0        # WCAG 1.4.11: the edge of a panel, card or control against what it sits on
+APPEARANCES = (("light", "light", None), ("dark", "dark", None), ("system, computer dark", "system", "dark"))
+
+
+def luminance(rgb):
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255 for v in rgb)]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def ratio(a, b):
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+# What Chrome computed, never a token read from the file: the colour of a node, the first opaque background up its chain, and its border colour.
+READ = """((sel, nth) => {
+  const e = document.querySelectorAll(sel)[nth || 0];
+  if (!e) return null;
+  const rgb = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return { rgb: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 }; };
+  let bg = null, n = e;
+  while (n && !bg) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.a === 1) bg = c.rgb; n = n.parentElement; }
+  const st = getComputedStyle(e), parentBg = (() => { let p = e.parentElement; while (p) { const c = rgb(getComputedStyle(p).backgroundColor); if (c.a === 1) return c.rgb; p = p.parentElement; } return null; })();
+  const bc = rgb(st.borderTopColor);
+  return { color: rgb(st.color).rgb, bg: bg, parentBg: parentBg, border: bc.rgb, borderA: bc.a, borderW: parseFloat(st.borderTopWidth), text: e.innerText, topBorder: rgb(st.borderTopColor).rgb };
+})"""
 
 
 class Clock:
@@ -219,6 +245,145 @@ class Splash(Base):
                     cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": "\r"}, sid)
                     cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13}, sid)
                     self.assertTrue(wait(lambda: js("!document.querySelector('[data-ready-splash]')"), 10), "Skip carries on without it")
+
+    def test_in_chrome_ap17_the_report_and_the_work_items_load_while_the_splash_is_up(self):
+        """AP17 as the row states it: 0 page parts blocked other than the ask clark part; the report and the work items load while the splash shows (1400 and 900,
+        light and dark). Each pass holds its own check, so the splash stays up for the whole of the read (the limit is 30 seconds from the start of the check)."""
+        html = lambda: page.layer_theme(page.page_html(tempfile.mkdtemp()), theme.css("prototype-2.0"))      # noqa: E731
+        asked = []
+        s = Running(data_for=lambda code, archived=None: (asked.append(code), DATA.get(code))[1], page_html=html)
+        self.addCleanup(s.close)
+        for name, mode, computer in APPEARANCES[:2]:
+            for width in WIDTHS:
+                with self.subTest(appearance=name, width=width), chrome() as cdp:
+                    hold = threading.Event()
+                    self.addCleanup(hold.set)
+                    probe = Probe("claude", hold=hold)
+                    connect = s.httpd.ai_connect = ai_connect.AiConnect(self.d, probe, Probe("chatgpt"))
+                    threading.Thread(target=lambda: connect.start_check("start", True), daemon=True).start()
+                    self.assertTrue(wait(lambda: probe.requests, 10))
+                    time.sleep(ready_splash.SHOW_AFTER + 0.2)
+                    del asked[:]
+                    sid = navigate(cdp, s.port, "")
+                    self.appearance(cdp, sid, mode, computer)
+                    cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{s.port}/#work&p=ABC"}, sid)
+                    cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, sid)
+                    js = lambda e: cdp.js(e, sid)      # noqa: E731
+                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ready-splash]')"), 15), "the splash is up")
+                    self.assertTrue(wait(lambda: "Example Programme" in (js("document.body.textContent") or ""), 15), "the report (the project) loaded under the splash")
+                    self.assertTrue(wait(lambda: "Agree the cut-over plan" in (js("document.body.textContent") or ""), 15), "the work items loaded under the splash")
+                    self.assertTrue(js("!!document.querySelector('[data-ready-splash]')"), "the check is still running and the splash is still up")
+                    self.assertTrue(connect.ready()[1]["running"], "the check is held")
+                    self.assertIn("ABC", asked, "the page read the project while the check ran")
+                    self.assertEqual(js("document.querySelectorAll('[inert]').length"), 0, "0 page parts made inert while the splash shows")
+
+    def look(self, js, sel, nth=0):
+        got = js(f"({READ})({sel!r}, {nth})")
+        for _ in range(10):      # the shared hover fade moves a colour for a moment after it first paints: read it once it holds still
+            time.sleep(0.3)
+            again = js(f"({READ})({sel!r}, {nth})")
+            if again == got:
+                break
+            got = again
+        self.assertIsNotNone(got, f"{sel} is on the page")
+        return got
+
+    def text_floor(self, js, sel, what, nth=0):
+        r = self.look(js, sel, nth)
+        got = ratio(r["color"], r["bg"])
+        self.assertGreater(got, TEXT_FLOOR, f"{what}: text {r['color']} on {r['bg']} is {got:.2f}")
+        return got
+
+    def edge_floor(self, js, sel, what, against_own=True, against_outside=True, nth=0):
+        r = self.look(js, sel, nth)
+        self.assertGreater(r["borderW"], 0, f"{what} has an edge")
+        out = []
+        if against_own:
+            out.append(("inside", ratio(r["border"], r["bg"])))
+        if against_outside:
+            out.append(("outside", ratio(r["border"], r["parentBg"])))
+        for where, got in out:
+            self.assertGreater(got, EDGE_FLOOR, f"{what}: edge {r['border']} against the {where} ({r['bg']} in, {r['parentBg']} out) is {got:.2f}")
+        return out
+
+    def appearance(self, cdp, sid, mode, computer):
+        """Open the page as a person who chose Light, Dark or System (remembered in the browser, as Settings does it) on a computer that is light or dark."""
+        cdp.call("Page.enable", {}, sid)
+        cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": "try { localStorage.setItem('clark.appearance', %r); } catch (e) {}" % mode}, sid)
+        cdp.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": computer or "light"}]}, sid)
+
+    def test_in_chrome_the_splash_colours_light_and_dark_at_1400_and_900(self):
+        hold = threading.Event()
+        probe = Probe("claude", hold=hold)
+        self.addCleanup(hold.set)
+        html = lambda: page.layer_theme(page.page_html(tempfile.mkdtemp()), theme.css("prototype-2.0"))      # noqa: E731
+        s = Running(data_for=lambda code, archived=None: DATA.get(code), page_html=html)
+        self.addCleanup(s.close)
+        s.httpd.ai_connect = ai_connect.AiConnect(self.d, probe, Probe("chatgpt"))
+        threading.Thread(target=lambda: s.httpd.ai_connect.start_check("start", True), daemon=True).start()
+        self.assertTrue(wait(lambda: probe.requests, 10))
+        time.sleep(ready_splash.SHOW_AFTER + 0.2)
+        seen = {}
+        for name, mode, computer in APPEARANCES:
+            for width in WIDTHS:
+                with self.subTest(appearance=name, width=width), chrome() as cdp:
+                    sid = navigate(cdp, s.port, "")
+                    self.appearance(cdp, sid, mode, computer)
+                    cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{s.port}/"}, sid)
+                    cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 800, "deviceScaleFactor": 1, "mobile": False}, sid)
+                    js = lambda e: cdp.js(e, sid)      # noqa: E731
+                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ready-splash]')"), 60), "the splash is up")
+                    dark = name != "light"
+                    page_bg = self.look(js, "[data-ready-splash]")["bg"]
+                    self.assertEqual(luminance(page_bg) < 0.1, dark, f"the splash is {'dark' if dark else 'light'}: {page_bg}")
+                    nums = {}
+                    for sel, what in (("[data-ready-splash] h2", "title"), ("[data-ready-splash] .ready-line", "line under the title"),
+                                      ("[data-ready-splash] li[data-state=done] .ready-label", "step done"), ("[data-ready-splash] li[data-state=running] .ready-label", "step running"),
+                                      ("[data-ready-splash] .ready-note", "step note"), ("[data-ready-splash] .ready-foot span", "foot line"),
+                                      ("[data-ready-splash] [data-ready-skip]", "Skip")):
+                        nums[what] = round(self.text_floor(js, sel, what), 2)
+                    nums["done time"] = round(self.text_floor(js, "[data-ready-splash] li[data-state=done] .ready-time", "seconds on a done step"), 2) if js("!!document.querySelector('[data-ready-splash] li[data-state=done]')") else None
+                    nums["panel edge"] = [round(g, 2) for _, g in self.edge_floor(js, ".ready-panel", "panel")]
+                    nums["Skip edge"] = [round(g, 2) for _, g in self.edge_floor(js, "[data-ready-skip]", "Skip button", against_outside=False)]
+                    seen[(name, width)] = nums
+        print("\nsplash contrast", seen)
+
+    def test_in_chrome_the_card_colours_light_and_dark_at_1400_and_900(self):
+        claude = Probe("claude", failed="no_login", why="x")
+        claude.signed_in = False
+        html = lambda: page.layer_theme(page.page_html(tempfile.mkdtemp()), theme.css("prototype-2.0"))      # noqa: E731
+        s = Running(data_for=lambda code, archived=None: DATA.get(code), page_html=html)
+        self.addCleanup(s.close)
+        claude.signed_in, claude.failed = True, None
+        connect = ai_connect.AiConnect(self.d, with_command(claude, "/a/b/claude-2.1.323/claude"), Probe("chatgpt"))
+        connect.start_check("start", True)
+        claude.signed_in, claude.failed = False, "no_login"
+        with_command(claude, "/a/b/claude-2.1.325/claude")
+        connect.start_check("start", True)
+        s.httpd.ai_connect = connect
+        self.assertEqual(connect.splash.view()["card"]["change"], "Claude was version 2.1.323 and is now 2.1.325.")
+        seen = {}
+        for name, mode, computer in APPEARANCES:
+            for width in WIDTHS:
+                with self.subTest(appearance=name, width=width), chrome() as cdp:
+                    sid = navigate(cdp, s.port, "")
+                    self.appearance(cdp, sid, mode, computer)
+                    cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{s.port}/#settings&p=ABC&s=claude"}, sid)
+                    cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, sid)
+                    js = lambda e: cdp.js(e, sid)      # noqa: E731
+                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ask-tab=all]')"), 60))
+                    js("document.querySelector('[data-ask-tab=all]').click()")
+                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ready-card][data-where=settings]')"), 30))
+                    dark = name != "light"
+                    nums = {}
+                    for sel, what in (("[data-ready-card] h3", "card title"), ("[data-ready-card] p", "card reason"), ("[data-ready-card] [data-ready-change]", "card change"),
+                                      ("[data-ready-card] [data-ready-again]", "card action")):
+                        nums[what] = round(self.text_floor(js, sel, what), 2)
+                    card_bg = self.look(js, "[data-ready-card]")["bg"]
+                    nums["card edge"] = [round(g, 2) for _, g in self.edge_floor(js, "[data-ready-card]", "card")]
+                    nums["action edge"] = [round(g, 2) for _, g in self.edge_floor(js, "[data-ready-card] [data-ready-again]", "card action", against_outside=False)]
+                    seen[(name, width)] = nums
+        print("\ncard contrast", seen)
 
     def test_in_chrome_a_failure_leaves_one_card_in_ask_clark_and_in_settings_and_a_pass_none(self):
         claude = Probe("claude", failed="no_login", why="x")
