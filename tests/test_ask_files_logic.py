@@ -107,18 +107,20 @@ class Limits(unittest.TestCase):
 
 class Kinds(unittest.TestCase):
     def test_each_kind(self):
-        names = ["a.txt", "b.MD", "c.csv", "d.pdf", "e.docx", "f.xlsx", "g.png", "h.JPG", "i.jpeg"]
+        names = ["a.txt", "b.MD", "c.csv", "d.pdf", "e.docx", "f.xlsx", "g.xlsm", "h.PPTX", "i.png", "j.JPG", "k.jpeg"]
         got = add([], [(n, 10) for n in names])
         self.assertEqual(got["names"], names[:5])        # five at most; the kinds are read below
         self.assertEqual(got["kinds"], ["text", "text", "text", "document", "document"])
-        got = add([], [(n, 10) for n in names[5:]])
-        self.assertEqual(got["kinds"], ["document", "picture", "picture", "picture"])
+        got = add([], [(n, 10) for n in names[5:10]])
+        self.assertEqual(got["kinds"], ["document", "document", "document", "picture", "picture"])
+        got = add([], [(n, 10) for n in names[10:]])
+        self.assertEqual(got["kinds"], ["picture"])
 
     def test_other_kinds_are_refused_in_plain_words(self):
         for name in ["run.exe", "a.zip", "noext", "x.txt.exe", "pic.gif", "old.doc"]:
             got = add([], [(name, 10)])
             self.assertEqual(got["names"], [], name)
-            self.assertEqual(got["notes"], [name + " cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PNG or JPEG files."], name)
+            self.assertEqual(got["notes"], [name + " cannot be used. Add text, Markdown, CSV, PDF, Word, Excel or PowerPoint files."], name)
 
     def test_ids_are_new_and_never_repeat(self):
         got = add([("a.txt", 1), ("b.txt", 1)], [("c.txt", 1)])
