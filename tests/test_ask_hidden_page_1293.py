@@ -17,7 +17,8 @@ MANY = "The lanyard order was placed​​\U000e0041 on Tuesday, so it can be cl
 CLEAN = "The venue booking was confirmed on Friday."
 ASKED = "Can the cut-over plan and the lanyard order be closed?"
 PAGE_WORDS = ("(() => { const a = document.querySelector('#ask-panel'); return (a ? 'ask panel: ' + a.innerText.slice(0, 700) : 'no ask panel; page: ' + document.body.innerText.slice(0, 300))"
-              " + ' | notes elements: ' + document.querySelectorAll('[data-ask-notes]').length + ' | turns: ' + document.querySelectorAll('#ask-panel .ask-turn').length; })()")
+              " + ' | notes elements: ' + document.querySelectorAll('[data-ask-notes]').length + ' | turns: ' + document.querySelectorAll('#ask-panel .ask-turn').length"
+              " + ' | visibility: ' + document.visibilityState + ' | focus: ' + document.hasFocus() + ' | page clock s: ' + Math.round(performance.now() / 1000); })()")
 WAIT = 30        # seconds any wait here may take: a slow runner is not a failure
 
 
