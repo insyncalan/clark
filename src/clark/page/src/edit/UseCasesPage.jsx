@@ -17,7 +17,7 @@ import { blink } from "../stores/motion.js";
 import { RecordContextMenu } from "./RecordContextMenu.jsx";
 import { readArchivedUseCase, getArchived } from "../api.js";
 import { cameBackFrom } from "../stores/useCaseFocus.js";
-import { listOf, ucFor, tidy, recalled, keep, narrowed, countWords, rowSay, groupsOf, groupLabel, refBox, stepsWord, ON_WORDS, OFF_WORDS, SORTS, GROUPS, RAG } from "../logic/useCasesList.js";
+import { listOf, ucFor, tidy, recalled, keep, narrowed, countWords, rowSay, groupsOf, groupLabel, refBox, ON_WORDS, OFF_WORDS, SORTS, GROUPS, RAG } from "../logic/useCasesList.js";
 import { commitWords } from "../logic/commitment.js";
 import { UseCaseDetail } from "../components/UseCaseDetail.jsx";
 import { UCEDIT, openAdd } from "./UseCasesEdit.jsx";
@@ -82,7 +82,7 @@ function ClassicRow({ r, stop, shown, cols }) {
     where: <td class="c-where" data-col="where"><span class={`where ucl-head uchead${r.headline ? "" : " none"}`} title={r.headline}>{r.headline || "No headline yet"}</span></td>,
     status: <td class="c-status ucl-st" data-col="status"><span class={`pill ${RAG[r.status] || "n"}`} data-status>{r.status}</span></td>,
     owner: <td class="c-owner" data-col="owner">{own.initials ? <span class="own"><span class="av" aria-hidden="true" title={own.text}>{own.initials}</span><span class="on">{own.text}</span></span> : own.text ? <span class="muted">{own.text}</span> : <span class="muted">{"\u2014"}</span>}</td>,
-    steps: <td class="c-steps" data-col="steps"><span class={`stp ucl-steps ucsteps num${r.open ? " some" : ""}`} data-steps>{stepsWord(r.open)}</span>
+    steps: <td class="c-steps" data-col="steps"><span class={`stp ucl-steps ucsteps num${r.open ? " some" : ""}`} data-steps><StepsBadge n={r.open} /></span>
       <span class="prg" role="img" aria-label={`${r.total - r.open} of ${plural(r.total, "work item")} closed`}><i style={{ width: `${closedPct(r)}%` }}></i></span></td>,
     ms: <td class="c-ms" data-col="ms">{r.ms.length ? <span class="mslab" title={r.ms.map((m) => m.name).join(", ")}>{r.ms[0].name}{r.ms.length > 1 ? ` +${r.ms.length - 1}` : ""}</span> : <span class="muted">{"\u2014"}</span>}</td>,
     cm: <td class="c-cm" data-col="cm">{r.commitment || <span class="muted">{"\u2014"}</span>}</td>,

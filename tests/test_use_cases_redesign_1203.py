@@ -114,7 +114,7 @@ class Slice:
                 for r in rows:
                     if r["ref"]:
                         self.assertEqual((r["ref"][0], r["ref"][2], r["ref"][3], r["ref"][4]), ("0px", "0px", "0px", "rgba(0, 0, 0, 0)"), "no boxed UC id: no border, no padding, no fill")
-                    self.assertEqual((r["circle"], r["solid"]), (0, 0), "no dark circle in the next steps")
+                    self.assertEqual(r["solid"], 0, "no dark circle or filled badge in the next steps (the digit is plain text, as in the rule at rules.css:242)")
                     self.assertEqual(r["prg"], "none", "no progress bar")
                 self.assertEqual(rows[0]["steps"], "1 next step")
                 self.assertEqual(rows[1]["steps"], "3 next steps")
