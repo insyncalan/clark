@@ -44,6 +44,7 @@ WIDTH_MAX = 3000                       # px: 300 dpi across a full landscape pag
 PICTURE_MAX = 8 * MIB                  # bytes one image may take when it is SENT (decoded; the route's limit allows its base64); a v:1 picture is held to V1_PICTURE_MAX
 ORIGINAL_MAX = 3 * MIB                 # bytes the stored original may take (decoded), after a wide PNG is made smaller
 FRAMED_MAX = 3 * MIB                   # bytes the framed copy may take (decoded): 4 MiB in base64, so one image fits in the 5 MiB a published page may hold
+JPEG_PIXELS_MAX = 8_000_000      # row 1451: the JPEG reader is plain Python (about 1 s a megapixel), so a JPEG may hold fewer pixels than a PNG
 PIXELS_MAX = 40_000_000                # a PNG of more pixels is refused before it is inflated
 LIMIT = (ORIGINAL_MAX + FRAMED_MAX) * 4 // 3 + 64 * 1024   # the stored body (either version): both images in base64, and the words (v:1 stays under 1,600 KiB by its own picture limit)
 V1_LIMIT = 1600 * 1024                 # what a version 1 body may take, as before
@@ -361,7 +362,7 @@ def _make_framed(original, numbers, width_max=None, framed_max=None, jpeg=False)
             return original
     if kind == "jpeg" and jpeg:
         try:
-            w, h, ch, rows = jpeg_read.read_jpeg(raw, PIXELS_MAX)
+            w, h, ch, rows = jpeg_read.read_jpeg(raw, min(PIXELS_MAX, JPEG_PIXELS_MAX))
         except jpeg_read.JpegError:
             raise Bad(NOT_A_PICTURE) from None
     elif kind != "png":

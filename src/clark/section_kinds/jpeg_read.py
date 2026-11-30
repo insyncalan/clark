@@ -17,6 +17,9 @@ import struct
 __all__ = ["JpegError", "read_jpeg", "strip_camera"]
 
 
+SCANS_MAX = 64      # most scans one file may have (libjpeg-style cap; a real progressive photo has about 10)
+
+
 class JpegError(ValueError):
     """A file this reader cannot read."""
 
@@ -663,6 +666,8 @@ def read_jpeg(raw, pixels_max=1 << 26):
             elif m == 0xEE and len(body) >= 12 and body[:5] == b"Adobe":
                 dec.adobe = body[11]
             elif m == 0xDA:
+                if dec.scans >= SCANS_MAX:          # READ 2650: tiny scans cost the server time each; real progressive photos use about 10
+                    raise JpegError("the JPEG has too many scans")
                 dec.sos(body, raw[be:nxt])
         if not seen_eoi:
             raise _cut()

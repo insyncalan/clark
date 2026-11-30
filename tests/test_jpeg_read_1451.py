@@ -140,6 +140,26 @@ class Unreadable(unittest.TestCase):
             except JpegError:
                 pass
 
+    def test_a_file_with_hundreds_of_tiny_scans_is_refused_fast(self):
+        """a small progressive file can hold hundreds of thousands of 13-byte scans and keep the server busy for minutes; the number of scans is capped."""
+        import time
+        raw = F.encode(PIC, W, H, progressive=True)
+        at = raw.rfind(b"\xff\xda")
+        many = raw[:-2] + raw[at:-2] * 200 + b"\xff\xd9"
+        t = time.time()
+        with self.assertRaises(JpegError) as e:
+            read_jpeg(many, 10**7)
+        self.assertLess(time.time() - t, 1.0)
+        self.assertIn("scans", str(e.exception))
+        read_jpeg(raw, 10**7)                                                       # the normal file still reads
+
+    def test_a_9_megapixel_header_is_refused_before_any_picture_is_allocated(self):
+        from test_imagecap_full_server import sized_jpeg
+        import base64
+        raw = base64.b64decode(sized_jpeg(1600, 5626).split(",", 1)[1])      # 9.0 MP, a header only
+        with self.assertRaises(JpegError):
+            read_jpeg(raw, 8_000_000)
+
     def test_pixels_max(self):
         raw = F.encode(PIC, W, H)
         read_jpeg(raw, pixels_max=W * H)        # exactly the limit is fine

@@ -188,6 +188,18 @@ class Original(unittest.TestCase):
 
 
 class Limits(unittest.TestCase):
+    def test_a_jpeg_is_read_with_the_8_million_pixel_limit_and_a_png_keeps_40_million(self):
+        """READ 2650: the reader is plain Python, so a JPEG is held to 8 MP (a PNG to 40 MP)."""
+        seen = []
+        real = jpeg_read.read_jpeg
+        jpeg_read.read_jpeg = lambda raw, pixels_max=0: (seen.append(pixels_max), real(raw, pixels_max))[1]
+        try:
+            add({"v": 2, "shape": "square"}, "1", data(jpg(), "jpeg"))
+        finally:
+            jpeg_read.read_jpeg = real
+        self.assertEqual(seen, [8_000_000])
+        self.assertEqual(imagecap.PIXELS_MAX, 40_000_000)
+
     def test_the_limits_do_not_change(self):
         self.assertEqual((gallery.ORIGINAL_MAX, gallery.FRAMED_MAX, gallery.WIDTH_MAX, gallery.PICTURE_MAX), (1048576, 524288, 1600, 10485760))
 
