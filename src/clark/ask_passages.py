@@ -9,7 +9,7 @@ A listing is only a list: EVERY file is opened again through `reach.read_bytes`,
 with O_NOFOLLOW and checks the open file (a regular file, one name on disk, the saved folder's disk) before reading a byte, so a
 path swapped for a link, or for another file, after it was listed is refused at that moment.
 
-TYPES. Word files (.docx) are read by `docx_read` (which refuses a hostile one); mail files (.eml) by `eml_read` (headers and text body; a damaged or hostile one is counted in `other`, an attachment is never opened and sets `attachments`); plain text files (.txt, .md, .csv and a few
+TYPES. Word files (.docx) are read by `docx_read` (which refuses a hostile one); mail files (.eml by `eml_read`, .msg by `msg_read`; headers and text body; a damaged or hostile one is counted in `other`, an attachment is never opened and sets `attachments`); plain text files (.txt, .md, .csv and a few
 more) are read as UTF-8. PDF is read by `pdf_reader` in a separate process (#891): each page is a passage labelled "name, page N"; a PDF that
 could not be read (scanned, encrypted, damaged, too big, too slow) is counted in `pdf` and its reason code is in `pdf_reasons`. Any other type is counted too.
 
@@ -24,12 +24,13 @@ import os
 import time
 from dataclasses import dataclass
 
-from clark import ask, ask_data, ask_exclude, docx_read, eml_read, pdf_reader, reach, secret_screen
+from clark import ask, ask_data, ask_exclude, docx_read, eml_read, msg_read, pdf_reader, reach, secret_screen
 
 TEXT_TYPES = (".txt", ".md", ".markdown", ".csv", ".tsv", ".rst")
 WORD_TYPES = (".docx",)
 PDF_TYPES = (".pdf",)
 EML_TYPES = (".eml",)
+MSG_TYPES = (".msg",)
 MAX_PDF_BYTES = pdf_reader.MAX_BYTES
 MAX_TEXT_BYTES = 1024 * 1024               # a plain text file is read to here
 MAX_FILES_READ = 300                       # files opened for one question
@@ -150,7 +151,7 @@ def folder_data(folders, data_dir, question="", budget=ask.BUDGET, home=None, ma
         low = str(path).lower()
         is_pdf = low.endswith(PDF_TYPES)
         word = low.endswith(WORD_TYPES)
-        mail = low.endswith(EML_TYPES)
+        mail = low.endswith(EML_TYPES + MSG_TYPES)
         if not word and not mail and not is_pdf and not low.endswith(TEXT_TYPES):
             other += 1
             continue
@@ -183,7 +184,7 @@ def folder_data(folders, data_dir, question="", budget=ask.BUDGET, home=None, ma
             if pages is not None:
                 pass
             elif mail:
-                got_mail = eml_read.read(raw, truncated)
+                got_mail = (msg_read if low.endswith(MSG_TYPES) else eml_read).read(raw, truncated)
                 lines, has_attachment = got_mail.lines, got_mail.attachments
             elif word:
                 if truncated:
