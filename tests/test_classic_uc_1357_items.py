@@ -37,7 +37,7 @@ class App(ucl.Setup):
                 for k in ("group", "sort"):
                     self.assertEqual((g[k]["w"], g[k]["s"], g[k]["r"]), ("1px", "solid", "6px"), f"{width} {k}")
                     self.assertEqual(g[k]["col"], g["grey"], f"{width} {k} line colour is --grey-500")
-                    self.assertEqual(g[k]["h"], 28, f"{width} {k} exactly 28 px high")
+                    self.assertEqual(g[k]["h"], 32, f"{width} {k} exactly 32 px high (row 1203 part B: icon-only 34x32)")
                 self.assertEqual(g["add"]["h"], 28, f"{width} Add exactly 28 px high")
                 self.assertEqual(g["add"]["r"], "6px", f"{width} Add 6px corners")
 
