@@ -16,6 +16,8 @@ from test_ask_change_page import Card
 from test_server import chrome
 from clark import ask, ask_data, ask_passages, ask_service
 
+REAL_FOLDER_DATA = ask_passages.folder_data          # the page tests (Card) swap ask_passages.folder_data for a fake; this is the real one
+
 
 class Counts(tp.Folders):
     def run_it(self, question="xxx", **kw):      # row 1366 AP27: only a passage sharing a word with the question is sent; every made-up file holds "xxx"
@@ -134,6 +136,41 @@ class PageNote(Card):
                     notes = [b for b in p.js(self.NOTES) if b["text"] == self.LINES[3]]
                     self.assertEqual(len(notes), 1, f"{width} {theme}: the type line once")
                     self.assertEqual(notes[0]["shown"], self.LINES[3], f"{width} {theme}: all its words are shown")
+                    self.assertLessEqual(notes[0]["scroll"], notes[0]["client"] + 1, f"{width} {theme}: not clipped")
+
+    def test_the_type_note_line_in_the_page_at_1400_and_900(self):
+        """Row 1723 AP1: a real folder with one .doc (read now), one note and one unreadable file gives the one-file type line in the page, not the two-file line."""
+        import os, shutil, tempfile
+        from pathlib import Path
+        import _doc_make
+        top = Path(os.path.realpath(tempfile.mkdtemp(prefix="clark-test-")))
+        self.addCleanup(shutil.rmtree, top, True)
+        box, data = top / "saved", top / "data"
+        box.mkdir()
+        data.mkdir()
+        (box / "plan.doc").write_bytes(_doc_make.doc(main="The state of the plan is on track\r"))
+        (box / "plan.md").write_text("The plan is in this note.")       # a read file, so the page shows the notes now as well
+        (box / "other.bin").write_bytes(b"\x89BIN")
+        reach = ask_passages.reach
+        with mock.patch.object(reach.platform, "system", return_value=reach.platform.MAC):          # the folder as a Mac sees it (as the folder tests do), read for real here, then handed to the page
+            found = REAL_FOLDER_DATA([str(box)], data, "What is the state of the plan?", ask.BUDGET, None, 55, {}, [])
+        self.assertEqual(found.other, 1, "one file of an unreadable type (the .doc is read)")
+        patch = mock.patch.object(ask_service.ask_passages, "folder_data", lambda *a, **k: replace(found))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.says("Fine.")
+        with chrome() as cdp:
+            p = self.opened(cdp)
+            self.ask_it(p, "What is the state of the plan?")
+            p.until("!!document.querySelector('#ask-panel [data-ask-notes]')", "the notes")
+            for width in (1400, 900):
+                cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
+                for theme in ("light", "dark"):
+                    p.js(f"document.documentElement.dataset.theme = '{theme}'")
+                    p.until("document.getAnimations().length === 0", "the panel slide-in to end")
+                    notes = [b for b in p.js(self.NOTES) if "because of its type" in b["text"]]
+                    self.assertEqual([b["text"] for b in notes], [self.LINES[1]], f"{width} {theme}: the one-file type line, once")
+                    self.assertEqual(notes[0]["shown"], self.LINES[1], f"{width} {theme}: all its words are shown")
                     self.assertLessEqual(notes[0]["scroll"], notes[0]["client"] + 1, f"{width} {theme}: not clipped")
 
 
