@@ -21,6 +21,8 @@ export const TESTING_LINE = "Testing…";
 // Row 1492, Classic only: the approved words of Check again.
 export const CHECK_AGAIN_LABEL = "Check again";
 export const CANCEL_LABEL = "Cancel";
+export const COPY_REPORT_LABEL = "Copy the report";     // row 1626: the words of the ticket
+const copyReport = (text) => { try { navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* no clipboard here: nothing is copied */ } };
 export const UNCHECKED_LINE = "Signed in, not checked yet";
 export const STEP_LINES = [["command", "Checking the command…"], ["signin", "Checking you are signed in…"], ["ask", "Asking for one word…"]];
 export const noNetwork = (name) => `${name} could not be reached. Check your internet connection, then press Check again.`;
@@ -40,6 +42,7 @@ function ConnectCard() {
   const [verifying, setVerifying] = useState("");        // Classic: the tile whose check is running
   const [step, setStep] = useState("command");           // Classic: the step that check is on
   const [fails, setFails] = useState({});                // Classic: tile -> the one fixed sentence of its last failed check
+  const [reports, setReports] = useState({});            // Classic, row 1626: tile -> the report text of the last failed check (a pass is in the server's view)
   const back = useRef("");                                // selector of the control to refocus once the card has redrawn
   const busyNow = useRef(false);
   const readable = (b) => b && b.ok === true && b.claude && b.chatgpt && Array.isArray(b.models);
@@ -120,6 +123,7 @@ function ConnectCard() {
     const b = r.body;
     if (r.status === 200 && readable(b)) {
       setFails({ ...fails, [id]: "" });
+      setReports({ ...reports, [id]: "" });
       back.current = `[data-ai-disconnect=${id}]`;
       setConn(b);
       setMsg({ kind: "note", text: b.message });
@@ -127,6 +131,7 @@ function ConnectCard() {
     }
     const text = r.status === 0 ? noNetwork(name) : r.status >= 400 && r.status < 500 && b && typeof b.message === "string" ? b.message : words(r, "check the connection");
     setFails({ ...fails, [id]: text });
+    if (b && typeof b.report === "string") setReports({ ...reports, [id]: b.report });
     back.current = `[data-ai-check=${id}]`;
     setConn({ ...conn });
   }
@@ -153,7 +158,7 @@ function ConnectCard() {
       {TILES.map(([id, name, line]) => {
         const c = conn[id];
         if (classic) {
-          const ok = c.connected && c.checked === true, why = fails[id] || c.why, running = verifying === id;
+          const ok = c.connected && c.checked === true, why = fails[id] || c.why, running = verifying === id, report = reports[id] || c.report || "";
           const toggle = c.connected
             ? <button type="button" class="btn sm" data-ai-disconnect={id} aria-pressed="true" aria-disabled={busy ? "true" : undefined} onClick={() => send(() => aiDisconnectSend(id), `turn off ${name}`, `[data-ai-connect=${id}]`, "")}>Turn off {name}</button>
             : <button type="button" class="btn pri sm" data-ai-connect={id} aria-pressed="false" aria-disabled={busy ? "true" : undefined} onClick={() => verify(id, name)}>Turn on {name}</button>;
@@ -166,7 +171,7 @@ function ConnectCard() {
               {!running && why ? <p data-ai-why>{why}</p> : null}
               {running
                 ? <button type="button" class="btn sm" data-ai-cancel={id} onClick={() => aiCancelSend(id)}>{CANCEL_LABEL}</button>
-                : <>{toggle}{!ok && (c.connected || c.why || fails[id]) ? <>{" "}<button type="button" class="btn sm" data-ai-check={id} aria-disabled={busy ? "true" : undefined} onClick={() => verify(id, name)}>{CHECK_AGAIN_LABEL}</button></> : null}</>}
+                : <>{toggle}{!ok && (c.connected || c.why || fails[id]) ? <>{" "}<button type="button" class="btn sm" data-ai-check={id} aria-disabled={busy ? "true" : undefined} onClick={() => verify(id, name)}>{CHECK_AGAIN_LABEL}</button></> : null}{report ? <>{" "}<button type="button" class="btn sm" data-ai-copy={id} onClick={() => copyReport(report)}>{COPY_REPORT_LABEL}</button></> : null}</>}
             </div>
           );
         }
