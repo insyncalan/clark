@@ -25,7 +25,7 @@ class FilesWords(unittest.TestCase):
         srv = (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8")
         read = set()
         for const in ("TEXT_KINDS", "PDF_KIND", "WORD_KIND", "EXCEL_KIND", "PPTX_KIND"):
-            kinds = re.search(const + r" = re\.compile\(r\"[^(]*\(?([^)$]*)\)?\$\"", srv).group(1)
+            kinds = re.search(const + r' = re\.compile\(r"\\\.\(?([a-z|?]+)\)?\$"', srv).group(1)
             read |= set(kinds.split("|"))
         self.assertEqual(accepted, read)
         not_yet = set(re.search(r"NOT_YET = re\.compile\(r\"[^(]*\(([^)]*)\)", srv).group(1).replace("e?", "e").split("|"))
