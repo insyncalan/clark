@@ -4,7 +4,7 @@ Run: python3 dev/run_tests.py test_palette_ask_row_style_1630
 Chrome on the real page with the real Classic theme layered in (as the product ships it) at 1400 and 900 px, light and dark, over fictional data. Colours are
 read from the browser (computed style, tokens resolved), never typed in; the ratios are computed from them. Classic: the row text is "Ask clark about <query>",
 the kind is an AI badge, no hint line, the send key stays at the right. Cards (no Classic layer): the row, its kind label and its old text are as before.
-The two widths are also checked BY EYE against clark-plan mockups/1630-search-ask-row. Chrome is required: it fails, never skips, without it (set CLARK_CHROME).
+The two widths are also checked BY EYE against the approved row 1630 mock-up (option A). Chrome is required: it fails, never skips, without it (set CLARK_CHROME).
 """
 import re
 import tempfile
