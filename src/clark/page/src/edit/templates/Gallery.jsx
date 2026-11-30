@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { LineField, CaptionField, PictureSlot, PicturesTotal, saveWords, wordsOf, sendPicture } from "./pictureEdit.jsx";
 import { shrink, TYPES } from "./shrink.js";
 import { pngOf } from "./fullFrame.js";
+import { keepJpeg } from "./keepJpeg.js";
 import { Crop } from "./FullImageCrop.jsx";
 import { useNatural } from "./FullImage.jsx";
 import { bodyFields, applyCrop, frameOfBody } from "../../logic/fullImageFrame.js";
@@ -187,7 +188,7 @@ function Tiles({ section }) {
     if (f.size > PICTURE_MAX) { say("problem", W.tooBig()); return; }
     setBusy(true);
     try {
-      const made = await (two ? shrink(f, { longest: 8000, widest: WIDTH_MAX, most: ORIGINAL_MAX }) : shrink(f, { longest: V1_LONGEST, most: V1_MOST }));
+      const made = await (two ? (await keepJpeg(f, { most: ORIGINAL_MAX, widest: WIDTH_MAX })) || shrink(f, { longest: 8000, widest: WIDTH_MAX, most: ORIGINAL_MAX }) : shrink(f, { longest: V1_LONGEST, most: V1_MOST }));
       if (!made.ok) { say("problem", made.message); return; }
       await sendPicture(section, now, made.data, W.replaced);
     } finally { setBusy(false); }
@@ -270,7 +271,7 @@ function Tiles({ section }) {
       for (const f of files) {
         if (added >= free.length) break;
         if (f.size > PICTURE_MAX) { why = why || W.tooBig(); say("problem", W.tooBig()); continue; }
-        const made = await (two ? shrink(f, { longest: 8000, widest: WIDTH_MAX, most: ORIGINAL_MAX }) : shrink(f, { longest: V1_LONGEST, most: V1_MOST }));
+        const made = await (two ? (await keepJpeg(f, { most: ORIGINAL_MAX, widest: WIDTH_MAX })) || shrink(f, { longest: 8000, widest: WIDTH_MAX, most: ORIGINAL_MAX }) : shrink(f, { longest: V1_LONGEST, most: V1_MOST }));
         if (!made.ok) { why = why || made.message; say("problem", made.message); continue; }
         const r = await sendPicture(section, free[added], made.data, W.added);
         if (!r) break;
