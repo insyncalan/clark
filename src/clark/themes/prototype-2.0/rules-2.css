@@ -596,6 +596,9 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .tpl-edit .num-seg button:disabled { color: var(--text-muted); cursor: default; }
 .tpl-edit .num-seg button:disabled:hover { background: none; }
 .tpl-edit .num-source { align-self: flex-start; }
+/* Row 1472 (Classic only): a link in the update notes has the page link look and a visible keyboard ring. */
+.update-notes a { color: var(--link); text-decoration: underline; }
+.update-notes a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Row 1592 (Classic only; Cards keeps its own rule in shell.css): a full width image section shows its heading (number and title) above the picture, in View and in the published file, like every other section. shell.css hides it for the Cards page; the section's own heading display is the one the shared .sec-head rule gives (flex), so no new size or token. The per-section heading switch (.no-head) still hides it in View. */
 .secs .sec[data-type="imagecap"] > .sec-head:has(~ .tpl-fullimg) { display: flex; }
 /* Row 1606 (Classic only; Cards untouched): a Tile-off section is clear, so the band-coloured strip the comfortable-density left slot paints beside it (rules.css item 1311) goes too. */
