@@ -197,21 +197,30 @@ export function SlashEditor() {
     if (r.status === 200 && b && b.ok === true) {
       await load(select, true);
       setMsg({ kind: "note", text: b.message || "" });
-      return true;
+      return b;
     }
     setMsg({ kind: "error", text: b && b.code === "refused" && b.message ? b.message : words(r, "save that") });
     return false;
   }
   const record = () => (draft.builtin ? { name: draft.name, replaces: draft.name, menu: draft.menu, text: draft.text, scope: draft.scope, result: draft.result, ...(draft.ai ? { ai: true } : {}) }
     : { name: draft.name, menu: draft.menu, text: draft.text, scope: draft.scope, result: draft.result, ...(draft.ai ? { ai: true } : {}) });
-  const save = () => { if (!found.length) send({ action: "save", record: record(), ...(draft.was ? { was: draft.was } : {}) }, draft.name); };
+  async function save() {
+    if (found.length) return;
+    const old = list.find((x) => !x.builtin && x.name === draft.was);
+    const again = !draft.builtin && !!old && draft.was === draft.name && ["menu", "text", "scope", "result"].some((k) => old[k] !== draft[k]);           // a real change of a saved command (not a new one, not a rename, not the same words) leaves an old version in the history
+    if (await send({ action: "save", record: record(), ...(draft.was ? { was: draft.was } : {}) }, draft.name) && again) setUndo({ name: draft.name });
+  }
   const reset = () => draft.inherited ? setMsg({ kind: "note", text: RESET_ALL }) : send({ action: "reset", name: draft.name }, draft.name);
   async function remove() {
     if (draft.inherited) { setMsg({ kind: "note", text: REMOVE_ALL }); return; }
     const gone = { ...record() }; const was = draft.name;
     if (await send({ action: "remove", name: was }, null)) setUndo(gone);
   }
-  async function unremove() { const r = undo; setUndo(null); if (r) await send({ action: "save", record: r }, r.name); }
+  async function unremove() {
+    const r = undo; setUndo(null);
+    const b = r ? await send({ action: "undo", name: r.name }, r.name) : null;
+    if (b && b.undo_left > 0) setUndo({ name: r.name });                  // another old version is in the history: the same button walks one step further back
+  }      // the old version comes from the history on disk, so it works after the tab was closed
   async function makeCopy() {
     try {
       const strip = (c) => ({ name: c.name, menu: c.menu, text: c.text, scope: c.scope, result: c.result });
