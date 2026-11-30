@@ -94,8 +94,8 @@ class Offsets(Base):
 
 class BoardOffsets(BoardBase):
     def test_in_board_view_the_board_starts_at_the_header_bottom(self):
-        for w in SIZES:
-            with chrome() as cdp:
+        with chrome() as cdp:
+            for w in SIZES:
                 sid = self.visit(cdp, width=w)
                 self.board(cdp, sid, "status")
                 # item 1177: the box is sticky at var(--topbar) (shell.css:926), so at scrollY 0 it sits in flow under the toolbars;
@@ -111,8 +111,8 @@ class BoardOffsets(BoardBase):
                     self.assertLess(abs(top[1] - var), 1, f"the board sticks at {top[1]}, --topbar is {var} at {w}")
 
     def test_in_full_screen_the_header_is_hidden(self):
-        for w in SIZES:
-            with chrome() as cdp:
+        with chrome() as cdp:
+            for w in SIZES:
                 sid = self.visit(cdp, width=w)
                 self.board(cdp, sid, "status")
                 cdp.js("document.querySelector('#board-full').click()", sid)
@@ -120,6 +120,18 @@ class BoardOffsets(BoardBase):
                 got = cdp.js("(() => { const t = document.querySelector('.top'); const r = t.getBoundingClientRect(); "
                              "return [getComputedStyle(t).display === 'none' || getComputedStyle(t).visibility === 'hidden' || r.bottom <= 0]; })()", sid)
                 self.assertEqual(got, [True], f"the header is still showing in full screen at {w}")
+
+
+class OneChromePerTest(unittest.TestCase):
+    """Row 1703: a Chrome that never answers a fresh page's set-up call stalls the file; a board test that started one Chrome per width
+    doubled its chances. Each BoardOffsets test starts exactly one Chrome and loops the widths inside it."""
+
+    def test_each_board_offsets_test_starts_one_chrome(self):
+        import inspect
+        for name, fn in inspect.getmembers(BoardOffsets, inspect.isfunction):
+            if name.startswith("test_"):
+                self.assertEqual(inspect.getsource(fn).count("with chrome()"), 1, name)
+                self.assertNotRegex(inspect.getsource(fn), r"for w in SIZES:\s*\n\s*with chrome\(\)", name)
 
 
 if __name__ == "__main__":
