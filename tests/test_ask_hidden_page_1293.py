@@ -16,6 +16,8 @@ ONE = "The cut-over plan was signed​ off on Monday, so it can be closed."
 MANY = "The lanyard order was placed​​\U000e0041 on Tuesday, so it can be closed."
 CLEAN = "The venue booking was confirmed on Friday."
 ASKED = "Can the cut-over plan and the lanyard order be closed?"
+PAGE_WORDS = ("(() => { const a = document.querySelector('#ask-panel'); return (a ? 'ask panel: ' + a.innerText.slice(0, 700) : 'no ask panel; page: ' + document.body.innerText.slice(0, 300))"
+              " + ' | notes elements: ' + document.querySelectorAll('[data-ask-notes]').length + ' | turns: ' + document.querySelectorAll('#ask-panel .ask-turn').length; })()")
 WAIT = 30        # seconds any wait here may take: a slow runner is not a failure
 
 
@@ -26,7 +28,7 @@ def until(p, expr, what, seconds=WAIT):
         p.until(expr, what, seconds)
     except AssertionError as e:
         try:
-            seen = p.js("document.body.innerText.slice(0, 600)")
+            seen = p.js(PAGE_WORDS)
         except Exception as gone:      # noqa: BLE001  the page may be gone: say so, keep the first failure
             seen = f"(page text not read: {gone!r})"
         raise AssertionError(f"{e}; the page showed: {seen!r}") from None
@@ -66,7 +68,7 @@ def at_rest(p, selector, what, seconds=WAIT):
         last = now
         time.sleep(0.1)
     try:
-        seen = p.js("document.body.innerText.slice(0, 600)")
+        seen = p.js(PAGE_WORDS)
     except Exception as gone:      # noqa: BLE001
         seen = f"(page text not read: {gone!r})"
     raise AssertionError(f"{what}: {selector} never came to rest in {seconds} s (last {last}); the page showed: {seen!r}")
