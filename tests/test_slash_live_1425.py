@@ -4,16 +4,22 @@ Run: python3 dev/run_tests.py test_slash_live_1425
 The live run (AiService.live, POST /api/ai/live) sends the typed instruction and the work items the person picked, through the same secret
 screens as a typed question, the same reader of the reply and the same canary as ask clark. It is read only: no change is offered or saved. An
 answered run is counted with the questions spent; a refused or failed run is not. A STUB provider only; nothing here calls a model, and no real
-project data is used. Pickers and the status line are part 2 (PR b, row 1425 AP1 and AP2).
+project data is used. Pickers and the status line are part 2 (PR b, row 1425 AP1 and AP2): the browser tests at the end of Live (Chrome is required: fails, never skips).
 """
 import datetime
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 
 from _demo import USER, DemoStore
 from _paths import SRC  # noqa: F401
 from test_ai_route import Fake
 import test_ask_change_route as tc
-from clark import ai_menu, ai_service, ask, ask_service
+from test_ask_settings import service
+from test_page import DATA, navigate
+from test_server import Running, chrome, wait
+from clark import ai_menu, ai_service, ask, ask_commands_service, ask_service, page
 
 DAY = datetime.date(2026, 11, 20)
 KEY = "sk-" + "Ab3dE6gH9jK2mN5pQ8sT"          # built here so the file holds no key-shaped text
@@ -105,6 +111,134 @@ class Live(Base):
         self.assertEqual(request.text.count("Draft the cut-over plan"), 1)
         self.assertEqual(len(request.passages), 2)
         self.assertEqual(self.used(), 1)
+
+
+    # ---- part 2 (row 1787, AP1 and AP2): Test it in the slash command editor, in Chrome, against the real server with the fake provider
+    EDITOR = "/?slash-editor=1&project=ABC&new=1"
+    PICK = "#slash-live-pick input[type=checkbox]"
+    STATUS = "Live on {}, read only, nothing changed"
+
+    def serve(self):
+        """The real server on the demo store: the page's data holds the demo project's two work items, and project XYZ has one the picker must never show."""
+        titles = {self.one: "Draft the cut-over plan", self.two: "Book the review room"}
+        data = {"ABC": {**DATA["ABC"], "actions": [{"id": i, "description": t} for i, t in titles.items()]},
+                "XYZ": {**DATA["ABC"], "project": {"code": "XYZ", "name": "Other"}, "actions": [{"id": "XYZ-A-001", "description": "Not for this project"}]}}
+        folder = Path(tempfile.mkdtemp(prefix="clark-test-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        s = Running(data_for=lambda code, archived=None: data.get(code), page_html=lambda: page.page_html(tempfile.mkdtemp(), theme="prototype-2.0"))
+        self.addCleanup(s.close)
+        s.httpd.app_settings = service(self.demo.store.path)
+        s.httpd.ask_commands = ask_commands_service.AskCommandsService(folder)
+        s.httpd.ask, s.httpd.ai = self.svc, self.ai
+        self.addCleanup(self.provider.release.set)
+        return s
+
+    def until(self, js, expr, what, seconds=20):
+        self.assertTrue(wait(lambda: js(expr), seconds), f"{what}: {expr}")
+
+    def open_editor(self, cdp, s, width=1400, dark=False):
+        sid = navigate(cdp, s.port, "")
+        cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, sid)
+        cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{s.port}{self.EDITOR}"}, sid)
+        js = lambda e: cdp.js(e, sid)          # noqa: E731
+        self.until(js, "!!document.querySelector('#sl-text')", "the form is on the page", 30)
+        if dark:
+            js("document.documentElement.setAttribute('data-theme', 'dark')")
+        self.until(js, f"document.querySelectorAll({self.PICK!r}).length > 0", "the picker lists work items")
+        js("(() => { const e = document.querySelector('#sl-text'); e.focus(); e.value = 'Who owns these?'; e.dispatchEvent(new Event('input', {bubbles: true})); })()")
+        return js
+
+    def pick(self, js, *ids):
+        for i in ids:
+            js(f"document.querySelector({self.PICK + '[value=' + i + ']'!r}).click()")
+
+    def run_live(self, js):
+        self.until(js, "document.querySelector('#slash-live-run') && document.querySelector('#slash-live-run').disabled === false", "the live button is ready")
+        js("document.querySelector('#slash-live-run').click()")
+
+    def status(self, js):
+        return js("(document.querySelector('#slash-live-status') || {innerText: null}).innerText")
+
+    def each_view(self, check):
+        s = self.serve()
+        for width in (1400, 900):
+            for dark in (False, True):
+                with self.subTest(width=width, dark=dark), chrome() as cdp:
+                    check(self.open_editor(cdp, s, width, dark))
+
+    def test_the_picker_lists_the_open_projects_work_items(self):
+        def check(js):
+            ids = js(f"[...document.querySelectorAll({self.PICK!r})].map((e) => e.value)")
+            self.assertEqual(sorted(ids), sorted([self.one, self.two]))
+            self.assertEqual(js(f"document.querySelectorAll({self.PICK + ':checked'!r}).length"), 0, "none is picked at first")
+            self.assertEqual(js("document.querySelector('#slash-live-pick').innerText.includes('XYZ')"), False)
+            self.assertEqual(js("document.querySelector('#slash-live-pick').innerText.includes('Book the review room')"), True)
+        self.each_view(check)
+
+    def test_the_note_above_the_button_says_nothing_is_sent_until_items_are_ticked_and_test_it_is_pressed(self):
+        s = self.serve()
+        words = "Nothing is sent to Claude until you tick work items and press Test it."
+        note = "(document.querySelector('#slash-test-note') || {innerText: ''}).innerText"
+        with chrome() as cdp:
+            js = self.open_editor(cdp, s)
+            self.assertEqual(js(note), words, "nothing picked")
+            self.pick(js, self.two)
+            self.assertEqual(js(note), words, "picked, not yet run: still true")
+            self.run_live(js)
+            self.until(js, "!!document.querySelector('#slash-live-answer')", "the run is over")
+            self.assertEqual(js(note), words, "after a run it is still the same sentence")
+
+    def test_the_live_test_sends_the_picked_items(self):
+        s = self.serve()
+        with chrome() as cdp:
+            js = self.open_editor(cdp, s)
+            self.assertEqual(js("document.querySelector('#slash-live-run').disabled"), True, "nothing picked, nothing to send")
+            self.pick(js, self.two)
+            self.run_live(js)
+            self.until(js, "!!document.querySelector('#slash-live-answer') && document.querySelector('#slash-live-answer').innerText.length > 0", "the answer is shown")
+            self.assertIn("The plan is not done yet.", js("document.querySelector('#slash-live-answer').innerText"))
+        (request,) = self.provider.requests
+        self.assertIn("Book the review room", request.text)
+        self.assertNotIn("Draft the cut-over plan", request.text, "only the picked item goes")
+        self.assertIn("Who owns these?", request.text)
+
+    def test_n_is_the_count_sent_and_the_store_is_unchanged_after_a_run(self):
+        s = self.serve()
+        before = self.counts()
+        for picked, words in (((self.one, self.two), "2 work items"), ((self.one,), "1 work item")):
+            with chrome() as cdp:
+                js = self.open_editor(cdp, s)
+                self.pick(js, *picked)
+                self.run_live(js)
+                self.until(js, "!!document.querySelector('#slash-live-answer')", "the run is over")
+                self.assertEqual(self.status(js), self.STATUS.format(words))
+            request = self.provider.requests[-1]
+            self.assertEqual(len(request.passages), len(picked), "N is the count the server sent")
+            self.assertEqual(self.counts(), before, "a live run changes nothing")
+
+    def test_the_status_line_shows_while_and_after_a_live_run(self):
+        s = self.serve()
+        self.provider.hold = True
+        with chrome() as cdp:
+            js = self.open_editor(cdp, s)
+            self.assertIsNone(self.status(js), "no status line before a run")
+            self.pick(js, self.one, self.two)
+            self.run_live(js)
+            self.until(js, "!!document.querySelector('#slash-live-stop')", "the run is going")
+            self.assertTrue(self.provider.entered.wait(10))
+            self.until(js, "!!document.querySelector('#slash-live-status')", "the status line shows while it runs")
+            self.assertEqual(self.status(js), "Live on 2 work items, read only, nothing changed")
+            self.provider.release.set()
+            self.until(js, "!document.querySelector('#slash-live-stop') && !!document.querySelector('#slash-live-answer')", "the run ends")
+            self.assertEqual(self.status(js), "Live on 2 work items, read only, nothing changed")
+
+    def test_the_picker_fits_at_1400_and_900(self):
+        def check(js):
+            self.until(js, "document.getAnimations().length === 0", "the page is still")
+            self.assertTrue(js("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scroll")
+            self.assertTrue(js("document.querySelector('#slash-live-pick').offsetHeight > 0"))
+            self.assertTrue(js("document.querySelector('#slash-live-pick').getBoundingClientRect().right <= window.innerWidth"))
+        self.each_view(check)
 
 
 class Injection(Base):

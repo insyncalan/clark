@@ -2,11 +2,12 @@
 // editor in the middle, a live preview on the right and Test it underneath. Built-in commands are edited as the person's own version (Reset brings the original
 // back) or copied; /history and /new are actions and are shown locked. Files are kept by the server (ask_commands_service.py). Classic only.
 // AI help (Describe-and-write-all, Write it, Make it clearer, Shorter, Undo) and the AI check go through the page's one AI client (aiShared.js, /api/ai/suggest) with
-// only the person's own words; the live run of the test on Claude is not in this page yet (see the pull request).
+// only the person's own words. Test it can run the instructions live on work items picked from the open project (/api/ai/live): read only, nothing is changed.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BUILTINS, PLACEHOLDERS, problems, fill, unfillable, nameProblem, copy } from "../logic/askShortcuts.js";
 import { askCommandsRead, askCommandsChange, words } from "./publishApi.js";
-import { todayDate } from "../workItems.js";
+import { todayDate, rowsOf, plural } from "../workItems.js";
+import { readData } from "../api.js";
 import { askOn, askStatus, loadAsk, ASK_OFF_LINE } from "./askState.js";
 import { aiClient } from "./aiShared.js";
 import { AI_FAILED_LINE } from "./aiClient.js";
@@ -34,7 +35,10 @@ const PLACE_ROWS = [
 const HINT_ADD = "(what you type after the name)";
 const TEST_HEAD = "Test it", READS = "What ask clark reads";
 const NOT_SET = "not set";
-const NOT_YET = "Nothing is sent to Claude here. This shows the instructions with each placeholder filled in.";
+const NOT_YET = "Nothing is sent to Claude until you tick work items and press Test it.";                // approved wording, row 1787
+const LIVE_RUN = TEST_HEAD;                                                        // the button word waits for a ruling; it reuses the existing words "Test it" until then
+// The one place the status line's words are made (approved wording): N is the count the server sent, "1 work item" for one.
+export const liveStatus = (n) => `Live on ${plural(n, "work item")}, read only, nothing changed`;
 const CANT_READ = "Slash commands aren't ready on this computer yet. Nothing was changed.";
 const NO_FILL = (k) => `{${k}} has nothing to fill where this appears.`;
 const LONG = "The instructions are long.";
@@ -84,6 +88,9 @@ export function SlashEditor() {
   const [undo, setUndo] = useState(null);
   const [aiState, setAiState] = useState("unknown"), [aiLine, setAiLine] = useState(""), [running, setRunning] = useState(false);
   const [aiUndo, setAiUndo] = useState(null), [added, setAdded] = useState([]), [sentence, setSentence] = useState(""), [verdict, setVerdict] = useState(null);
+  const [items, setItems] = useState([]), [picked, setPicked] = useState([]);
+  const [live, setLive] = useState(null);      // null, or {state: "running"|"done"|"failed", n, answer, line}
+  const liveCtl = useRef(null);
   const ctl = useRef(null);
   const textRef = useRef(null), helpBtn = useRef(null), helpBox = useRef(null);
 
@@ -102,6 +109,12 @@ export function SlashEditor() {
   }
   useEffect(() => { load(q.get("new") ? "" : (q.get("name") || null)); document.title = "Slash commands"; }, []);
   useEffect(() => { loadAsk(); }, []);
+  useEffect(() => {      // the open project's own work items, for the live test's picker (scope all has none)
+    if (scope !== "project") return;
+    let gone = false;
+    readData(project).then((d) => { if (!gone && d) setItems(rowsOf(d).map((r) => ({ id: r.id, title: r.title || "" }))); });
+    return () => { gone = true; };
+  }, []);
   useEffect(() => { const c = aiClient(); Promise.resolve(c.refresh ? c.refresh() : null).then(() => setAiState(c.status())); }, []);
   useEffect(() => { if (help && helpBox.current) helpBox.current.focus(); }, [help]);
 
@@ -128,6 +141,24 @@ export function SlashEditor() {
     try { const r = await c.suggest(request, mine.signal); if (!mine.signal.aborted && !apply(r)) setAiLine(AI_FAILED_LINE); }
     catch (e) { if (!mine.signal.aborted && !(e && e.name === "AbortError")) setAiLine(AI_FAILED_LINE); }
     finally { if (ctl.current === mine) { ctl.current = null; setRunning(false); } }
+  }
+  const togglePick = (id) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setLive(null); };
+  async function runLive(text) {
+    const c = aiClient();
+    if (c.refresh) await c.refresh();
+    const st = c.status();
+    setAiState(st);
+    if (st !== "ready") { setLive({ state: "failed", line: AI_LINES[st] || WORDS.failed }); return; }
+    const mine = new AbortController();
+    liveCtl.current = mine;
+    setLive({ state: "running", n: picked.length });
+    try {
+      const r = await c.live({ project, text, items: picked }, mine.signal);
+      if (!mine.signal.aborted) setLive({ state: "done", n: r.count, answer: r.answer });
+    } catch (e) {
+      if (!mine.signal.aborted && !(e && e.name === "AbortError")) setLive({ state: "failed", line: e.message || AI_FAILED_LINE });
+      else if (liveCtl.current === mine) setLive(null);
+    } finally { if (liveCtl.current === mine) liveCtl.current = null; }
   }
   const writeAi = (patch, extra) => {                      // the AI's words go into the form for the person to read; the old words are kept for Undo
     const keep = {}; Object.keys(patch).forEach((k) => { keep[k] = draft[k]; }); keep.ai = !!draft.ai;
@@ -285,6 +316,22 @@ export function SlashEditor() {
                 <h4>{READS}</h4>
                 <div class="slash-reads" id="slash-reads">{parts.length ? parts.map((p, i) => <span key={i} class={p.on ? "ph-on" : p.off ? "ph-off" : undefined}>{p.t}</span>) : <span class="muted">{" "}</span>}</div>
                 <p class="muted" id="slash-test-note">{NOT_YET}</p>
+                {scope === "project" ? (
+                  <div class="slash-live" id="slash-live">
+                    {items.length ? <div class="slash-live-pick" id="slash-live-pick" role="group" aria-label={READS}>
+                      {items.map((it) => (
+                        <label key={it.id} class="slash-live-item"><input type="checkbox" value={it.id} checked={picked.includes(it.id)} disabled={!!live && live.state === "running"} onChange={() => togglePick(it.id)} /> <b>{it.id}</b> <span>{it.title}</span></label>
+                      ))}
+                    </div> : null}
+                    <div class="row slash-live-actions">
+                      <button type="button" class="btn" id="slash-live-run" disabled={!picked.length || !draft.text.trim() || (!!live && live.state === "running")} onClick={() => runLive(parts.map((p) => p.t).join(""))}>{LIVE_RUN}</button>
+                      {live && live.state === "running" ? <button type="button" class="btn quiet" id="slash-live-stop" onClick={() => liveCtl.current && liveCtl.current.abort()}>{WORDS.stop}</button> : null}
+                    </div>
+                    {live && live.state !== "failed" ? <p class="muted" id="slash-live-status" role="status">{liveStatus(live.n)}</p> : null}
+                    {live && live.state === "failed" ? <p class="slash-err" id="slash-live-error" role="status">{live.line}</p> : null}
+                    {live && live.state === "done" ? <div class="slash-reads" id="slash-live-answer">{live.answer}</div> : null}
+                  </div>
+                ) : null}
               </section>
             </div>
           ) : <p class="muted slash-pick-note">Pick a slash command to edit it, or press <b>{NEW_LABEL}</b>.</p>}
