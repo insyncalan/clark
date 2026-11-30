@@ -440,6 +440,45 @@ class SmallImage(unittest.TestCase):
         self.waitclass(0, False)
         self.assertEqual((self.tile()["blur"], self.tile()["fit"]), ("none", "cover"))
 
+    def test_an_image_exactly_600_wide_is_not_small(self):
+        self.draw(pictures(1, size=(600, 400)), 1400)
+        self.waitclass(0, False)
+        t = self.tile()
+        self.assertEqual((t["blur"], t["fit"]), ("none", "cover"))
+        self.assertEqual(round(t["w"]), round(t["fw"]), "fills the tile's width")
+
+    def test_an_image_599_wide_is_small(self):
+        self.draw(pictures(1, size=(599, 400)), 1400)
+        self.waitclass(0, True)
+        t = self.tile()
+        self.assertIn("blur(24px)", t["blur"])
+        self.assertEqual(t["fit"], "contain")
+        self.assertEqual(round(t["w"]), 599, "its own size, never enlarged")
+
+    def test_a_wide_image_fills_its_frame_at_1400_and_900(self):
+        for width in (1400, 900):
+            self.draw(pictures(1, size=(1200, 900)), width)
+            self.waitclass(0, False)
+            t = self.tile()
+            with self.subTest(width=width):
+                self.assertEqual(round(t["w"]), round(t["fw"]), "fills the frame across")
+                self.assertEqual(round(t["h"]), round(t["fh"]), "fills the frame down")
+                self.assertEqual(t["fit"], "cover")
+                self.assertEqual(t["blur"], "none", "no blurred fill")
+                self.assertEqual(t["bgimg"], "none")
+
+    def test_the_small_image_rule_is_the_same_in_light_and_dark(self):
+        seen = {}
+        for theme in ("light", "dark"):
+            for w in (599, 600):
+                self.draw(pictures(1, size=(w, 400)), 1400, theme=theme)
+                self.waitclass(0, w < 600)
+                t = self.tile()
+                seen[(theme, w)] = (("small" in t["cls"].split()), t["fit"], "blur(24px)" in t["blur"], round(t["w"]))
+        for w in (599, 600):
+            self.assertEqual(seen[("light", w)], seen[("dark", w)], f"{w} px reads the same in both themes")
+        self.assertNotEqual(seen[("light", 599)], seen[("light", 600)])
+
     def test_the_gallery_small_rule_is_the_one_shared_SMALL_WIDE_and_no_second_number(self):
         src = (ROOT / "src/clark/page/src/templates/Gallery.jsx").read_text(encoding="utf-8")
         self.assertRegex(src, r'import \{[^}]*\bSMALL_WIDE\b[^}]*\} from "\.\./logic/fullImageWords\.js"')

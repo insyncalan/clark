@@ -25,7 +25,21 @@ class Build(unittest.TestCase):
                      "only a suggestion", '"current_title"', '"current_owner"', "Never suggest archiving", 'DRAFT: {"title"'):
             self.assertIn(line, ask.RULES)
         self.assertEqual(len(ask.RULES.splitlines()), 14)
-        self.assertEqual(hashlib.sha256(ask.RULES.encode("utf-8")).hexdigest(), "3b7013bf21a271888da7b46121fc70274791101aa5cf9ddffd4263d83aeec0f7")      # a change to the rules is a deliberate edit of this line
+        self.assertEqual(hashlib.sha256(ask.RULES.encode("utf-8")).hexdigest(), "2ae12bfefd7bad25286b2d3889a010eb1b4b47f974e08a16c85ab68bcb6392d9")      # a change to the rules is a deliberate edit of this line
+
+    def test_rule_7_says_current_title_is_required(self):      # row 1432 (follow-up of 1293 line 4)
+        rule7 = [ln for ln in ask.RULES.splitlines() if ln.startswith("7. ")]
+        self.assertEqual(len(rule7), 1)
+        self.assertIn("current_title is required;", rule7[0])
+        self.assertIn("exactly as the passages show them now; current_title is required; if they do not match", rule7[0])
+
+    def test_rule_7_differs_from_the_old_text_by_the_one_clause(self):
+        old = "Copy current_title and current_owner exactly as the passages show them now; if they do not match the saved item, the change is refused."
+        new = "Copy current_title and current_owner exactly as the passages show them now; current_title is required; if they do not match the saved item, the change is refused."
+        self.assertEqual(new.replace("current_title is required; ", "", 1), old)
+        self.assertEqual(len(new) - len(old), len("current_title is required; "))
+        self.assertIn(new, ask.RULES)
+        self.assertNotIn(old, ask.RULES)
 
     def test_passages_get_ids_in_order_and_the_question_is_carried(self):
         r = ask.build_request("What is late?", P)
