@@ -576,10 +576,12 @@ class Workflow(unittest.TestCase):
         self.assertIn("BASE_REF: ${{ github.base_ref }}", plan)
         self.assertRegex(plan, r'case "\$BASE_REF" in\s+release-\*\|v\*-release\*\) FULL=1; REL=1 ;;')
 
-    def test_the_macos_job_runs_two_files_at_a_time(self):
-        """Three Chrome tests at once on the 3-vCPU, 7 GB macOS runner starve each other: that was the flake."""
+    def test_the_macos_job_runs_one_file_at_a_time(self):
+        """Row 1625: three Chrome tests at once on the 3-vCPU, 7 GB macOS runner starved each other (the flake), and two at once still stalled
+        at the first call of a fresh page under load (runs 46344669381, 45936741199, 45775919525: proc.poll None, 15-minute load 14 to 39)."""
         mac = self.jobs["macos"]
-        self.assertIn("JOBS: 2", mac)
+        self.assertIn("JOBS: 1", mac)
+        self.assertNotIn("JOBS: 2", mac)
         self.assertNotIn("JOBS: 3", mac)
         self.assertIn('python3 dev/run_tests.py -j "$JOBS" --shard "$SHARD/$SHARDS" --max-fail 8 $FILES', mac)
 
