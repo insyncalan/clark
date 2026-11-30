@@ -35,9 +35,8 @@ const PLACE_ROWS = [
 const HINT_ADD = "(what you type after the name)";
 const TEST_HEAD = "Test it", READS = "What ask clark reads";
 const NOT_SET = "not set";
-const NOT_YET = "This shows the instructions with each placeholder filled in. Nothing is sent to Claude unless you pick work items and press the button below.";
-const LIVE_HEAD = "Try it on work items", LIVE_RUN = "Test on Claude", LIVE_NONE = "This project has no work items yet.";
-const LIVE_PICK_NOTE = "The work items you tick go to Claude with the instructions above. Nothing is picked until you tick it.";
+const NOT_YET = "Nothing is sent to Claude here. This shows the instructions with each placeholder filled in.";
+const LIVE_RUN = TEST_HEAD;                                                        // the button word waits for a ruling; it reuses the existing words "Test it" until then
 // The one place the status line's words are made (approved wording): N is the count the server sent, "1 work item" for one.
 export const liveStatus = (n) => `Live on ${plural(n, "work item")}, read only, nothing changed`;
 const CANT_READ = "Slash commands aren't ready on this computer yet. Nothing was changed.";
@@ -319,13 +318,11 @@ export function SlashEditor() {
                 <p class="muted" id="slash-test-note">{NOT_YET}</p>
                 {scope === "project" ? (
                   <div class="slash-live" id="slash-live">
-                    <h4>{LIVE_HEAD}</h4>
-                    <p class="muted">{LIVE_PICK_NOTE}</p>
-                    <div class="slash-live-pick" id="slash-live-pick" role="group" aria-label={LIVE_HEAD}>
-                      {items.length ? items.map((it) => (
+                    {items.length ? <div class="slash-live-pick" id="slash-live-pick" role="group" aria-label={READS}>
+                      {items.map((it) => (
                         <label key={it.id} class="slash-live-item"><input type="checkbox" value={it.id} checked={picked.includes(it.id)} disabled={!!live && live.state === "running"} onChange={() => togglePick(it.id)} /> <b>{it.id}</b> <span>{it.title}</span></label>
-                      )) : <span class="muted">{LIVE_NONE}</span>}
-                    </div>
+                      ))}
+                    </div> : null}
                     <div class="row slash-live-actions">
                       <button type="button" class="btn" id="slash-live-run" disabled={!picked.length || !draft.text.trim() || (!!live && live.state === "running")} onClick={() => runLive(parts.map((p) => p.t).join(""))}>{LIVE_RUN}</button>
                       {live && live.state === "running" ? <button type="button" class="btn quiet" id="slash-live-stop" onClick={() => liveCtl.current && liveCtl.current.abort()}>{WORDS.stop}</button> : null}
