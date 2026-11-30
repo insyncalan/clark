@@ -55,6 +55,14 @@ class Seed(Base):
         self.assertEqual({r["body"] for r in rows if r["title"] == "Open actions"}, {default_sections.OPEN_ACTIONS_BODY})      # row 1193-9
         self.assertEqual({r["project"] for r in rows}, {"ABC"})
 
+    def test_default_sections_has_three_filtered_work_items_lists(self):
+        """Row 1189 AP5, green on arrival (a pin, not a red-first; rows 8 to 10 of 1193 already ship): the defaults hold exactly three
+        Work items lists, each on its own saved filter (risks and issues, actions, decisions), and the seeded report stores the same."""
+        lists = [(s["title"], json.loads(s["body"])["kinds"]) for s in default_sections.DEFAULT_SECTIONS if s["type"] == "workitems"]
+        self.assertEqual(lists, [("Risks and issues", ["risk", "issue"]), ("Open actions", ["action"]), ("Decisions", ["decision"])])
+        seeded = [(r["title"], json.loads(r["body"])["kinds"]) for r in self.sections() if r["type"] == "workitems"]
+        self.assertEqual(seeded, lists)
+
     def test_the_seed_is_in_the_projects_own_step_and_one_undo_means_one_thing(self):
         first = self.s.con.execute("SELECT min(apply_id) FROM applies").fetchone()[0]
         tables = {r[0] for r in self.s.con.execute("SELECT DISTINCT tbl FROM change_log WHERE apply_id = ?", (first,))}

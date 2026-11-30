@@ -77,20 +77,20 @@ class Through(unittest.TestCase):
         self.assertTrue(body["ok"], body)
         self.assertEqual(body["used"]["line"], LINE)
         self.assertEqual(body["notes"][-1], LINE)
-        self.assertEqual(self.chosen.last_line.text, LINE)
+        self.assertEqual(self.chosen.take_line().text, LINE)
 
     def test_before_any_question_there_is_no_line(self):
-        self.assertIsNone(self.chosen.last_line)
+        self.assertIsNone(self.chosen.take_line())
 
     def test_no_connector_on_means_no_line(self):
         body = self.ask()
         self.assertNotIn("used", body)
-        self.assertIsNone(self.chosen.last_line)
+        self.assertIsNone(self.chosen.take_line())
 
     def test_the_line_of_the_last_question_is_not_kept_for_the_next(self):
         self.turn_on()
         self.ask()
-        self.assertIsNotNone(self.chosen.last_line)
+        self.assertIsNotNone(self.chosen.take_line())
         self.out = stream(final("Fine.\nCITE: P1"))
         self.command.last_line = "stale"           # the command keeps it until its next run; Chosen must not serve an old one
         s = open_store(self.db, onedrive_roots=[])
@@ -100,7 +100,7 @@ class Through(unittest.TestCase):
         finally:
             s.close()
         self.assertNotIn("used", self.ask())
-        self.assertIsNone(self.chosen.last_line)
+        self.assertIsNone(self.chosen.take_line())
 
     def test_a_chatgpt_run_has_no_line_even_after_a_claude_run(self):
         self.turn_on()
@@ -109,7 +109,7 @@ class Through(unittest.TestCase):
         self.chosen = ai_providers.Chosen((self.claude, other), lambda: (other, None, True), "off")
         self.service = ask_service.AskService(self.db, self.chosen, [])
         self.assertEqual(self.chosen.ask(ask.Request(text="Q", question="Q")), "an answer")
-        self.assertIsNone(self.chosen.last_line)
+        self.assertIsNone(self.chosen.take_line())
 
     def test_a_failed_or_unconnected_ask_has_no_line(self):
         self.turn_on()
@@ -121,12 +121,12 @@ class Through(unittest.TestCase):
         self.chosen_is = other
         self.chosen = ai_providers.Chosen((self.claude, other), lambda: (other, None, True), "off")
         self.assertIsInstance(self.chosen.ask(ask.Request(text="Q", question="Q")), ask.Failure)
-        self.assertIsNone(self.chosen.last_line)
-        self.chosen.last_line = "old"
+        self.assertIsNone(self.chosen.take_line())
+        self.chosen.mine.line = "old"
         self.chosen_is = None
         self.chosen.pick = lambda: None
         self.assertIsInstance(self.chosen.ask(ask.Request(text="Q", question="Q")), ask.Failure)
-        self.assertIsNone(self.chosen.last_line)
+        self.assertIsNone(self.chosen.take_line())
 
 
 if __name__ == "__main__":

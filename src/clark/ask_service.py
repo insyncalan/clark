@@ -436,7 +436,8 @@ class AskService:
             note = ask_index.answer_note({"not_yet": n}) if isinstance(n, int) else ""
             if note:
                 index_note = {"index_note": note, "index_note_at": len(notes)}      # its own field, so a page that draws only some notes (Cards) never gets it
-        conn = connector_used(getattr(self.provider, "last_line", None))      # row 1306: what the real run did (None: no connector in the run)
+        take = getattr(self.provider, "take_line", None)      # row 1458: the line of this question (this thread), not of the last ask on the shared provider
+        conn = connector_used(take() if callable(take) else getattr(self.provider, "last_line", None))      # row 1306: what the real run did (None: no connector in the run)
         if conn and conn["line"]:
             notes.append(conn["line"])
         for part in (conn or {}).get("used", ()):
