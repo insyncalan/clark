@@ -6,13 +6,12 @@ import json
 import re
 import shutil
 import subprocess
-import functools
 import http.server
 import threading
 import unittest
 
 from _paths import ROOT
-from test_server import CHROME
+from test_server import CHROME, chrome
 
 EDIT = ROOT / "src" / "clark" / "page" / "src" / "edit"
 PANEL = (EDIT / "AskPanel.jsx").read_text(encoding="utf-8")
@@ -93,22 +92,36 @@ class TickedList(unittest.TestCase):
     @unittest.skipUnless(CHROME, "Chrome is needed")
     def test_the_default_timers_work_in_a_real_browser(self):
         """Row 1797: node lets a native timer be called as a method of a plain object, Chrome throws "Illegal invocation"; so the default timers run in Chrome."""
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(EDIT))
-        handler.log_message = lambda *a, **k: None
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *a, **k):
+                super().__init__(*a, directory=str(EDIT), **k)
+
+            def do_GET(self):
+                if self.path != "/":
+                    return super().do_GET()
+                body = b"<!doctype html><title>probe</title><body>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a, **k):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
-            page = ("<!doctype html><body><pre id=r>none</pre><script type=module>import * as P from '/askProgress.js'; const r = document.getElementById('r');"
-                    "try { const stop = P.watch(async () => null, () => {}); stop(); r.textContent = 'ok'; } catch (e) { r.textContent = 'threw: ' + e.message; }</script>")
-            (EDIT / "_probe1797.html").write_text(page, encoding="utf-8")
-            try:
-                out = subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--virtual-time-budget=3000", "--dump-dom",
-                                      f"http://127.0.0.1:{srv.server_address[1]}/_probe1797.html"], capture_output=True, text=True, timeout=90).stdout
-            finally:
-                (EDIT / "_probe1797.html").unlink()
+            with chrome() as cdp:
+                tid = next(t["targetId"] for t in cdp.call("Target.getTargets")["targetInfos"] if t["type"] == "page")
+                sid = cdp.call("Target.attachToTarget", {"targetId": tid, "flatten": True})["sessionId"]
+                cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{srv.server_address[1]}/"}, sid)
+                out = cdp.js("""import('/askProgress.js').then((P) => { try { const stop = P.watch(async () => null, () => {}); stop(); return 'ok'; }
+                                catch (e) { return 'threw: ' + e.message; } }, (e) => 'import failed: ' + e.message)""", sid)
         finally:
             srv.shutdown()
-        self.assertIn('<pre id="r">ok</pre>', out, "watch with its default timers starts and stops in Chrome")
+            srv.server_close()
+        self.assertEqual(out, "ok", "watch with its default timers starts and stops in Chrome")
 
     def test_a_stage_under_a_second_is_ticked_at_once_and_never_shown_in_progress(self):
         r = node("""
