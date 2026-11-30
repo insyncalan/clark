@@ -4,7 +4,7 @@ Rules and files are ask_commands.py's. There are two folders: the commands for a
 own (`ask-commands/<CODE>`); a project's command with the same name wins in that project (the page does that). GET /api/ask-commands?project=CODE
 answers (200, {ok, all, project, damaged, max, builtins}). POST takes {scope: "all" | "project", project?, action: "save" | "remove" | "reset", ...}:
 save {record, was?}, remove {name}, reset {name}, fix {name: a file name from `damaged`} (row 1435: a local repair, the old file kept as `<name>.old`; the
-answer has `fixed: {kept, left_out}`), unfix {name} (Undo of the fix). A text that looks like a password or a key is refused before anything is written (the one screen of
+answer has `fixed: {kept, left_out}`), unfix {name} (Undo of the fix), undo {name} (row 1453: the newest old version from the history comes back and leaves the history). A text that looks like a password or a key is refused before anything is written (the one screen of
 ask.py), so it is never kept to be sent. Every answer is (status, {ok, ...}) with a plain `message`; a refusal also has a stable `code`.
 Nothing here asks a model or changes a report: a slash command is text, and what it asks is screened as any typed question is.
 """
@@ -17,7 +17,7 @@ from clark import ask, ask_commands as ac
 PROJECT_CODE = re.compile(r"[A-Z][A-Z0-9]{2,6}")
 # The built-in names (page/src/edit/askSlash.js COMMANDS; a test pins that the two lists are the same).
 BUILTIN_NAMES = ("check", "summary", "overdue", "risks", "milestones", "usecases", "history", "new")
-ACTIONS = ("save", "remove", "reset", "fix", "unfix")
+ACTIONS = ("save", "remove", "reset", "fix", "unfix", "undo")
 
 MESSAGES = {
     "bad_request": "That request could not be read. Nothing was changed.",
@@ -93,6 +93,11 @@ class AskCommandsService:
                 if action == "unfix":
                     files.unfix(body["name"])
                     return self.answer(project, "")
+                if action == "undo":
+                    left = files.undo(body["name"])
+                    status, out = self.answer(project, "")
+                    out["undo_left"] = left
+                    return status, out
                 if action == "save":
                     files.write(rec, body.get("was") or None)
                 elif action == "remove":
