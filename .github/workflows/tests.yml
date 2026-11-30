@@ -30,8 +30,8 @@
 # A macOS runner that fails to start is re-run once before anyone calls it a failure.
 #
 # macOS shards: one job with a matrix of nine (of one when test files are named; the plan writes the list), so `needs.macos.result` is ONE value for the whole matrix (success only if all
-# shards pass; skipped when the job's `if` is false). Each runs two test files at a time (JOBS 2): three Chrome tests at once on the
-# 3-vCPU, 7 GB runner starved each other, which made the flake. The gate reads that result, so it never depends on a shard's name.
+# shards pass; skipped when the job's `if` is false). Each runs one test file at a time (JOBS 1, row 1625; it was 2): three Chrome tests at once on the
+# 3-vCPU, 7 GB runner starved each other, which made the flake, and two at once still stalled at the first call of a fresh page under load. The gate reads that result, so it never depends on a shard's name.
 #
 # The gate: "Tests passed" is the one result to require. A gate row can be absent because a job with `needs` has no check run
 # until its needs finish (so it is missing while a needed job still runs). A stale red gate appeared when concurrency cancelled a
@@ -515,7 +515,7 @@ jobs:
       - name: Tests
         env:
           FILES: ${{ github.event.inputs.files }}
-          JOBS: 2
+          JOBS: 1
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
           CLARK_RESULTS: ${{ runner.temp }}/test-results.json
