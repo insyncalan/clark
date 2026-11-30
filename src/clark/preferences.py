@@ -62,6 +62,10 @@ ENTRIES = (
     _e("ask_folders_all.json", _FILE + ", ask_folders_all.json", APP, "empty list", "list of full folder paths, in the order added (at most 20 with a project's own)"),
     _e("ask-commands/", _FILE + ", folder ask-commands/ (a folder for each project inside it)", APP, "no commands; the folder is made when the first is saved",
        "one small JSON file for each slash command"),
+    _e("preferences.json", _FILE + ", preferences.json (src/clark/preference_file.py; GET and POST /api/preferences)", APP,
+       "the file is missing: the page draws with its own browser's values, and the first start offers them once",
+       "one JSON object: version, imported (true once the browser's values were taken), values (the browser's clark.* keys of this registry, each the text the browser holds; a published page's reader keys are never kept)",
+       "1 (the \"version\" field)", "a file written by a newer release is never replaced; an unknown key is kept as it is (step 3 of 1535)"),
     _e("clark-brand.json", _FILE + ", the manifest of a brand folder", APP, "the generic brand", "one JSON manifest for each brand folder"),
     _e("brand-last.json", _FILE + ", brand-last.json", APP, "missing", "one JSON object: the undo journal of the last brand change"),
     _e("brand-backups/", _FILE + ", folder brand-backups/", APP, "empty", "one folder copy of a brand for each change"),
@@ -80,11 +84,11 @@ ENTRIES = (
     _e("clark.helpTab", _LS, BROWSER, "the first Help tab", "text: a Help tab id"),
     _e("clark.notices-read", _LS, BROWSER, "none read", "JSON list of notice ids"),
     _e("clark.work.v1", _LS, PER_PROJECT, "the standard table", "one JSON object by project: work item table or board, group by, swimlane, collapsed groups, board column order and widths",
-       "v1 (the key name)", "values the board does not understand are dropped when read; moving them forward is step 2 of 1535"),
+       "v1 (the key name)", "what the board does not understand is not drawn but kept when the rest is saved (step 2 of 1535)"),
     _e("clark.work.<code>", _LS + " of the published page", BROWSER, "the published file's own view", "one JSON object, by file, of what a client chose on a published page",
-       "STORAGE_VERSION in clientView.js", "returns nothing when the version differs (today); step 2 of 1535"),
+       "STORAGE_VERSION in clientView.js", "an older version is carried forward by a step for its version, a newer one is left alone and not overwritten (step 2 of 1535)"),
     _e("clark.cols.show.<table>.<project>", _LS, PER_PROJECT, "the standard columns of the table", "JSON list of column ids shown (milestones, work items, use cases)",
-       migration="a column id the table no longer knows is not shown (today); step 2 of 1535"),
+       migration="a column id the table does not know is hidden, not drawn, and kept when the choice is saved (step 2 of 1535)"),
     _e("clark.cols.<table>", _LS, BROWSER, "the standard widths", "JSON object of column widths, for each table"),
     _e("clark.order.<table>", _LS, BROWSER, "the standard order", "JSON list of column ids, for each table"),
     _e("clark.fviews", _LS, PER_PROJECT, "none created", "JSON object by project: the saved views a person created"),
@@ -133,6 +137,24 @@ NOT_PREFERENCES = {
     "private_key.json": "a name clark's reach screen refuses, not a clark file",
     "serviceAccountKey.json": "a name clark's reach screen refuses, not a clark file",
 }
+
+
+# Row 1781 (step 5): the Settings items added under #1294, as seven groups of registry keys (every key is an entry above, with its own place and
+# scope). The ask clark settings are kept by the app, so they are registered from the start and a later change to one is caught by the scan.
+GROUPS_1294 = {
+    "models": ("settings.json:ai_model", "settings.json:ai_accepted", "settings.json:ask_size_value"),
+    "connectors": ("settings.json:ai_claude_off", "settings.json:ai_chatgpt_on"),
+    "standing instructions": ("clark.db/app_settings",),
+    "folders": ("ask_folders_all.json", "clark.db/source_folders"),
+    "slash commands": ("ask-commands/",),
+    "files and pictures": ("clark.db/app_settings",),
+    "chats kept": ("clark.askChatsKeep", "clark.askChats.<project>"),
+}
+
+
+def group_of(key):
+    """The #1294 group a registered key belongs to (the first, when a key serves two), or None."""
+    return next((g for g, ks in GROUPS_1294.items() if key in ks), None)
 
 
 def keys():
