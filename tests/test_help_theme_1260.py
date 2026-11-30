@@ -29,13 +29,14 @@ class HelpSaysThemeScope(unittest.TestCase):
         data = json.loads(HELP.read_text(encoding="utf-8"))
         hits = [s for s in _strings(data) if SENTENCE in s]
         self.assertEqual(len(hits), 1)
-        self.assertTrue(hits[0].startswith("Choose the look of your pages"))
+        self.assertTrue(hits[0].startswith("There is one look, Classic, and the card says so."))
         self.assertTrue(hits[0].endswith(SENTENCE))
 
     def test_the_line_is_the_approved_one_and_the_old_clause_is_gone(self):
         data = json.loads(HELP.read_text(encoding="utf-8"))
         hits = [s for s in _strings(data) if SENTENCE in s]
-        self.assertTrue(hits[0].startswith("Choose the look of your pages. Your choice applies"))
+        self.assertTrue(hits[0].startswith("There is one look, Classic, and the card says so. Pages you published before keep the look they had. The Theme changes"))
+        self.assertFalse([s for s in _strings(data) if "next time the page loads" in s])      # row 838: the old promise is gone
         self.assertFalse([s for s in _strings(data) if "from the two the card offers" in s])
 
     def test_the_claim_is_true_the_other_outputs_ignore_the_theme(self):

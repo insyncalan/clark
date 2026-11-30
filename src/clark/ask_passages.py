@@ -9,7 +9,7 @@ A listing is only a list: EVERY file is opened again through `reach.read_bytes`,
 with O_NOFOLLOW and checks the open file (a regular file, one name on disk, the saved folder's disk) before reading a byte, so a
 path swapped for a link, or for another file, after it was listed is refused at that moment.
 
-TYPES. Word files (.docx) are read by `docx_read` (which refuses a hostile one); plain text files (.txt, .md, .csv and a few
+TYPES. Word files (.docx) are read by `docx_read` (which refuses a hostile one); mail files (.eml by `eml_read`, .msg by `msg_read`; headers and text body; a damaged or hostile one is counted in `other`, an attachment is never opened and sets `attachments`); plain text files (.txt, .md, .csv and a few
 more) are read as UTF-8. PDF is read by `pdf_reader` in a separate process (#891): each page is a passage labelled "name, page N"; a PDF that
 could not be read (scanned, encrypted, damaged, too big, too slow) is counted in `pdf` and its reason code is in `pdf_reasons`. Any other type is counted too.
 
@@ -24,11 +24,13 @@ import os
 import time
 from dataclasses import dataclass
 
-from clark import ask, ask_data, ask_exclude, docx_read, pdf_reader, reach, secret_screen
+from clark import ask, ask_data, ask_exclude, docx_read, eml_read, msg_read, pdf_reader, reach, secret_screen
 
 TEXT_TYPES = (".txt", ".md", ".markdown", ".csv", ".tsv", ".rst")
 WORD_TYPES = (".docx",)
 PDF_TYPES = (".pdf",)
+EML_TYPES = (".eml",)
+MSG_TYPES = (".msg",)
 MAX_PDF_BYTES = pdf_reader.MAX_BYTES
 MAX_TEXT_BYTES = 1024 * 1024               # a plain text file is read to here
 MAX_FILES_READ = 300                       # files opened for one question
@@ -50,6 +52,7 @@ class FolderData:
     secret_labels: tuple = ()  # labels of files left out because they look like a password or a key (already counted in `safety`)
     pdf_reasons: tuple = ()    # (label, code) for each PDF not read; codes are pdf_reader.REASONS
     limit: int = 0             # readable files not opened because a read cap was reached (files, bytes, characters or time); never counted in `other`
+    attachments: bool = False  # a mail that was read had an attachment (listed as not read, never opened)
 
 
 def _lines_of_word(data, name):
@@ -121,6 +124,7 @@ def folder_data(folders, data_dir, question="", budget=ask.BUDGET, home=None, ma
     folder whose list cannot be read is not read at all (counted in `safety`): a broken list never means "read everything"."""
     safety = pdf = other = limit = 0
     secret_labels, pdf_reasons = [], []
+    attached = False                          # a mail that was kept had an attachment
     cut = 0                                   # PDF pages and parts that were not read or did not fit the part cap
     usable, cuts = [], {}
     for f in folders or ():
@@ -147,7 +151,8 @@ def folder_data(folders, data_dir, question="", budget=ask.BUDGET, home=None, ma
         low = str(path).lower()
         is_pdf = low.endswith(PDF_TYPES)
         word = low.endswith(WORD_TYPES)
-        if not word and not is_pdf and not low.endswith(TEXT_TYPES):
+        mail = low.endswith(EML_TYPES + MSG_TYPES)
+        if not word and not mail and not is_pdf and not low.endswith(TEXT_TYPES):
             other += 1
             continue
         root = next((r for r in roots if reach.inside(path, r)), None)
@@ -174,15 +179,22 @@ def folder_data(folders, data_dir, question="", budget=ask.BUDGET, home=None, ma
                 continue
             pages = got.pages
             lines = [line for _n, text in pages for line in text.splitlines()]
+        has_attachment = False
         try:
             if pages is not None:
                 pass
+            elif mail:
+                got_mail = (msg_read if low.endswith(MSG_TYPES) else eml_read).read(raw, truncated)
+                lines, has_attachment = got_mail.lines, got_mail.attachments
             elif word:
                 if truncated:
                     raise docx_read.WordRefused("too big")
                 lines = _lines_of_word(raw, os.path.basename(str(path)))
             else:
                 lines = _lines_of_text(raw, truncated)
+        except eml_read.EmlRefused:
+            other += 1                                    # a damaged or hostile mail: left out as `type`, never `safety`
+            continue
         except (docx_read.WordRefused, ValueError, UnicodeError):
             safety += 1                                   # a Word file refused as unsafe or damaged, or text that isn't text
             continue
@@ -200,6 +212,7 @@ def folder_data(folders, data_dir, question="", budget=ask.BUDGET, home=None, ma
             chars += sum(len(p.text) for p in parts)
             passages += parts
             continue
+        attached = attached or has_attachment
         parts = [ask.Passage(p.label, p.text, file=label) for p in ask_data._cut(label, list(_chunks(lines)))[:MAX_PARTS]]
         chars += sum(len(p.text) for p in parts)
         if len(parts) > 1:
@@ -210,4 +223,4 @@ def folder_data(folders, data_dir, question="", budget=ask.BUDGET, home=None, ma
     if len(chosen) > max_passages:
         left += len(chosen) - max_passages
         chosen = chosen[:max_passages]
-    return FolderData(chosen, left, safety, pdf, other, bool(listing.stopped), tuple(secret_labels), tuple(pdf_reasons), limit)
+    return FolderData(chosen, left, safety, pdf, other, bool(listing.stopped), tuple(secret_labels), tuple(pdf_reasons), limit, attached)

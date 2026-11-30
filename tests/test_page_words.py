@@ -36,6 +36,18 @@ SENTENCE_STARTS_WITH_PRODUCT_NAME = re.compile(r"""(?:[`"'>:;]|[.!?]\s)\s*clark\
 APPROVED_LABELS = ("clark default",)
 
 
+# Row 1415 AP8 (Product Manager ruling 30-11 06:48): the approved Files line names the Excel types and is the ONLY text exempt
+# from the file-type rule, by string equality: any changed word, and any other text with a file type, is still flagged.
+APPROVED_FILES_LINE = ("Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). "
+                       "A project can turn these off for itself.")
+PATH_OR_TYPE = re.compile(r"(?<![\w.])(~/|/Users/|[A-Za-z]:\\|\w+/\w+\.\w+)|\.(html|xlsx|json|db|md)\b")
+
+
+def names_a_file_path_or_type(text):
+    """True when shown text names a path or a file type; the whole approved Files line (string equality) is the one exemption."""
+    return text != APPROVED_FILES_LINE and PATH_OR_TYPE.search(text) is not None
+
+
 def is_approved_label(line, start):
     """True when the match at start is exactly an approved label as a whole string literal: quote, label, the same quote."""
     return any(line.startswith(q + label + q, start) for label in APPROVED_LABELS for q in "\"'`")
@@ -283,14 +295,15 @@ class Words(unittest.TestCase):
                     "Gantt",          # #926: the project's Gantt tab setting
                     "Whether this project has a Gantt tab, and who sees it. The client sees only the lines you have put on the client view.",
                     "Show the Gantt to me", "Show the Gantt to the client", "It appears in a published report only when at least one line is shown to the client.",
-                    "Tab name", "Up to 30 characters. The default is Gantt. You can also click the tab's name while editing the Gantt page.",
+                    "Tab name", "Up to 30 characters. The default is Gantt. You can also click the tab's name while editing the Gantt page.", "Gantt title", "The Gantt page's heading, up to 120 characters. Leave it empty to use the project's name.",
                     "Work items board", "Whether a published report lets the client switch the Work items page from the list to the board. The client can look and open a card, never change anything.",      # row 1533: the author's switch, wording approved in NEW-WORDS.md
                     "Show the board to clients", "The list stays the first view. A printed or saved page is always the list."
                 ]),
                 ('backups', 'Backups', [
                     "Backups",            # #111: the backups card; this server has no backups to list
                     "A copy of your data is kept each day, and before an undo or an import. Choose one to look at, or to put back.",
-                    "Backups can't be shown right now. Restart clark the usual way and try again. Try again"
+                    "Backups can't be shown right now. Restart clark the usual way and try again. Try again",
+                    "Your preferences are kept with your data", "Reset all preferences"      # row 1781 (step 5 of 1535)
                 ]),
                 ('data', 'Data', [
                     "Data",               # A-S11: the Data card follows the Projects table (the prototype order)
@@ -380,16 +393,24 @@ class Words(unittest.TestCase):
 
     def test_no_text_the_page_shows_names_a_file_path_or_a_file_type(self):
         """#130 point 7: body copy names a folder by its name, never a path (the one command in the no-projects help is typed, not a path)."""
-        path = re.compile(r"(?<![\w.])(~/|/Users/|[A-Za-z]:\\|\w+/\w+\.\w+)|\.(html|xlsx|json|db|md)\b")
         for f in [f for f in PAGE_SRC.rglob("*.jsx")]:
             for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
                 shown = re.findall(r">([^<>{}]{8,})<|\"([A-Z][^\"]{20,})\"", line)
                 for a, b in shown:
-                    self.assertIsNone(path.search(a or b), f"{f.name}:{n}: {line.strip()}")
+                    self.assertFalse(names_a_file_path_or_type(a or b), f"{f.name}:{n}: {line.strip()}")
         for name in ("publish.py", "to_client.py"):
             text = (Path(page.PAGE).parents[1] / name).read_text(encoding="utf-8")
             self.assertNotIn("The folder {folder} isn't there", text)
             self.assertNotIn("was saved in {folder},", text)
+
+    def test_only_the_whole_approved_files_line_is_exempt_from_the_file_type_rule(self):
+        """Row 1415 AP8: exact string equality; a changed word, a longer text and any other .xlsx text are flagged."""
+        self.assertFalse(names_a_file_path_or_type(APPROVED_FILES_LINE))
+        self.assertTrue(names_a_file_path_or_type(APPROVED_FILES_LINE.replace("5 files", "6 files")))
+        self.assertTrue(names_a_file_path_or_type(APPROVED_FILES_LINE + " "))
+        self.assertTrue(names_a_file_path_or_type("Open the .xlsx file in your folder."))
+        self.assertTrue(names_a_file_path_or_type("Files: text, Excel (.xlsx) and PowerPoint (5 files of 10 MB, for that question only)."))
+        self.assertTrue(names_a_file_path_or_type("Save it to ~/Documents/plan.json"))
 
     def test_the_page_words_say_data_not_database_and_that_not_request(self):
         """Item 1126: the refusal and backup words on screen use plain words."""

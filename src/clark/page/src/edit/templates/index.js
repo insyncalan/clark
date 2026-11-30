@@ -23,6 +23,7 @@ import { Edit as reportheadline } from "./ReportHeadline.jsx";
 import { Edit as glancetemplate } from "./GlanceTemplate.jsx";
 import { Edit as gantt } from "./GanttSection.jsx";
 import { Edit as gantttable } from "./GanttTableSection.jsx";
+import { Edit as usecases } from "./UseCasesTemplate.jsx";
 
 const EDITS = { textimage, headline, figures4, figures3, gallery, table, doclinks, linkcard, raid3, raid4, workitems, callout, imagecap, quote, contacts, checklist, keydates, onedoc, reportheadline, glancetemplate };
 export const TEMPLATE_EDITS = Object.freeze(Object.fromEntries(TEMPLATE_TYPES.map((t) => [t, EDITS[t]])));
@@ -31,8 +32,11 @@ export const TEMPLATE_EDITS = Object.freeze(Object.fromEntries(TEMPLATE_TYPES.ma
 const PENDING = { gantt, gantttable };
 export const PENDING_EDITS = Object.freeze(Object.fromEntries(PENDING_TYPES.map((t) => [t, PENDING[t]])));
 
+// Row 1189: the Edit parts of the built-in section types that are library templates (templates/index.js BUILT_IN_PARTS).
+export const BUILT_IN_EDITS = Object.freeze({ usecases });
+
 // The Edit part for a section type, or null when it is not a template.
 export function templateEdit(type) {
   const has = (o) => Object.prototype.hasOwnProperty.call(o, type);
-  return has(TEMPLATE_EDITS) ? TEMPLATE_EDITS[type] : has(PENDING_EDITS) ? PENDING_EDITS[type] : null;
+  return has(TEMPLATE_EDITS) ? TEMPLATE_EDITS[type] : has(PENDING_EDITS) ? PENDING_EDITS[type] : has(BUILT_IN_EDITS) ? BUILT_IN_EDITS[type] : null;
 }

@@ -30,7 +30,7 @@ from test_report_editor import Base
 from test_server import chrome
 
 WIDTHS = (1400, 900)
-# Two templates carry the name Numbers (figures-4 and figures-3), so the Status starter's Numbers chip and part are pinned by template id
+# The Status starter's Numbers chip and part are pinned by template id
 # (figures-4, templates.js) beside the name; the Status starter holds the RAID cards template (row 1270 replaced Item cards, three).
 STATUS_IDS = ["report-headline", "figures-4", "raid-cards", "key-dates"]
 STARTERS = [("Blank with prompts", ["Text", "Text with image"]),

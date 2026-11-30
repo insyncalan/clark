@@ -109,7 +109,7 @@ class FilesCards(unittest.TestCase):
                 " const names = ['title', 'alt', 'placeholder', 'aria-label', 'value'].map(a => e.getAttribute(a) || '').join(' ').trim();"
                 " return [own, names].filter(x => /picture|image|photo|screenshot/i.test(x));}))")
         sections = "JSON.stringify([...document.querySelectorAll('section.setting')].map(s => s.id))"
-        line = "Files: text, Markdown and CSV (5 files of 10 MB, for that question only). A project can turn these off for itself."
+        line = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself."
         cases = (("all", "#ask-files-all", "[data-files-switch]", ALL_SECTIONS,
                   {"controls": ["BUTTON/switch/Files", "DIV/alert/"], "text": "Files" + line, "names": ["Files"]}),
                  ("project", "#ask-files-project", "[data-files-here]", PROJECT_SECTIONS,
@@ -123,7 +123,7 @@ class FilesCards(unittest.TestCase):
                     self.assertEqual(json.loads(js(card_probe % card)), expected, "the card has the one Files control and only its own words")
                     self.assertEqual(json.loads(js(sections)), order, "the tab has exactly these cards")
                     for hit in json.loads(js(scan)):
-                        self.assertIn("text, Markdown and CSV", hit, "a word about pictures on the Claude tab outside the known Files line")
+                        self.assertIn("text, Markdown, CSV, PDF, Word, Excel", hit, "a word about pictures on the Claude tab outside the known Files line")
                         self.assertEqual(hit, line)
 
     # The migration (schema 32 to 33): the two columns, added once, no value changed.

@@ -34,7 +34,7 @@ from clark import cloud_folder, platform, typed
 try:
     import sqlite3
 except ImportError:                     # a Python built without it: check_python says so
-    sqlite3 = None
+    sqlite3 = None  # type: ignore[assignment]      # the name is None where the module does not exist
 
 READY, FIX, ADVICE, NOT_CHECKED = "ready", "fix", "advice", "not checked"
 LABELS = {READY: "Ready:", FIX: "To fix:", ADVICE: "Worth knowing:", NOT_CHECKED: "Not checked:"}
@@ -51,7 +51,7 @@ class Seen:
 
     def __init__(self, data=None, port=None, environ=None, home=None, on=None, version=None, sqlite_version=None,
                  data_dir=None, onedrive_roots=None, synced_roots=None, find_chrome=None, find_claude=None, health=None, free=None, app=APP,
-                 identity=None, page=None):
+                 identity=None, page=None, ask_check=None):
         self.data, self.port_text, self.home, self.on, self.app = data, port, home, on or platform.system(), Path(app)
         self.environ = os.environ if environ is None else environ
         self.version = tuple(sys.version_info[:3]) if version is None else tuple(version)
@@ -61,6 +61,7 @@ class Seen:
         self.synced_roots = synced_roots or (lambda: platform.synced_roots(self.home, on=self.on, environ=self.environ))
         self.find_chrome = find_chrome or (lambda: platform.find_chrome(self.environ, self.home, on=self.on))
         self.find_claude = find_claude or platform.find_claude
+        self.ask_check = ask_check                  # row 1626: where -> the readiness report text of ask clark, or None; None: not run (the tests', and any caller's, default)
         self.health, self.free, self.identity, self.page = health, free, identity, page
         self._folder = self._roots = None
 
@@ -204,7 +205,8 @@ def check_claude(seen):
     except platform.PlatformError as e:
         return Line(ADVICE, str(e))
     if found:
-        return Line(READY, "Claude Code is installed, so you can ask clark for help.")
+        report = seen.ask_check("doctor") if seen.ask_check else None
+        return Line(READY, "Claude Code is installed, so you can ask clark for help." + (f"\n{report}" if report else ""))
     return Line(ADVICE, "Claude Code wasn't found, so ask clark can't run. The rest of clark works without it. To use ask "
                         "clark, install Claude Code, then start clark again.")
 
@@ -298,6 +300,7 @@ def parser():
                                        "before you share it.")
     p.add_argument("--data", metavar="FOLDER", help="the folder for clark's data (default: clark's own folder on this "
                                                     "computer)")
+    p.add_argument("--ask", action="store_true", help="only the ask clark readiness check, as the Docker diagnose script runs it")
     p.add_argument("--port", metavar="N", help="the number clark starts with (advanced; default: the CLARK_PORT setting, or "
                                                "the usual one)")
     return p
@@ -306,6 +309,11 @@ def parser():
 def main(argv=None, say=print, **seams):
     """The command. `seams` are Seen's fakes (environ, home, on, health, find_chrome, ...)."""
     args = parser().parse_args(argv)
+    ask_check = seams.get("ask_check")
+    if args.ask:                                # row 1626: the Docker diagnose script's one line of work
+        report = ask_check("docker_diagnose") if ask_check else None
+        say(report or "Ask clark is not on, so there is nothing to check.")
+        return 0
     try:
         return doctor(Seen(data=args.data, port=args.port, **seams), say)
     except KeyboardInterrupt:
@@ -315,5 +323,12 @@ def main(argv=None, say=print, **seams):
         return 1
 
 
+def real_ask_check(where):
+    """The readiness report of ask clark as text, the real check (one small request), or None when asking has nothing on."""
+    from clark import ai_connect, readiness
+    lines = ai_connect.chain(platform.data_dir())[0].start_check(where, True)
+    return readiness.copy_text(lines) if lines else None
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(ask_check=real_ask_check))

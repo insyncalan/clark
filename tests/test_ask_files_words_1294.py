@@ -16,15 +16,18 @@ class FilesWords(unittest.TestCase):
         panel = (EDIT / "AskPanel.jsx").read_text(encoding="utf-8")
         m = re.search(r'id="ask-file-input"[^>]*accept="([^"]*)"', panel)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), ".txt,.md,.csv")
+        self.assertEqual(m.group(1), ".txt,.md,.csv,.pdf,.docx,.xlsx,.xlsm,.pptx")
         accepted = {a.lstrip(".") for a in m.group(1).split(",")}
         line = re.search(r'FILES_LINE = "([^"]*)"', (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")).group(1)
-        self.assertTrue(line.startswith("Files: text, Markdown and CSV"))
-        named = {"txt", "md", "csv"}  # text, Markdown, CSV as the line names them
+        self.assertEqual(line, "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself.")
+        named = {"txt", "md", "csv", "pdf", "docx", "xlsx", "xlsm", "pptx"}  # the types the line names
         self.assertEqual(accepted, named)
         srv = (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8")
-        kinds = re.search(r"TEXT_KINDS = re\.compile\(r\"[^(]*\(([^)]*)\)", srv).group(1)
-        self.assertEqual(accepted, set(kinds.split("|")))
+        read = set()
+        for const in ("TEXT_KINDS", "PDF_KIND", "WORD_KIND", "EXCEL_KIND", "PPTX_KIND"):
+            kinds = re.search(const + r' = re\.compile\(r"\\\.\(?([a-z|?]+)\)?\$"', srv).group(1)
+            read |= set(kinds.split("|"))
+        self.assertEqual(accepted, read)
         not_yet = set(re.search(r"NOT_YET = re\.compile\(r\"[^(]*\(([^)]*)\)", srv).group(1).replace("e?", "e").split("|"))
         self.assertFalse(accepted & not_yet)
 

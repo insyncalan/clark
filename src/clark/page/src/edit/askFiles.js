@@ -3,7 +3,7 @@
 export const FILE_MAX = 5;
 export const FILE_BYTES = 10 * 1024 * 1024;
 
-const TEXT = /\.(txt|md|csv)$/i, PICTURE = /\.(png|jpe?g)$/i, DOCUMENT = /\.(pdf|docx|xlsx)$/i;
+const TEXT = /\.(txt|md|csv)$/i, PICTURE = /\.(png|jpe?g)$/i, DOCUMENT = /\.(pdf|docx|xlsx|xlsm|pptx)$/i;
 
 export const ATTACH_LABEL = "Add a file";
 export const FILES_LABEL = "Files for the next question";
@@ -12,7 +12,7 @@ export const THIS_QUESTION_LINE = "Files you add are used for this question only
 export const DROP_LINE = "Drop a file or picture to add it to your next question";
 export const REMOVE_FILE = (name) => `Remove ${name}`;
 export const TOO_MANY = `${FILE_MAX} files at most for one question. Remove one first.`;
-export const NOT_THIS_KIND = (name) => `${name} cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PNG or JPEG files.`;
+export const NOT_THIS_KIND = (name) => `${name} cannot be used. Add text, Markdown, CSV, PDF, Word, Excel or PowerPoint files.`;
 export const TOO_BIG = (name) => `${name} is over ${FILE_BYTES / 1048576} MB. Add a smaller one.`;
 export const EMPTY_FILE = (name) => `${name} is empty. Add one with something in it.`;
 

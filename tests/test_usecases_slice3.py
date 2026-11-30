@@ -37,7 +37,7 @@ class UseCasesSlice3(unittest.TestCase):
         self.assertEqual(len(default_usecases()), 1)
 
     def test_the_card_and_the_default_make_the_same_section(self):
-        card = run('T.BUILT_INS.find(x => x.type === "usecases")')
+        card = run('T.TEMPLATES.find(x => x.type === "usecases")')
         start = default_usecases()[0]
         self.assertEqual((card["type"], card["title"]), (start["type"], start["title"]))
         self.assertEqual(changes.BUILT_IN_TITLES["usecases"], start["title"], "the store re-adds it with the default's own title")
@@ -50,8 +50,12 @@ class UseCasesSlice3(unittest.TestCase):
 
     def test_view_and_edit_draw_the_built_in_parts(self):
         src = (PAGE / "components" / "Section.jsx").read_text(encoding="utf-8")
-        self.assertIn('section.type === "usecases" ? <UseCases tools={tools} section={section} />', src)
-        self.assertIn('section.type === "usecases" && tools.ucEdit ? <tools.ucEdit.Configure section={section} />', src, "the section header keeps its Configure button (the Add tile is gone, row 1234-B)")
+        self.assertNotIn('section.type === "usecases"', src, "row 1189: the section is drawn through templateFor, not a branch")
+        self.assertIn("tpl && tpl.Configure ? <tpl.Configure", src, "the section header keeps its Configure button (the Add tile is gone, row 1234-B)")
+        tp = (PAGE / "templates" / "UseCasesTemplate.jsx").read_text(encoding="utf-8")
+        self.assertIn("<UseCases section={section} />", tp)
+        self.assertIn("<tools.ucEdit.Configure section={section} />", tp)
+        self.assertIn("<UseCases tools={tools} section={section} />", (PAGE / "edit" / "templates" / "UseCasesTemplate.jsx").read_text(encoding="utf-8"))
 
     def test_word_excel_and_the_published_file_read_the_section_by_its_type(self):
         self.assertTrue(callable(docx_build.section_usecases))

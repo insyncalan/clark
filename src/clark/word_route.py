@@ -40,6 +40,7 @@ import zipfile
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from clark import docx_build, docx_read, milestones, page, platform, publish, publish_flow, to_client, word_brand, word_import
 from clark import store as clark_store
@@ -81,7 +82,7 @@ def _n(n, one, many=None):
     return f"{n} {one if n == 1 else many or one + 's'}"
 
 
-PLANS = {}                           # plan id → {"project", "plan", "file", "at"}; used only under changes.LOCK
+PLANS: dict[str, dict[str, Any]] = {}                           # plan id → {"project", "plan", "file", "at"}; used only under changes.LOCK
 
 
 # ── The record of what was made ───────────────────────────────────────────────

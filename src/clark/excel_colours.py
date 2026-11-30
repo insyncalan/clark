@@ -12,7 +12,7 @@ from clark import look
 
 # Token name -> hex (no #): the light values of the committed look (src/clark/brand/tokens.css), read by look.py when clark starts, so the
 # workbook and the Word file read like the page and a change to the look reaches them with no edit here. Only the names are listed.
-TOKEN_NAMES = (
+TOKEN_NAMES: tuple[str, ...] = (
     "brand-navy", "brand-ink", "white", "brand-blue", "grey-50", "grey-100", "grey-300", "grey-700", "brand-blue-tint",
     "status-blue-text", "status-green-tint", "status-green-text", "status-amber-tint", "status-amber-text",
     "status-red-tint", "status-red-text", "status-red",

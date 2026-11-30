@@ -17,7 +17,6 @@ HELP = json.loads((PAGE / "help" / "helpContent.json").read_text(encoding="utf-8
 NAMES = {                                      # id -> the name on the card (the renamed ones, row 1262)
     "text-image": "Text with image",      # PM ruling 23-11 10:28 (NEW-WORDS.md:2206-2207): the ticket table's word stands; the starting title stays Text and Image Side by Side
     "figures-4": "Numbers",
-    "figures-3": "Numbers",
     "gallery": "Picture grid",
     "raid-cards": "RAID cards",      # row 1270: ONE library card replaces Item cards, three and Item cards, four (the spec change moves with the test)
     "work-items": "Work items",
@@ -57,7 +56,7 @@ class TemplateNames(unittest.TestCase):
     def test_the_built_in_cards_are_named_use_cases_and_documents_and_start_with_the_old_titles(self):      # ticket To do line "Do not change other section titles": the card name changes, the starting title stays
         from clark import changes
         self.assertRegex(TEMPLATES, r'fit: \["full"\], name: "Use cases",')
-        self.assertIn('builtIn("usecases", "Use cases"', TEMPLATES)      # row 1266 AP6: the Use cases section starts with the title Use cases
+        self.assertRegex(TEMPLATES, r'\{ id: "built-in-usecases", name: "Use cases", kind: "work", type: "usecases", title: "Use cases"')      # row 1266 AP6: the Use cases section starts with the title Use cases
         self.assertIn('builtIn("docs", "Supporting documents", "files", { name: "Documents" })', TEMPLATES)
         self.assertEqual((changes.BUILT_IN_TITLES["usecases"], changes.BUILT_IN_TITLES["docs"]), ("Use cases", "Supporting documents"))      # row 1266 AP6
 
@@ -83,7 +82,7 @@ class TemplateNames(unittest.TestCase):
         heads = [r[0] for r in help_rows()]
         for name in set(NAMES.values()) | {"Image"}:
             self.assertIn(name, heads, f"Help has a row headed {name}")
-        self.assertEqual(heads.count("Numbers"), 2, "the two Numbers cards have a row each")
+        self.assertEqual(heads.count("Numbers"), 1, "the one Numbers card has a row")
 
     def test_help_rows_for_the_old_names_are_gone(self):
         heads = [r[0] for r in help_rows()]

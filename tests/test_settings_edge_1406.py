@@ -132,7 +132,7 @@ class SettingsEdge(unittest.TestCase):
     def test_the_exemption_is_one_rule_naming_the_settings_controls(self):
         """The ONE named exemption (ticket 1406, the 18-11 ruling, do not redesign for contrast): the Settings card controls' border in Classic is the grey-200 line
         colour, which is under 3:1 on white; no other control, icon or text is exempt, and the Classic rule file holds no colour literal for it."""
-        rules = (ROOT / "src" / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8")
+        rules = ((ROOT / "src" / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / NAME / "rules-1b.css").read_text(encoding="utf-8"))
         hits = re.findall(r"^[^/\n][^\n]*border-color: var\(--grey-200\); \}$", rules, re.M)
         self.assertEqual(len([h for h in hits if ".set-cards .frame" in h]), 1, "one rule sets the exempt border")
         self.assertNotIn(".btn.pri", rules.split("/* Row 1406")[1].split("/* Row 1400")[0], "primary buttons are not exempt")

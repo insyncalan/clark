@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "src" / "clark"
 THEME = ROOT / "themes" / "prototype-2.0"
 RULES = (THEME / "rules-2.css").read_text(encoding="utf-8")
-RULES_1 = (THEME / "rules.css").read_text(encoding="utf-8")
+RULES_1 = ((THEME / "rules.css").read_text(encoding="utf-8") + (THEME / "rules-1b.css").read_text(encoding="utf-8"))
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_publish_style import need_node  # noqa: E402

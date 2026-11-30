@@ -5,7 +5,7 @@ import unittest
 from _paths import SRC
 
 THEME = SRC / "clark" / "themes" / "prototype-2.0"
-RULES = (THEME / "rules.css").read_text(encoding="utf-8")
+RULES = ((THEME / "rules.css").read_text(encoding="utf-8") + (THEME / "rules-1b.css").read_text(encoding="utf-8"))
 SHELL = (SRC / "clark" / "page" / "shell.css").read_text(encoding="utf-8")
 START = "/* Row 1260 gap G6"
 

@@ -78,7 +78,7 @@ class RealSettings(unittest.TestCase):
 
     def test_spacing_rule_is_not_behind_min_width_1100(self):
         """The page-gap rule must not sit inside a min-width: 1100px block of the Classic CSS."""
-        css = "".join((THEME / f).read_text(encoding="utf-8") for f in ("rules.css", "rules-2.css"))
+        css = "".join((THEME / f).read_text(encoding="utf-8") for f in ("rules.css", "rules-1b.css", "rules-2.css"))
         self.assertRegex(css, r"\.set-nav \.plain\s*\{\s*gap:\s*4px")
         for m in re.finditer(r"@media[^{]*min-width:\s*1100px[^{]*\{", css):
             depth, i = 1, m.end()

@@ -11,7 +11,7 @@
 // A section template (#96) is drawn by its own parts, looked up by type (Edit: its Edit part from tools.templateEdit, given the
 // section and the tools; View and the file: its view part from templates/index.js, given the section and the report's data). Dashboard leaves a template
 // with nothing to show out of View and the file, so its view part is only ever asked to draw something. No branch per template
-// is ever added here. The Supporting documents section (#74) is its links: Documents.jsx in View and a file, tools.DocumentsEdit in Edit.
+// is ever added here. An old saved At a glance or Supporting documents section (#74) is drawn by LegacySection.jsx (row 1189), not here.
 import { dropAt, dragFrom, dragList, fromFile, data } from "../stores/report.js";
 import { templateFor } from "../templates/index.js";
 import { ItemRows } from "./ItemRows.jsx";
@@ -19,11 +19,9 @@ import { KINDS } from "../logic/sectionRows.js";
 import { isChanged, WORD } from "../stores/changed.js";
 import { classicTheme } from "./Contents.jsx";
 import { anchorId } from "../logic/minimap.js";
-import { Glance } from "./Glance.jsx";
-import { UseCases } from "./UseCases.jsx";
+import { LegacySection, isLegacy } from "./LegacySection.jsx";
 import { MsBlock } from "./MsBlock.jsx";
 import { emptyBody } from "../logic/emptyBody.js";
-import { Documents } from "./Documents.jsx";
 import { Tracker } from "./Tracker.jsx";
 import { sectionShows, notShownTag } from "../templates/notes.js";
 
@@ -62,12 +60,11 @@ export function Section({ section, index, count, slot, anchor, tools, clean, pic
         {!classic && changed ? <span class="tag chg">{WORD}</span> : null}
         {editing && notShownTag(shows) ? <span class="tag hid" data-not-shown>{notShownTag(shows)}</span> : null}
         {editing && hidden ? <span class="tag hid">Left out of the published page</span> : null}
-        {editing && section.type === "usecases" && tools.ucEdit ? <tools.ucEdit.Configure section={section} /> : null}
+        {editing && tpl && tpl.Configure ? <tpl.Configure section={section} tools={tools} /> : null}
         {editing && section.type === "milestones" && tools.ucEdit ? <tools.ucEdit.Configure section={section} /> : null}
       </header>
-      {section.type === "glance" ? <Glance tools={tools} clean={clean} /> : section.type === "usecases" ? <UseCases tools={tools} section={section} /> : section.type === "milestones" ? <MsBlock place={`sec-${section.id}`} tools={tools} section={section} />
+      {isLegacy(section) ? <LegacySection section={section} tools={tools} clean={clean} /> : section.type === "milestones" ? <MsBlock place={`sec-${section.id}`} tools={tools} section={section} />
         : tpl ? (editing ? <TemplateEdit section={section} tools={tools} slot={slot} /> : <tpl.view section={section} data={data.value} clean={clean} pick={pick} />)
-        : section.type === "docs" ? (editing ? <tools.DocumentsEdit section={section} /> : <Documents />)
         : section.type === "tracker" ? (editing ? <tools.TrackerEdit section={section} slot={slot} /> : <Tracker section={section} slot={slot} />)
         : editing && section.type === "text" && tools.richOn("body")
         ? <tools.RichField field="body" id={section.id} value={section.body} label={`${section.title} text`} empty={tools.richHint(section)} prompts={tools.richPrompts(section)} />

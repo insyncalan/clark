@@ -35,15 +35,19 @@ export const RECENT_MAX = 3;
 export const GANTT_TABLE_NAME = "Table";
 
 // Words and parts are the prototype's (system/prototype/views.js, the same list Help's table draws from). `fit` puts the better width first.
+// Item 1191: Use case summary has its words, parts and width like any template; the section it makes is the built-in's own (type usecases),
+// so the strip, the rows, the edit in place, View, Word, Excel and the published file are the built-in's. Full width only: a row is a grid of fixed columns.
+const USECASES_CARD = { fit: ["full"], name: "Use cases", description: "The use cases, with a count for each status and one row for each: its headline, where it stands and the open next steps.",
+                        holds: ["Heading", "Count for each status", "A row for each use case", "Where it stands", "Next steps"] };
 export const TEMPLATES = [
   { id: "text", name: "Text", kind: "text", fit: ["full", "half"], type: "text", title: "New section", body: "", ready: true,
     description: "Words under a heading, written in clark’s one editor.", holds: ["Heading", "Text"] },
   { id: "text-image", name: "Text with image", kind: "text", fit: ["full", "half"], type: "textimage", title: "Text and Image Side by Side", body: "", start: '{"v":2}', ready: true,
     description: "A story with a picture: a site visit, a design, a screenshot of the new system.", holds: ["Heading", "Text", "Image", "Caption"] },
+  // Row 1263 (approved 18-11-2026, mock-up fully approved): one Numbers card for three or four numbers. Its type stays figures4 (the count, 3 or 4, is in
+  // the body); sections stored as figures3 or figures4 are read by the same card (no migration).
   { id: "figures-4", name: "Numbers", kind: "figures", fit: ["full", "half"], type: "figures4", title: "Key figures", body: "", ready: true,
     description: "Three or four numbers with labels and a change since last week.", holds: ["Heading", "Figure · live", "Figure · live", "Figure · typed", "Figure · typed", "Caption"] },
-  { id: "figures-3", name: "Numbers", kind: "figures", fit: ["full", "half"], type: "figures3", title: "Key figures", body: "", ready: true,
-    description: "Three numbers with labels, in wider cards, so a short note fits under the change.", holds: ["Heading", "Figure · live", "Figure · live", "Figure · typed"] },
   // Row 1264 slice 9: the glance template (type glancetemplate), its own card (the built-in At a glance card is gone, row 1411). The words are
   // the ruled ones (words file group 1): the name, the description and the holds list, quoted. The new section starts with the card's name as its title.
   { id: "glance-template", name: "Project at a glance", kind: "figures", fit: ["full", "half"], type: "glancetemplate", title: "Project at a glance", body: "", ready: true,
@@ -94,6 +98,9 @@ export const TEMPLATES = [
     description: "The plan as a table, from your Gantt lines. Only lines put in the client view show.", holds: ["Heading", "The plan table"] },
   { id: "one-doc", name: "One file", kind: "files", fit: ["half", "full"], type: "onedoc", title: "Document", body: "", ready: true,
     description: "A single file to read.", holds: ["Heading", "File", "Text"] },
+  // Row 1189 (C2): the Use cases card is a template entry; the section it makes is the built-in's own (type usecases). A builtIn entry is offered by `list`
+  // only while the report has no section of its type (`missing`), and is never a hand-added or starter template.
+  { id: "built-in-usecases", name: "Use cases", kind: "work", type: "usecases", title: "Use cases", body: "", ready: true, builtIn: true, ...USECASES_CARD },
 ];
 
 // The second slice (#96): every other template type, built (its section_kinds module and page part say READY) but not in the
@@ -108,22 +115,18 @@ export const LATER = [
 // with (changes.py BUILT_IN_TYPES). Listed only while the report has no section of that type (`list` and `counts` take `sections`).
 // Row 1407: Risks and issues, Open actions and Decisions are not in this list; the Work items list (its views in filterLine.js) covers them.
 // Row 1411: the built-in At a glance card is gone too (the glance template is its own card).
-// Item 1191: Use case summary has its words, parts and width like any template; the section it makes is the built-in's own (type usecases),
-// so the strip, the rows, the edit in place, View, Word, Excel and the published file are the built-in's. Full width only: a row is a grid of fixed columns.
-const USECASES_CARD = { fit: ["full"], name: "Use cases", description: "The use cases, with a count for each status and one row for each: its headline, where it stands and the open next steps.",
-                        holds: ["Heading", "Count for each status", "A row for each use case", "Where it stands", "Next steps"] };
 // Item 1192: the Milestones card is a library card like the others; the section it makes is the built-in's own (type milestones, MsBlock),
 // so the timeline or calendar, the list, the edit in place, View, Word, Excel and the published file are the built-in's. Full width only.
 export const MILESTONES_CARD = { fit: ["full"], description: "The milestones on a timeline or a calendar, with the list beneath.",
                                  holds: ["Heading", "Timeline or Calendar · live", "Milestone list · live"] };
 const builtIn = (type, title, kind, more = {}) => ({ id: `built-in-${type}`, name: title, kind, fit: ["full"], type, title, body: "", ready: true, description: "", holds: [], builtIn: true, ...more });
 export const BUILT_INS = [
-  builtIn("current", "Current state", "text"), builtIn("usecases", "Use cases", "work", USECASES_CARD),
+  builtIn("current", "Current state", "text"),
   builtIn("milestones", "Milestones", "dates", MILESTONES_CARD), builtIn("docs", "Supporting documents", "files", { name: "Documents" }),      // row 1407: no Risks and issues, Open actions or Decisions card: the Work items list covers them
 ];
 // Item 1188: the first default section is now the text section "Current state", which "Header and Text" also adds, so the older
 // "current" built-in is not offered (a second card that makes the same heading); a report that has one keeps it.
-const missing = (sections) => (sections ? BUILT_INS.filter((b) => b.type !== "current" && !sections.some((s) => s.type === b.type)) : []);
+const missing = (sections) => (sections ? [...TEMPLATES.filter((t) => t.builtIn), ...BUILT_INS].filter((b) => b.type !== "current" && !sections.some((s) => s.type === b.type)) : []);
 
 // Every template entry, in the box or not: one per template type, and Text.
 export const CATALOGUE = [...TEMPLATES, ...LATER];
@@ -148,7 +151,6 @@ export const SKETCHES = {
   "text": ["grid-template-rows:repeat(3,1fr)", ["", "width:80%", "width:60%"]],
   "text-image": ["grid-template-columns:1.4fr 1fr", ["", IMG]],
   "figures-4": ["grid-template-columns:repeat(4,1fr)", ["", "", "", ""]],
-  "figures-3": ["grid-template-columns:repeat(3,1fr)", ["", "", ""]],
   "gallery": ["grid-template-columns:repeat(3,1fr)", [IMG, IMG, IMG]],
   "table": ["grid-template-rows:repeat(4,1fr)", ["", "", "", ""]],
   "raid-cards": ["grid-template-columns:repeat(3,1fr)", ["border-top:3px solid var(--status-red)", "border-top:3px solid var(--status-amber)", "border-top:3px solid var(--brand-blue)"]],
@@ -188,7 +190,7 @@ const matches = (t, q) => {
 
 // The templates for a search and a choice of kind ("" or "all": every kind; RECENT: the recently used ones, newest first).
 export function list({ query = "", kind = "", recent = [], sections = null } = {}) {
-  const found = [...TEMPLATES, ...missing(sections)].filter((t) => matches(t, query));
+  const found = [...TEMPLATES.filter((t) => !t.builtIn), ...missing(sections)].filter((t) => matches(t, query));
   if (kind === RECENT) return recent.map((id) => found.find((t) => t.id === id)).filter(Boolean);
   return kind && kind !== "all" ? found.filter((t) => t.kind === kind) : found;
 }
@@ -286,7 +288,7 @@ export const STARTERS = [
     { template: "checklist", prompt: "Write the next step and who does it." }] },
 ];
 /** The templates a person may add by hand to an added page: the ready ones, never a Gantt or a Work items section. */
-export const handTemplates = () => TEMPLATES.filter((t) => t.ready && ACCEPTS.types.includes(t.type) && !HAND_NEVER.includes(t.type));
+export const handTemplates = () => TEMPLATES.filter((t) => !t.builtIn && t.ready && ACCEPTS.types.includes(t.type) && !HAND_NEVER.includes(t.type));
 /** The sections a new page of this starter holds, as the store keeps them ({id, type, title, body, beside}); the Gantt starter holds none (its page is built in). */
 export function startSections(starterId) {
   const st = STARTERS.find((s) => s.id === starterId);
@@ -301,6 +303,6 @@ export function promptFor(starterId, sections, id) {
   const st = STARTERS.find((s) => s.id === starterId);
   const parts = st ? st.parts.filter((p) => { const t = TEMPLATES.find((x) => x.id === p.template); return t && t.type === type; }) : [];
   if (parts[nth] && parts[nth].prompt) return parts[nth].prompt;
-  const t = TEMPLATES.find((x) => x.type === type && !HAND_NEVER.includes(x.type));
+  const t = TEMPLATES.find((x) => !x.builtIn && x.type === type && !HAND_NEVER.includes(x.type));
   return t ? t.description : "";
 }

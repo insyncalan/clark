@@ -32,7 +32,6 @@ S = [sec("a", "Summary"), sec("b", "Milestones", type="milestones"), sec("c", "T
 FIRST_SLICE_DESCRIPTIONS = [
     {"id": "text-image", "description": "A story with a picture: a site visit, a design, a screenshot of the new system."},
     {"id": "figures-4", "description": "Three or four numbers with labels and a change since last week."},
-    {"id": "figures-3", "description": "Three numbers with labels, in wider cards, so a short note fits under the change."},
     {"id": "raid-cards", "description": "Highlight the biggest risks, actions, issues or decisions as cards. You pick which ones to show, three or four across. Each card shows the description and the latest update."},
     {"id": "work-items", "description": "Live rows from Work items, chosen by a filter: open actions due soon, red risks, decisions needed."},
     {"id": "docs-links", "description": "The papers that go with this week’s report."},
@@ -52,7 +51,7 @@ FIRST_SLICE_DESCRIPTIONS = [
     {"id": "checklist", "description": "Next steps or readiness, ticked off."},
 ]
 IDS = [f"ABC-S-{n:03d}" for n in range(1, 12)]      # row 1266: a new project starts with eleven sections (Headline first, Documents last)
-FIRST_SLICE = ["text", "text-image", "figures-4", "figures-3", "glance-template", "gallery", "table", "raid-cards", "work-items", "docs-links", "report-headline", "callout", "full-image", "quote", "contacts", "checklist", "key-dates", "link-preview", "current-state", "plan-summary", "one-doc"]      # the box's templates: the first slice, Needs from you (#121) and the two files and links ones moved in (#96 G7); every one built
+FIRST_SLICE = ["text", "text-image", "figures-4", "glance-template", "gallery", "table", "raid-cards", "work-items", "docs-links", "report-headline", "callout", "full-image", "quote", "contacts", "checklist", "key-dates", "link-preview", "current-state", "plan-summary", "one-doc"]      # the box's templates: the first slice, Needs from you (#121) and the two files and links ones moved in (#96 G7); every one built
 BOX = FIRST_SLICE[:-1] + ["gantt", "gantt-table"] + FIRST_SLICE[-1:]      # the box's cards: the Gantt (row 926) and the Gantt table (row 1068) sit before One document, placeable since the store takes their types (layouts 19 and 21)
 
 
@@ -88,7 +87,7 @@ class Logic(unittest.TestCase):
     # ── the catalogue ────────────────────────────────────────────────────────
 
     def test_the_first_slice_is_all_there_with_everything_filled_in(self):
-        cat = self.t("TEMPLATES")
+        cat = self.t("TEMPLATES.filter(x => !x.builtIn)")
         self.assertEqual([x["id"] for x in cat], BOX)
         kinds = {k["id"] for k in self.t("KINDS")}
         for x in cat:
@@ -122,13 +121,23 @@ class Logic(unittest.TestCase):
         for t in self.t("TEMPLATES"):      # a row with the card's name AND its description (row 1068: two cards are called Table, the Notes grid and the Gantt table, each with its own row)
             self.assertIn((t["name"], t["description"]), rows, f"{t['name']}: Help has a row for it, in the box's words")
 
+    def test_row_1263_one_numbers_card_replaces_key_figures_four_and_three(self):
+        """Row 1263 (approved 18-11-2026, "fully approved"): one card named Numbers; its type is figures4 (the count 3 or 4 is in the body), the old
+        figures3 type has no card of its own; no card or sketch is called Key figures."""
+        cards = {x["id"]: x for x in self.t("TEMPLATES")}
+        self.assertEqual((cards["figures-4"]["name"], cards["figures-4"]["type"]), ("Numbers", "figures4"))
+        self.assertEqual([x["id"] for x in cards.values() if x["name"] == "Numbers"], ["figures-4"])
+        self.assertNotIn("figures-3", cards)
+        self.assertFalse([x for x in cards.values() if x["type"] == "figures3"])
+        self.assertFalse([x["name"] for x in cards.values() if "Key figures" in x["name"]])
+        self.assertNotIn("figures-3", self.t("SKETCHES"))
+
     def test_descriptions_and_what_each_holds_are_the_prototypes(self):
         """The review table: the words and parts are the prototype's (system/prototype/views.js), so Help's table can match them."""
-        got = {x["id"]: (x["description"], x["holds"], x["fit"]) for x in self.t("TEMPLATES")}
+        got = {x["id"]: (x["description"], x["holds"], x["fit"]) for x in self.t("TEMPLATES.filter(x => !x.builtIn)")}
         self.assertEqual(got, {
             "text": ("Words under a heading, written in clark’s one editor.", ["Heading", "Text"], ["full", "half"]),
             "text-image": ("A story with a picture: a site visit, a design, a screenshot of the new system.", ["Heading", "Text", "Image", "Caption"], ["full", "half"]),
-            "figures-3": ("Three numbers with labels, in wider cards, so a short note fits under the change.", ["Heading", "Figure · live", "Figure · live", "Figure · typed"], ["full", "half"]),
             "glance-template": ("Three counts, an optional project health and tiles of your own.", ["Decisions needed", "High risks and issues", "Overdue actions", "optional Project health", "your own tiles"], ["full", "half"]),      # row 1264 slice 9: the ruled words, group 1
             "figures-4": ("Three or four numbers with labels and a change since last week.", ["Heading", "Figure · live", "Figure · live", "Figure · typed", "Figure · typed", "Caption"], ["full", "half"]),
             "raid-cards": ("Highlight the biggest risks, actions, issues or decisions as cards. You pick which ones to show, three or four across. Each card shows the description and the latest update.", ["Heading", "RAID cards"], ["full"]),
@@ -211,10 +220,10 @@ class Logic(unittest.TestCase):
             self.assertIn(x["type"], changes.NEW_SECTION_TYPES, x["id"])
             self.assertIn(x["type"], self.t("ACCEPTS")["types"], x["id"])
             self.assertIs(x["ready"], True, x["id"])
-        self.assertEqual(self.t("TEMPLATES.filter(T.templates.available).map(x => x.id)"), BOX)
-        self.assertEqual(self.t("TEMPLATES.map(x => ({...x, ready: false})).filter(T.templates.available).map(x => x.id)"), [],
+        self.assertEqual(self.t("TEMPLATES.filter(x => !x.builtIn).filter(T.templates.available).map(x => x.id)"), BOX)
+        self.assertEqual(self.t("TEMPLATES.filter(x => !x.builtIn).map(x => ({...x, ready: false})).filter(T.templates.available).map(x => x.id)"), [],
                          "with ready off, none is placeable")
-        self.assertEqual(self.t("TEMPLATES.map(x => ({...x, ready: true})).filter(T.templates.available).map(x => x.id)"), BOX,
+        self.assertEqual(self.t("TEMPLATES.filter(x => !x.builtIn).map(x => ({...x, ready: true})).filter(T.templates.available).map(x => x.id)"), BOX,
                          "ready is the one switch (the Gantt also needs the store's type in ACCEPTS)")
 
     # ── search, kinds, counts, recently used ─────────────────────────────────
@@ -250,14 +259,14 @@ class Logic(unittest.TestCase):
         self.assertEqual(p["requests"][0]["values"]["body"], '{"pill":false,"v":1}', "beside, the same")
 
     def test_search_and_kinds_and_counts(self):
-        self.assertEqual(len(self.t("list()")), 23)      # row 1261: + the Headline card; row 1068: + the Plan table card; row 1264 slice 9: + Project at a glance
-        self.assertEqual([x["id"] for x in self.t('list({query: "numbers"})')], ["figures-4", "figures-3", "glance-template"])      # the kind's name is searched too: Project at a glance is in Numbers
+        self.assertEqual(len(self.t("list()")), 22)      # row 1261: + the Headline card; row 1068: + the Plan table card; row 1264 slice 9: + Project at a glance
+        self.assertEqual([x["id"] for x in self.t('list({query: "numbers"})')], ["figures-4", "glance-template"])      # the kind's name is searched too: Project at a glance is in Numbers
         self.assertEqual([x["id"] for x in self.t('list({query: "COMING dates"})')], ["key-dates"], "case does not matter and every word must match")
         self.assertEqual(self.t('list({query: "zzz"})'), [])
         self.assertEqual([x["id"] for x in self.t('list({kind: "work"})')], ["raid-cards", "work-items"])
         self.assertEqual([x["id"] for x in self.t('list({kind: "work", query: "list"})')], ["work-items"])
         c = self.t('counts({query: "numbers"})')
-        self.assertEqual((c["all"], c["figures"], c["dates"], c["text"], c["recent"]), (3, 3, 0, 0, 0))
+        self.assertEqual((c["all"], c["figures"], c["dates"], c["text"], c["recent"]), (2, 2, 0, 0, 0))
         self.assertEqual([x["id"] for x in self.t('list({kind: "recent", recent: ["callout", "text", "nope"]})')], ["callout", "text"])
 
     def test_recently_used_is_newest_first_each_once_at_most_three_and_only_known(self):
@@ -412,9 +421,9 @@ class Box(Base):
             self.assertEqual(p.js(f"document.getElementById({d}.getAttribute('aria-labelledby')).textContent"), "Add a section")
             self.assertEqual(p.js("document.querySelector('#main').hasAttribute('inert') && document.querySelector('.top').hasAttribute('inert')"), True,
                              "the page behind cannot be reached")
-            self.assertEqual(p.js("document.querySelectorAll('[data-template]').length"), 24)      # row 1261: + the Headline card; row 1407: the Risks and issues, Open actions and Decisions cards are gone (row 1193 had added them)      # row 1266: + the built-in Documents card (the new defaults end with Files and links, doclinks, not a docs section), so the box offers one more than list()
+            self.assertEqual(p.js("document.querySelectorAll('[data-template]').length"), 23)      # row 1261: + the Headline card; row 1407: the Risks and issues, Open actions and Decisions cards are gone (row 1193 had added them)      # row 1266: + the built-in Documents card (the new defaults end with Files and links, doclinks, not a docs section), so the box offers one more than list()
             self.assertEqual(p.js("[...document.querySelectorAll('.ad-kind')].map(b => b.textContent)"),
-                             ["All templates24", "Project information2", "Text and pictures7", "Numbers3", "Work items2", "Files and links4", "People and dates5", "Notes1"])      # #1272: the Callout is in Project information      # row 1068: + the Gantt table card, in People and dates
+                             ["All templates23", "Project information2", "Text and pictures7", "Numbers2", "Work items2", "Files and links4", "People and dates5", "Notes1"])      # #1272: the Callout is in Project information      # row 1068: + the Gantt table card, in People and dates
             self.assertEqual(self.sent, [], "opening sends nothing")
 
     def test_everything_outside_the_box_is_inert_while_it_is_open_and_restored_when_it_closes(self):
@@ -505,7 +514,7 @@ class Box(Base):
                   heard: document.querySelector('[data-template=text]').textContent.includes('Full width or Half width'),
                   big: !!document.querySelector('.ad-prev .ad-sk.big'),
                   holds: [...document.querySelectorAll('.ad-prev .ad-els li')].map(l => l.textContent)};})()""")
-            self.assertEqual(got, {"cards": 24, "sketched": 23, "radios": 24, "firstRow": 3, "text": ["Full width", "Half width"], "gallery": ["Full width", "Half width"],
+            self.assertEqual(got, {"cards": 23, "sketched": 22, "radios": 23, "firstRow": 3, "text": ["Full width", "Half width"], "gallery": ["Full width", "Half width"],
                                    "chipsHidden": "true", "heard": True, "big": True, "holds": ["Heading", "Text"]})
             x = "document.querySelector('.ad-head [data-close]')"
             self.assertEqual(p.js(f"{x}.getAttribute('aria-label')"), "Close")
@@ -563,8 +572,8 @@ class Box(Base):
             p.edit()
             self.open_box(p, "ABC-S-003")
             p.type("numbers")
-            p.until("document.querySelectorAll('[data-template]').length === 3", "the search narrowed the list")
-            self.assertEqual(p.js("[...document.querySelectorAll('.ad-kind')].map(b => b.querySelector('.ad-n').textContent)"), ["3", "0", "0", "3", "0", "0", "0", "0"])
+            p.until("document.querySelectorAll('[data-template]').length === 2", "the search narrowed the list")
+            self.assertEqual(p.js("[...document.querySelectorAll('.ad-kind')].map(b => b.querySelector('.ad-n').textContent)"), ["2", "0", "0", "2", "0", "0", "0", "0"])
             p.key("ArrowDown", code="ArrowDown", vk=40)
             self.assertTrue(p.js("document.activeElement.matches('input[name=template]:checked') && document.activeElement.value === 'figures-4'"),
                             "a template that cannot be placed yet can still be reached and chosen, so Down goes to it")
@@ -593,7 +602,7 @@ class Box(Base):
             p = self.visit(cdp)
             p.edit()
             self.open_box(p, "ABC-S-003")
-            self.assertEqual(p.js("document.querySelectorAll('input[name=template]:not([disabled])').length"), 24, "every template can be focused")
+            self.assertEqual(p.js("document.querySelectorAll('input[name=template]:not([disabled])').length"), 23, "every template can be focused")
             self.assertEqual(p.js("document.querySelector('button[data-place]').disabled"), False, "Text is chosen and can be placed")
             cat = {x["id"]: x["description"] for x in FIRST_SLICE_DESCRIPTIONS}
             for tid, desc in cat.items():

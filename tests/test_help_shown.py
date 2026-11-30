@@ -122,11 +122,11 @@ class Held(unittest.TestCase):
 
     def test_the_shown_help_is_what_is_left(self):
         s = SHOWN
-        self.assertEqual([x["id"] for x in s["howto"]["tasks"]], ["write-the-weekly-report", "set-the-health", "check-the-report", "publish-the-report", "word-in-and-out", "excel-file-layout", "find-a-past-publication", "save-as-a-pdf", "add-a-work-item", "use-the-board", "change-an-item-in-the-peek", "change-an-item-in-words", "arrange-the-report", "add-a-section-from-a-template", "the-three-starting-lists", "find-a-use-case", "add-documents-and-links", "change-the-layout-and-look", "handle-a-slipped-milestone", "set-up-a-project", "connect-claude-or-chatgpt", "set-your-profile", "add-people-details", "undo-a-mistake", "update-clark", "start-check-and-restore-in-terminal", "run-clark-with-docker"])
-        self.assertEqual([x["id"] for x in s["reference"]["sections"]], ["profile-circle", "sections", "section-templates", "freshness", "archive-restore", "at-a-glance", "layouts", "work-items", "milestones-page", "ask-clark", "peek", "status-words", "sneak-peek", "milestone-states", "publishing", "published-reports", "settings", "people", "updating-clark", "diagnostics", "dates-and-ids", "using-help", "keys"])
-        self.assertEqual(s["start"]["parts"], ["top", "loop", "jobs", "where", "rules"])      # the hero and the loop (row 903) above the jobs; first and foot wait for their parts of clark
+        self.assertEqual([x["id"] for x in s["howto"]["tasks"]], ["write-the-weekly-report", "set-the-health", "check-the-report", "publish-the-report", "word-in-and-out", "excel-file-layout", "find-a-past-publication", "save-as-a-pdf", "add-a-work-item", "use-the-board", "change-an-item-in-the-peek", "change-an-item-in-words", "choose-what-the-client-sees", "import-and-export", "arrange-the-report", "add-a-section-from-a-template", "the-three-starting-lists", "use-the-tiles", "find-a-use-case", "add-documents-and-links", "change-the-layout-and-look", "update-a-milestone", "handle-a-slipped-milestone", "act-on-a-slipped-milestone", "format-text", "set-up-a-project", "connect-claude-or-chatgpt", "set-your-profile", "add-people-details", "undo-a-mistake", "update-clark", "start-check-and-restore-in-terminal", "run-clark-with-docker"])
+        self.assertEqual([x["id"] for x in s["reference"]["sections"]], ["profile-circle", "dashboard", "sections", "section-templates", "freshness", "archive-restore", "at-a-glance", "layouts", "work-items", "milestones-page", "ask-clark", "peek", "status-words", "sneak-peek", "picker", "milestone-states", "publishing", "published-reports", "settings", "people", "updating-clark", "diagnostics", "saving", "dates-and-ids", "using-help", "keys"])
+        self.assertEqual(s["start"]["parts"], ["top", "loop", "first", "jobs", "where", "rules"])      # row 838: the first ten minutes are shown now (Import and the profile circle are on the page); the foot waits for the how-to entries still held
         self.assertEqual(len(s["reference"]["keys"]), 35 - len(LATER["keys"]))
-        self.assertEqual(s["howto"]["groups"], ["Every week", "Work items", "The report", "Milestones", "Settings and safety", "Advanced"])
+        self.assertEqual(s["howto"]["groups"], ["Every week", "Work items", "The report", "Milestones", "Writing", "Settings and safety", "Advanced"])
         self.assertEqual(s["reference"]["groups"], ["Screens", "Working with items", "Milestones", "Publishing", "Settings and data", "Keys and icons"])
         self.assertEqual(len(LATER["howto"]) + len(s["howto"]["tasks"]), len(RAW["howto"]["tasks"]))
         self.assertEqual(len(LATER["reference"]) + len(s["reference"]["sections"]), len(RAW["reference"]["sections"]))
@@ -142,11 +142,18 @@ class Held(unittest.TestCase):
         self.assertEqual((len(RAW["howto"]["tasks"]), len(RAW["reference"]["sections"]), len(RAW["reference"]["keys"])), (39, 34, 35))   # row 1194 AP14 added the Add documents and links task (38 to 39); row 1193 added the three starting lists task; v1.0.9 added the Cmd+Option+S key row; item 1158 took out the Ask the client for what you need task and the Needs from you entry; was 38, 36; 38 with the Excel file layout entry (row 1069); 37 and 35 with the People entries (#454), the Word entry written and Run clark with Docker and the AI card task (#446); the People entries held
 
 
+def slash_commands():
+    """The ask box's slash commands: the menu draws each as "/" + name (AskPanel.jsx), so the page code never holds "/check" whole (row 838)."""
+    return set(re.findall(r'\{ name: "(\w+)"', (PAGE_SRC / "edit" / "askSlash.js").read_text(encoding="utf-8")))
+
+
 def lacks(code, name):
     """True when the page's code lacks the bold name. "N" stands for a count the screen builds (`Show all ${n} use cases`) and a menu
     heading built from the Group by word (`Move to ${groupLabel(g)}`) is read as its template."""
     name = re.sub(r"[‘’]", "'", name).strip(" .,:;…")
     if name in code:
+        return False
+    if re.fullmatch(r"/\w+", name) and name[1:] in slash_commands():
         return False
     if re.fullmatch(r"Show all N [a-z ]+", name):
         return name.replace(" N ", " ${n} ") not in code
@@ -258,10 +265,7 @@ class AgainstThePage(unittest.TestCase):
 
     def test_the_shown_keys_are_ones_the_page_answers(self):
         rows = [r[0] for r in SHOWN["reference"]["keys"]]
-        self.assertEqual(rows, ["[[?]]", "[[/]]", "[[/]] [[/]]", "[[Esc]]", "[[Enter]]", "[[Shift+Enter]]", "[[Up]] [[Down]] [[Enter]]", "[[V]]", "[[E]]", "[[Alt+Up]] [[Alt+Down]]", "[[Home]] [[End]]",
-                                "Double-click", "Click", "[[Mod]]+click", "[[Shift]]+click", "[[Mod+Shift]]+click", "[[Shift+Up]] [[Shift+Down]]",
-                                "[[Space]]", "[[Mod+A]]", "The tick box on a group", "[[Esc]] with a selection", "[[O]] [[S]] [[P]] [[T]] [[C]]", "[[Shift+F10]]", "[[Mod+K]]", "[[Mod+J]]", "Cmd+Option+S",
-                                "[[Up]] [[Down]] [[Home]] [[End]]", "[[Up]] [[Down]] [[Left]] [[Right]]", "[[Enter]]"])
+        self.assertEqual(rows, ["[[?]]", "[[/]]", "[[/]] [[/]]", "[[Esc]]", "[[Enter]]", "[[Shift+Enter]]", "[[Mod+Enter]]", "[[/]] in an editor", "[[Up]] [[Down]] [[Enter]]", "[[V]]", "[[E]]", "[[Alt+Up]] [[Alt+Down]]", "[[Enter]] or [[Space]]", "[[Alt+Left]] [[Alt+Right]]", "[[Enter]] or [[Space]]", "[[Home]] [[End]]", "[[Mod+Z]]", "Double-click", "Click", "[[Mod]]+click", "[[Shift]]+click", "[[Mod+Shift]]+click", "[[Shift+Up]] [[Shift+Down]]", "[[Space]]", "[[Mod+A]]", "The tick box on a group", "[[Esc]] with a selection", "[[O]] [[S]] [[P]] [[T]] [[C]]", "[[Shift+F10]]", "[[Mod+K]]", "[[Mod+J]]", "Cmd+Option+S", "[[Up]] [[Down]] [[Home]] [[End]]", "[[Up]] [[Down]] [[Left]] [[Right]]", "[[Enter]]"])
 
 
 GLANCE_PY = ROOT / "src" / "clark" / "glance.py"
@@ -323,7 +327,7 @@ class ReleasedLabels(unittest.TestCase):
     def on_page(cls, label):
         norm = lambda t: re.sub(r"[\u2018\u2019]", "'", t)
         pat = r"(?<![\w])" + re.escape(norm(label)) + r"(?![\w])"
-        return bool(re.search(pat, norm(cls.PAGE))) or label in COMPUTED
+        return bool(re.search(pat, norm(cls.PAGE))) or label in COMPUTED or (re.fullmatch(r"/\w+", label) is not None and label[1:] in slash_commands())
 
     def missing(self, entries):
         return sorted({f"{e['id']}: {x}" for e in entries for x in labels_of(e) if not self.on_page(x)})

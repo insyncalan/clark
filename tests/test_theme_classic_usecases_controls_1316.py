@@ -41,9 +41,9 @@ class Controls(unittest.TestCase):
                     self.assertEqual(b["c"], g["grey500"], k + ": --grey-500 (the prototype --ui)")
                     self.assertEqual(b["r"], "6px", k)
                     self.assertEqual(b["mh"], "28px", k + ": min-height 28")
-                    self.assertGreaterEqual(b["h"], 28, k)
-                    self.assertGreaterEqual(b["w2"], 38, k + ": the 18px icon sits inside the 10px padding (width not fixed at 34)")
-                    self.assertEqual(b["pad"], ["10px", "10px"], k + ": padding 0 10")
+                    self.assertEqual(b["h"], 32, k + ": row 1203 part B, icon-only 34x32")
+                    self.assertEqual(b["w2"], 34, k + ": row 1203 part B, icon-only 34 wide")
+                    self.assertEqual(b["pad"], ["8px", "8px"], k + ": padding 0 8")
                     self.assertEqual(b["bg"], "rgba(0, 0, 0, 0)", k + ": transparent")
                 a = g["add"]
                 self.assertEqual(a["fg"], g["blue"], "the + is brand coloured")

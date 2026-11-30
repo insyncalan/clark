@@ -202,7 +202,7 @@ class Dashboard(H.Base):
 class ClassicRulesPinned(unittest.TestCase):
     def test_the_timeline_block_is_exact(self):
         # this part's block, from its Row comment to the next Row comment (not the last N lines)
-        rules = (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+        rules = ((ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (ROOT / "src" / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
         start = rules.index("/* Row 1315, timeline part")
         got = [l for l in rules[start:].split("\n/* Row ", 2)[0].split("\n") if l.strip()]
         self.assertEqual(got, [
