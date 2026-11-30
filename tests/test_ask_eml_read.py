@@ -5,16 +5,33 @@ Run: python3 dev/run_tests.py test_ask_eml_read
 """
 import base64
 import re
+import sqlite3
 import unittest
+from dataclasses import replace
 from email.message import EmailMessage
+from unittest import mock
 
 from _paths import SRC  # noqa: F401
 
+from test_ask_change_page import Card
 from test_ask_index_1366 import Base, ix
-from clark import ask_index, ask_passages, ask_service, eml_read
+from test_server import chrome
+from clark import ask, ask_index, ask_passages, ask_service, eml_read
 
 LINE = "Attachments are listed as not read."
 MARK = "zzattachmarker"
+OLD_DDL = (
+    "CREATE TABLE IF NOT EXISTS files(label TEXT PRIMARY KEY, size INTEGER, mtime_ns INTEGER, state TEXT);"
+    "CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);"
+    "CREATE TABLE IF NOT EXISTS left(label TEXT PRIMARY KEY, reason TEXT);"
+    "CREATE VIRTUAL TABLE IF NOT EXISTS p USING fts5(text, file UNINDEXED, part UNINDEXED, mtime UNINDEXED);")      # the schema on main before row 1721: no `attach` table
+NOTE_LINES = "[...document.querySelectorAll('#ask-panel [data-ask-notes] li')].map(e => e.textContent)"
+NOTE_BOXES = """[...document.querySelectorAll('#ask-panel [data-ask-notes] li')].map(e => { const r = e.getBoundingClientRect(), q = document.querySelector('#ask-panel').getBoundingClientRect(), c = getComputedStyle(e);
+  return {on: e.offsetParent !== null, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, pl: q.left, pr: q.right, vw: window.innerWidth, vh: window.innerHeight,
+          shown: e.innerText.replace(/\\s+/g, ' ').trim(), text: e.textContent.replace(/\\s+/g, ' ').trim(), scroll: e.scrollWidth, client: e.clientWidth,
+          visibility: c.visibility, opacity: c.opacity, clip: c.textOverflow}; })"""
+TYPE_LINE = "2 files were not read because of its type."
+LIMIT_LINE = "1 file was not opened because the limit for one question was reached."
 
 
 def mail(body="zqmailbody the plan is on track", html=None, subject="Plan review", attach=(), cc="c@example.test"):
@@ -125,8 +142,7 @@ class Read(Eml):
 
 
 class Notes(Eml):
-    def test_type_note_for_a_still_unread_type_at_1400_and_900(self):
-        # the note is one line of the service whatever the width (no sibling test of test_ask_1369 uses a browser): its text is asserted here
+    def test_type_note_text_for_a_still_unread_type(self):
         self.put("a.rtf", "{\\rtf1 a}")
         self.put("b.rtf", "{\\rtf1 b}")
         self.put("c.rtf", "{\\rtf1 c}")
@@ -185,6 +201,101 @@ class Notes(Eml):
         for got in self.both():
             self.assertFalse(got.attachments)
             self.assertNotIn(LINE, ask_service.folder_notes(got))
+
+
+class OnThePage(Card):
+    """DoD-1: the folder notes as the real page draws them (real server, real service, the folder read is a fake FolderData), Classic theme."""
+
+    def test_type_note_for_a_still_unread_type_at_1400_and_900(self):
+        found = ask_passages.FolderData(passages=(ask.Passage("f.md", "plan"),), other=2, attachments=True, limit=1)
+        real = ask_service.ask_passages.folder_data
+        self.assertEqual(ask_service.folder_notes(found), [TYPE_LINE, LINE, LIMIT_LINE])
+        patch = mock.patch.object(ask_service.ask_passages, "folder_data", lambda *a, **k: replace(found))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.says("Fine.")
+        with chrome() as cdp:
+            p = self.opened(cdp)
+            self.ask_it(p, "What is the state of the plan?")
+            p.until("!!document.querySelector('#ask-panel [data-ask-notes]')", "the notes")
+            for width in (1400, 900):
+                cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
+                for theme in ("light", "dark"):
+                    p.js(f"document.documentElement.dataset.theme = '{theme}'")
+                    where = f"{width} {theme}"
+                    lines = p.js(NOTE_LINES)
+                    self.assertEqual([n for n in lines if n in (TYPE_LINE, LINE, LIMIT_LINE)], [TYPE_LINE, LINE, LIMIT_LINE], f"{where}: the three lines, in this order, in {lines}")
+                    self.assertEqual(lines.count(LINE), 1)
+                    boxes = [b for b in p.js(NOTE_BOXES) if b["text"] in (TYPE_LINE, LINE, LIMIT_LINE)]
+                    self.assertEqual(len(boxes), 3)
+                    for k, b in enumerate(boxes):
+                        self.assertTrue(b["on"] and b["w"] > 0 and b["h"] > 0, f"{where}: line {k} drawn {b}")
+                        self.assertEqual(b["shown"], b["text"], f"{where}: line {k} shows all its words {b}")
+                        self.assertEqual(b["visibility"], "visible")
+                        self.assertGreater(float(b["opacity"]), 0.5)
+                        self.assertNotEqual(b["clip"], "ellipsis")
+                        self.assertLessEqual(b["scroll"], b["client"] + 1, f"{where}: line {k} not clipped {b}")
+                        self.assertTrue(b["l"] >= 0 and b["t"] >= 0 and b["r"] <= b["vw"] and b["b"] <= b["vh"], f"{where}: line {k} inside the viewport {b}")
+                        self.assertTrue(b["l"] >= b["pl"] - 1 and b["r"] <= b["pr"] + 1, f"{where}: line {k} inside the panel {b}")
+                    self.assertTrue(boxes[0]["t"] < boxes[1]["t"] < boxes[2]["t"], f"{where}: top to bottom order {[b['t'] for b in boxes]}")
+
+
+class OldIndex(Eml):
+    def old_index(self):
+        """An index file as main made it before row 1721: created from the old DDL text (no `attach` table), holding one plain text file."""
+        self.put("old.txt", "zqoldtext stays")
+        path = ask_index.path_for(self.data, "P1")
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        db = sqlite3.connect(path)
+        db.executescript(OLD_DDL)
+        db.close()
+        self.assertNotIn("attach", self.tables(path))
+        ix.build(self.data, "P1", [self.box])          # this build runs the new code, so the table is dropped again to leave the old shape with the old file read
+        db = sqlite3.connect(path)
+        db.execute("DROP TABLE attach")
+        db.commit()
+        db.close()
+        self.assertNotIn("attach", self.tables(path))
+        return path
+
+    @staticmethod
+    def tables(path):
+        db = sqlite3.connect(path)
+        try:
+            return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            db.close()
+
+    def test_an_index_made_before_the_attach_table_opens_reads_a_mail_and_a_second_open_changes_nothing(self):
+        path = self.old_index()
+        old = sqlite3.connect(path)
+        self.assertEqual({r[0] for r in old.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'p\\_%' ESCAPE '\\'")}, {"files", "meta", "left", "p"})
+        self.assertEqual([r[1] for r in old.execute("PRAGMA table_info(files)")], ["label", "size", "mtime_ns", "state"])
+        old.close()
+        self.assertFalse(ask_index.has_attachments(self.data, "P1"), "an old index says no attachment, with no error")
+        self.put("inbox/good.eml", mail(attach=[("bin", b"1234")]), binary=True)
+        ix.build(self.data, "P1", [self.box])
+        self.assertIn("attach", self.tables(path))
+        got = ask_index.folder_data(self.data, "P1", "zqmailbody")
+        self.assertTrue(got.passages)
+        self.assertEqual([p.file for p in got.passages], ["saved/inbox/good.eml"])
+        self.assertTrue(got.attachments)
+        self.assertTrue(ask_index.has_attachments(self.data, "P1"))
+        self.assertEqual(ask_service.folder_notes(got).count(LINE), 1)
+        self.assertTrue(ask_index.search(self.data, "P1", "zqoldtext"), "what the old index held is kept")
+
+        def state():
+            db = sqlite3.connect(path)
+            try:
+                return [list(db.execute(q)) for q in ("SELECT * FROM files ORDER BY label", "SELECT * FROM attach ORDER BY label", "SELECT text, file, part, mtime FROM p ORDER BY file, part, text",
+                                                      "SELECT k, v FROM meta ORDER BY k")]
+            finally:
+                db.close()
+        before = state()
+        ix.build(self.data, "P1", [self.box])
+        again = ask_index.folder_data(self.data, "P1", "zqmailbody")
+        self.assertEqual(state(), before)
+        self.assertEqual((again.passages, again.attachments, ask_service.folder_notes(again)), (got.passages, True, [LINE]))
 
 
 class Hostile(Eml):
