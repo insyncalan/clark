@@ -35,7 +35,7 @@ const PLACE_ROWS = [
 const HINT_ADD = "(what you type after the name)";
 const TEST_HEAD = "Test it", READS = "What ask clark reads";
 const NOT_SET = "not set";
-const NOT_YET = "Nothing is sent to Claude until you tick work items and press Test it.";                // approved by Jarvis 07:53, row 1787
+const NOT_YET = "Nothing is sent to Claude until you tick work items and press Test it.";                // approved wording, row 1787
 const LIVE_RUN = TEST_HEAD;                                                        // the button word waits for a ruling; it reuses the existing words "Test it" until then
 // The one place the status line's words are made (approved wording): N is the count the server sent, "1 work item" for one.
 export const liveStatus = (n) => `Live on ${plural(n, "work item")}, read only, nothing changed`;
