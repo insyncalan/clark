@@ -418,7 +418,7 @@ class PageSide(unittest.TestCase):
         allhid = '{"v":1,"builtin":{"overdue":{"hidden":true},"risks":{"hidden":true},"decisions":{"hidden":true}}}'
         self.assertIs(self.val(f"T.templateEmpty({{id: 'x', type: 'glancetemplate', body: {json.dumps(allhid)}}}, {{}})"), False)
         for t in BUILT_IN:
-            if t != "usecases":      # row 1189 PR-C1: Use cases is drawn through templateFor (BUILT_IN_PARTS), still no registry type
+            if t not in ("usecases", "milestones"):      # row 1189 PR-C1, D1: Use cases and Milestones are drawn through templateFor (BUILT_IN_PARTS), still no registry type
                 self.assertIsNone(self.val(f"T.templateFor({json.dumps(t)})"), t)
             self.assertIs(self.val(f"T.templateEmpty({{id: 'x', type: {json.dumps(t)}}}, {{}})"), False, t)
         self.assertIsNone(self.val("T.templateFor('__proto__')"))

@@ -20,7 +20,6 @@ import { isChanged, WORD } from "../stores/changed.js";
 import { classicTheme } from "./Contents.jsx";
 import { anchorId } from "../logic/minimap.js";
 import { LegacySection, isLegacy } from "./LegacySection.jsx";
-import { MsBlock } from "./MsBlock.jsx";
 import { emptyBody } from "../logic/emptyBody.js";
 import { Tracker } from "./Tracker.jsx";
 import { sectionShows, notShownTag } from "../templates/notes.js";
@@ -61,9 +60,8 @@ export function Section({ section, index, count, slot, anchor, tools, clean, pic
         {editing && notShownTag(shows) ? <span class="tag hid" data-not-shown>{notShownTag(shows)}</span> : null}
         {editing && hidden ? <span class="tag hid">Left out of the published page</span> : null}
         {editing && tpl && tpl.Configure ? <tpl.Configure section={section} tools={tools} /> : null}
-        {editing && section.type === "milestones" && tools.ucEdit ? <tools.ucEdit.Configure section={section} /> : null}
       </header>
-      {isLegacy(section) ? <LegacySection section={section} tools={tools} clean={clean} /> : section.type === "milestones" ? <MsBlock place={`sec-${section.id}`} tools={tools} section={section} />
+      {isLegacy(section) ? <LegacySection section={section} tools={tools} clean={clean} />
         : tpl ? (editing ? <TemplateEdit section={section} tools={tools} slot={slot} /> : <tpl.view section={section} data={data.value} clean={clean} pick={pick} />)
         : section.type === "tracker" ? (editing ? <tools.TrackerEdit section={section} slot={slot} /> : <Tracker section={section} slot={slot} />)
         : editing && section.type === "text" && tools.richOn("body")

@@ -137,6 +137,19 @@ class UseCasesFromTemplate(unittest.TestCase):
         self.assertIn("BUILT_IN_EDITS", (PAGE / "edit" / "templates" / "index.js").read_text(encoding="utf-8"))
 
 
+class MilestonesFromTemplate(unittest.TestCase):
+    def test_milestones_comes_from_a_library_template(self):
+        """Row 1189 AP3 (D1): Section.jsx and Dashboard.jsx's fileDraws have no milestones branch of their own; templateFor gives the
+        milestones section its view and Configure parts (templates/index.js BUILT_IN_PARTS) and the Edit part comes from templateEdit.
+        The TEMPLATES entry itself moves in D2."""
+        self.assertEqual(re.findall(r'(?:section|s)\.type === "milestones"', jsx("Section.jsx")), [])
+        self.assertEqual(re.findall(r's\.type === "milestones"', jsx("Dashboard.jsx")), [])
+        idx = (PAGE / "templates" / "index.js").read_text(encoding="utf-8")
+        self.assertIn("milestones: Object.freeze({ view: milestones.View", idx)
+        self.assertIn("Configure: milestones.Configure", idx)
+        self.assertIn("milestones", (PAGE / "edit" / "templates" / "index.js").read_text(encoding="utf-8").split("BUILT_IN_EDITS = ")[1])
+
+
 class LegacyModuleIsTheOnlyDrawer(unittest.TestCase):
     def test_legacy_section_is_the_only_file_that_draws_old_glance_and_docs(self):
         """Row 1189 R1 (legacy module): no other component draws a saved old glance or docs section, and Section.jsx calls the
