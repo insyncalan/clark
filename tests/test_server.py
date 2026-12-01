@@ -1443,6 +1443,13 @@ def wait(check, seconds=15):
     return False
 
 
+def load_seconds(load=None, cpus=None):
+    """The limit for a wait that starts Chrome or waits on a slide-in: 15 s on an idle box, 45 s when the 1-minute load is at the CPU count
+    (row 1767). Pass it as wait(check, load_seconds()); wait's own default stays 15 s."""
+    load = os.getloadavg()[0] if load is None else load
+    return 15 + 30 * min(1.0, load / (cpus or os.cpu_count() or 1))
+
+
 def restore_done(page, sid=None, seconds=15):
     """Wait until the router's place restore (router.js restore(), up to 120 frames after a hash move, puts the page back to its saved scroll
     and undoes a scroll the test made) has ended: it clears overflow-anchor on <html> when it is done. `page` is a cdp client (with its sid) or a
@@ -1467,6 +1474,16 @@ def wait_toast(read, seconds=10):
     if not wait(check, seconds):
         raise AssertionError(f"no toast appeared within {seconds} s")
     return seen[-1]
+
+
+class WaitHelper(unittest.TestCase):
+    def test_wait_limit_scales_with_load_and_default_is_15(self):
+        import inspect
+        self.assertEqual(inspect.signature(wait).parameters["seconds"].default, 15, "the default limit stays 15 s")
+        self.assertEqual(load_seconds(load=0.0, cpus=8), 15, "idle box: 15 s")
+        self.assertEqual(load_seconds(load=8.0, cpus=8), 45, "loaded box (load at the CPU count): 45 s")
+        self.assertEqual(load_seconds(load=40.0, cpus=8), 45, "more load than that does not lengthen it")
+        self.assertEqual(load_seconds(load=4.0, cpus=8), 30, "half loaded: halfway")
 
 
 class WaitPolls(unittest.TestCase):
