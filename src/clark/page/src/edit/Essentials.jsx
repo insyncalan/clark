@@ -63,7 +63,7 @@ function AliasRow() {
     } else setSaid(r.message || "");
   }
   return (
-    <SettingRow id="ess-alias" name={ALIAS_WORDS.label} bad={said ? <small class="fld-bad" id="ess-alias-bad" role="alert">{said}</small> : null}>
+    <SettingRow id="ess-alias" name={ALIAS_WORDS.label} data-ess-alias bad={said ? <small class="fld-bad" id="ess-alias-bad" role="alert">{said}</small> : null}>
       <input id="ess-alias" ref={box} type="text" value={typed} autocomplete="nickname" placeholder={ALIAS_WORDS.placeholder} aria-invalid={said ? "true" : undefined} aria-describedby={said ? "ess-alias-bad" : undefined}
         onInput={(e) => { dirty.current = true; setTyped(e.currentTarget.value); }} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} />
     </SettingRow>

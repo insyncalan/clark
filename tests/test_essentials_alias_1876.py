@@ -48,6 +48,19 @@ class EssentialsAlias(test_settings_head.Head):
                              "return [a.top >= n.bottom - 1, a.width > 0, a.left >= 0, a.right <= window.innerWidth]; })()")
                 self.assertEqual(below, [True, True, True, True], f"the Alias box is below the name box and inside the page at {w} {mode}")
 
+    def test_the_alias_hint_shows_whole_in_the_box(self):
+        # the hint is 15 px text, wider than the 16rem control cell of the other rows: it was cut off ("... or your ini") at 1400 and at 900
+        measure = """(() => { const b = document.getElementById('ess-alias'), s = getComputedStyle(b), c = document.createElement('canvas').getContext('2d'); c.font = s.font;
+          return [c.measureText(b.placeholder).width, b.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]; })()"""
+        with chrome() as cdp:
+            p = self.page(cdp)
+            for w, mode in LOOKS:
+                self.open_settings(p, w, mode, page="profile")
+                p.until(DRAWN, "Essentials drew its Alias row")
+                text, room = p.js(measure)
+                self.assertGreater(room, 0)
+                self.assertLessEqual(text, room, f"the Alias hint is {text:.0f} px wide in a box with {room:.0f} px of room at {w} {mode}")
+
     def test_many_names_comma_separated_are_saved_and_shown_again(self):
         value = "Pat, PX, Patty"
         with chrome() as cdp:
