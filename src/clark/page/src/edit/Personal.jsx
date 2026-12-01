@@ -26,7 +26,7 @@ export const ALIAS_WORDS = {
   placeholder: "What colleagues call you, or your initials",
   help: "Your first name and your initials, worked out from your full name. You can change it.",
 };
-const ALIAS_MAX = 60;                                          // as settings.py ALIAS_MAX: a longer suggestion is not filled in
+const ALIAS_MAX = 100;                                         // as settings.py ALIAS_MAX: a longer suggestion is not filled in
 
 // The suggestion as it goes in the box: aliasOffer keeps its two parts comma-separated ("Jane,JD"); the box puts a space after the comma
 // ("Jane, JD"). One word is just that word.

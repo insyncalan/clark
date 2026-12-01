@@ -1,5 +1,5 @@
-// Settings › Essentials (row 1115, S3): the first card of the long scroll and the first chip, holding the eight settings most people come for, each on the
-// shared setting row (SettingRow.jsx): Your name, Appearance, Spacing, Motion, Single-key slash commands, Backups, Publishing folder, ask clark (a link to the All projects tab).
+// Settings › Essentials (row 1115, S3): the first card of the long scroll and the first chip, holding the nine settings most people come for, each on the
+// shared setting row (SettingRow.jsx): Your name, Alias, Appearance, Spacing, Motion, Single-key slash commands, Backups, Publishing folder, ask clark (a link to the All projects tab).
 // The originals stay in their own cards. Each control here is the same control (the same state, the same save), drawn again: its ids and data hooks
 // start with "ess-" so the page never holds one twice. Edit parts only (a published file has no Settings).
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -9,7 +9,7 @@ import { motionOn, setMotion } from "../stores/motionPref.js";
 import { profile, loadProfile, setProfile } from "../stores/profile.js";
 import { announce } from "./aboutYouToast.js";
 import { SettingRow } from "./SettingRow.jsx";
-import { DENSITIES, AppearancePick, KeysSwitch, pickDensity } from "./Personal.jsx";
+import { DENSITIES, ALIAS_WORDS, AppearancePick, KeysSwitch, pickDensity } from "./Personal.jsx";
 import { CopyFolder } from "./Safety.jsx";
 import { listBackups, setCopyFolder } from "./safetyApi.js";
 import { LocalFolderPick } from "./ClientFolder.jsx";
@@ -38,6 +38,33 @@ function NameRow() {
   return (
     <SettingRow id="ess-name" name="Your name" bad={said ? <small class="fld-bad" id="ess-name-bad" role="alert">{said}</small> : null}>
       <input id="ess-name" ref={box} type="text" value={typed} autocomplete="name" placeholder="Your full name" aria-invalid={said ? "true" : undefined} aria-describedby={said ? "ess-name-bad" : undefined}
+        onInput={(e) => { dirty.current = true; setTyped(e.currentTarget.value); }} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} />
+    </SettingRow>
+  );
+}
+
+// Alias (row 1876): one or more short names for you, comma separated ("Pat, PX"), saved as in About you's Alias box (same key, same limit); empty is fine.
+function AliasRow() {
+  const [typed, setTyped] = useState(profile.value.alias || "");
+  const [said, setSaid] = useState("");
+  const dirty = useRef(false), box = useRef(null);
+  useEffect(() => { loadProfile(); }, []);
+  useEffect(() => { if (!dirty.current) setTyped(profile.value.alias || ""); }, [profile.value.alias]);
+  async function save() {
+    if (!dirty.current) return;
+    const sent = box.current ? box.current.value : typed;
+    const r = await setProfile(undefined, undefined, sent);
+    if (!r.newest) return;
+    if (r.ok) {
+      dirty.current = false;
+      setTyped(r.alias || "");
+      setSaid("");
+      announce(r, (v) => setTyped(v.alias || ""), true);
+    } else setSaid(r.message || "");
+  }
+  return (
+    <SettingRow id="ess-alias" name={ALIAS_WORDS.label} bad={said ? <small class="fld-bad" id="ess-alias-bad" role="alert">{said}</small> : null}>
+      <input id="ess-alias" ref={box} type="text" value={typed} autocomplete="nickname" placeholder={ALIAS_WORDS.placeholder} aria-invalid={said ? "true" : undefined} aria-describedby={said ? "ess-alias-bad" : undefined}
         onInput={(e) => { dirty.current = true; setTyped(e.currentTarget.value); }} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} />
     </SettingRow>
   );
@@ -107,6 +134,7 @@ export function Essentials() {
     <section class="frame setting essentials" id="essentials" aria-labelledby="essentials-h">
       <h2 id="essentials-h" tabIndex={-1}>Essentials</h2>
       <NameRow />
+      <AliasRow />
       <SettingRow id="ess-appearance-first" name="Appearance"><AppearancePick pick="data-ess-theme-pick" first="ess-appearance-first" /></SettingRow>
       <SpacingRow />
       <MotionRow />
