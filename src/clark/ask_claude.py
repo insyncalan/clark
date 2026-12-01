@@ -577,6 +577,7 @@ class ClaudeCommand(ask.Provider):
         self.passed_over = []                  # row 1626: (place, code) of each place the last search passed over
         self.path_only = False                 # row 1626: the command is on the person's PATH only: reported, never run
         self.flag_code = None                  # row 1626: why the last version or flag check failed
+        self.flag_lacking = {}                 # row 1626: path -> the first needed flag its --help did not list (kept with the file's check, so a cached result still names it)
         self.failed = None                     # the short code of the check that last failed (see command and login_problem), None when none did
         self.connector_runner = None           # row 1306: the discovery command's seam for tests (None: the real one)
         self.last_used = ""                    # row 1306: the Used line of the last connector run (names only), "" when none was used
@@ -659,7 +660,12 @@ class ClaudeCommand(ask.Provider):
             return False
         listed = listed_flags(out.decode("utf-8", "replace"))
         self.model_listed = MODEL_FLAG in listed
-        return set(NEEDED_FLAGS) <= listed
+        lacking = [f for f in NEEDED_FLAGS if f not in listed]
+        if lacking:
+            self.flag_lacking[str(path)] = lacking[0]
+        else:
+            self.flag_lacking.pop(str(path), None)
+        return not lacking
 
     def login_problem(self, path):
         """None when the command reports a Claude sign-in; otherwise the plain reason nothing is sent. Asked before every question.
