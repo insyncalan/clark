@@ -174,7 +174,10 @@ class HelpLinksExist(unittest.TestCase):
     def test_the_settings_pages_agree_with_each_other(self):
         if not PAGES_JS.exists():
             if "const GROUPS = [" in VIEWS_JSX:      # row 1024 stage 1: the router's list of pages and the menu's are the same pages
-                self.assertEqual(sorted(SETTINGS_PAGES), sorted(k for k, _, _ in ENTRIES), "router.SETTINGS_PAGES and the pages of Views.jsx GROUPS differ")
+                # row 1299 AP19: the Defaults page is a Classic-only page (GROUPS_CLASSIC); the router lists the pages of both menus
+                classic = re.search(r"const GROUPS_CLASSIC = \[(.*?)\n\];", VIEWS_JSX, re.S).group(1)
+                only_classic = {k for k in re.findall(r'\["([\w-]+)", "[^"]+", \[', classic)} - {k for k, _, _ in ENTRIES}
+                self.assertEqual(sorted(SETTINGS_PAGES), sorted({k for k, _, _ in ENTRIES} | only_classic), "router.SETTINGS_PAGES and the pages of Views.jsx GROUPS and GROUPS_CLASSIC differ")
                 return
             self.skipTest("this tree has the list of cards, not one page at a time")
         keys = [k for k, _, _ in ENTRIES if k != "published"]
