@@ -120,7 +120,7 @@ class Kinds(unittest.TestCase):
         for name in ["run.exe", "a.zip", "noext", "x.txt.exe", "pic.gif", "old.doc"]:
             got = add([], [(name, 10)])
             self.assertEqual(got["names"], [], name)
-            self.assertEqual(got["notes"], [name + " cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PNG or JPEG files."], name)
+            self.assertEqual(got["notes"], [name + " cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PowerPoint, PNG or JPEG files."], name)
 
     def test_ids_are_new_and_never_repeat(self):
         got = add([("a.txt", 1), ("b.txt", 1)], [("c.txt", 1)])

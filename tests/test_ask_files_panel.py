@@ -212,7 +212,7 @@ class Files(Base):
                 p = self.open_panel(cdp, width)
                 p.js(PICK % "[mk('run.exe',10), mk('a.png',10,'image/png')]")
                 p.until("document.querySelectorAll('#ask-files li[data-file]').length===1", "the picture shows, the exe does not")
-                self.assertEqual(p.js("document.querySelector('#ask-note').textContent"), "run.exe cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PNG or JPEG files.")
+                self.assertEqual(p.js("document.querySelector('#ask-note').textContent"), "run.exe cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PowerPoint, PNG or JPEG files.")
                 self.assertTrue(p.js("(function(){var b=document.querySelector('.ask-file-del').getBoundingClientRect(),a=document.querySelector('#ask-panel').getBoundingClientRect();return b.width>0&&b.right<=a.right})()"))
 
 

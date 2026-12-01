@@ -98,7 +98,7 @@ class Wiring(Doc):
         from test_ask_files_logic import add
         got = add([], [("old.doc", 10)])
         self.assertEqual(got["names"], [])
-        self.assertEqual(got["notes"], ["old.doc cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PNG or JPEG files."])
+        self.assertEqual(got["notes"], ["old.doc cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PowerPoint, PNG or JPEG files."])
 
 
 class Reads(unittest.TestCase):

@@ -85,7 +85,7 @@ class Files(Base):
             self.assertEqual(status, 400, bad)
         self.assertEqual(self.sent(), [])
 
-    def test_a_kind_that_is_read_but_is_not_a_real_file_of_its_kind_says_so(self):          # row 1415: PDF, Word, Excel and PowerPoint are read; row 1743: so are pictures
+    def test_a_kind_that_cannot_be_read_yet_says_so(self):          # row 1415: PDF, Word, Excel and PowerPoint are read; row 1743: so are pictures
         for name in ("a.pdf", "a.docx", "a.xlsx", "a.xlsm", "a.pptx"):
             status, got = self.question(files=[f(name, b"x")])
             self.assertEqual(status, 400, name)
