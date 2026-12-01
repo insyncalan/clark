@@ -10,6 +10,7 @@ Anything unsafe or unreadable raises EmlRefused and nothing is returned (the cal
 - more than MAX_EML_PARTS MIME parts, or a structure too deep for the parser;
 - a part whose charset is unknown or does not decode is left out; when no text is left, the file is refused;
 - a read header (From, To, Cc, Date, Subject) over MAX_HEADER_CHARS, tested on its raw value before it is parsed;
+- a Date value with a run of more than MAX_DATE_DIGITS digits (an oversized year, day or zone), tested on the raw value, the same on every Python;
 - a damaged message (the parser or a header failed, whatever the class of the error), an empty file, binary junk.
 """
 import codecs
@@ -25,6 +26,8 @@ MAX_EML_PARTS = 40             # MIME parts of one mail (the container parts cou
 HEADERS = ("From", "To", "Cc", "Date", "Subject")
 MAX_HEADER_CHARS = 32768       # the raw value of each of the five read headers; over it the file is refused before the header is parsed (row 1898)
 _HEADER_NAMES = frozenset(h.lower() for h in HEADERS)
+MAX_DATE_DIGITS = 9            # a digit run in a Date value (day, year, zone) over this is refused before parsing: Python 3.9-3.12 overflow on it, 3.14+ does not, so the rule is the same on every version
+_LONG_DIGITS = re.compile(r"\d{%d}" % (MAX_DATE_DIGITS + 1))
 _NOT_TEXT = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
 
 
@@ -83,6 +86,8 @@ def read(data, truncated=False):
         for name, raw in msg.raw_items():
             if name.lower() in _HEADER_NAMES and len(str(raw)) > MAX_HEADER_CHARS:
                 raise EmlRefused("header too long")
+            if name.lower() == "date" and _LONG_DIGITS.search(str(raw)):
+                raise EmlRefused("date too large")
         head = []
         for name in HEADERS:
             value = msg.get(name)
