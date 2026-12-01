@@ -69,6 +69,31 @@ class Fetch(InBrowser):
         self.assertEqual(self.val("T.calls.filter(c => c[0] === 'install')"), [["install", "r9"]])
         self.assertEqual(1, self.val("T.reloads"))
 
+    def test_the_ready_card_shows_the_release_notes_before_install(self):
+        for _ in self.each({**BASE, "latest": AVAIL, "fetch": READY}):
+            self.assertEqual(1, self.val("document.querySelectorAll('#update-ready #update-notes').length"))
+            self.assertIn("Faster Dashboard.", self.text("#update-ready #update-notes"))
+            self.assertEqual("What is new in this version", self.text("#update-ready summary"))
+            self.assertTrue(self.val("document.querySelector('#update-ready details').compareDocumentPosition(document.querySelector('[data-fetch-install]')) & Node.DOCUMENT_POSITION_FOLLOWING"))
+            self.assertNotIn("install", self.calls())
+
+    def test_the_ready_card_without_notes_says_so(self):
+        none = "There are no notes for this version."
+        for _ in self.each({**BASE, "latest": {**AVAIL, "notes": none}, "fetch": READY}):
+            self.assertEqual(none, self.text("#update-ready #update-notes"))
+            self.assertNotIn("No notes were written for this release.", self.text("#update-ready"))
+            self.assertEqual(1, self.val("document.querySelectorAll('#update-ready #update-notes').length"))
+
+    def test_the_ready_card_shows_no_notes_when_the_latest_is_another_version_or_not_avail(self):
+        others = [{**AVAIL, "version": "0.4.0", "notes": "Other notes."}, {"state": "latest", "checked": "x"},
+                  {"state": "offline", "message": "Offline.", "checked": "x"}]
+        for latest in others:
+            for _ in self.each({**BASE, "latest": latest, "fetch": READY}):
+                self.assertTrue(self.present("#update-ready"))
+                self.assertEqual(0, self.val("document.querySelectorAll('#update-ready #update-notes').length"))
+                self.assertNotIn("Other notes.", self.text("#update-ready"))
+                self.assertTrue(self.present("[data-fetch-install]") and self.present("[data-fetch-cancel]"))
+
     def each(self, status):
         for width in (1400, 900):
             with self.subTest(width=width):
@@ -184,6 +209,8 @@ class Fetch(InBrowser):
                         worst = self.val(f"Math.min(...[...document.querySelectorAll('#update p, #update summary')]"
                                          f".filter(e => e.textContent.trim()).map({CONTRAST}))")
                         self.assertGreaterEqual(worst, 4.5)
+                        if fetch and fetch.get("state") == "ready":
+                            self.assertIn("Faster Dashboard.", self.text("#update-ready #update-notes"))
 
 
 if __name__ == "__main__":

@@ -119,6 +119,8 @@ class Drag(Base):
                     self.assertEqual(p.js("document.querySelectorAll('.col-dragging, .col-drop-before, .col-drop-after').length"), 0, "no drag mark after the drop")
                     self.assertEqual(p.js(f"[...document.querySelector('[data-id=\"{ref}\"] .wil-table tbody tr').children].map((e) => (e.className.match(/wil-c-(\\w+)/) || [])[1]).filter((c) => c && c !== 'tile' && c !== 'eye' && c !== 'type')"),
                                      KEEP_AFTER_ID_ON_OWNER, "the cells follow the headings")
+                    p.js("window.__turn = 0; setTimeout(() => { window.__turn = 1; }, 300)")      # the page has had its turn after the drop (a drop's own click is spent) before View is pressed
+                    p.until("window.__turn === 1", "the page had its turn after the drop")
                     p.view()
                     p.until(f"({FILE_HEADS % ref}).join() === {json.dumps(KEEP_AFTER_ID_ON_OWNER)}.join()", "View draws the saved order")
                     self.published(ref, w, scheme, KEEP_AFTER_ID_ON_OWNER)
