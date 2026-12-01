@@ -34,9 +34,13 @@ function Note({ note }) {
 
 function Picker({ places, chosen }) {
   if (!places || places.length < 2) return null;
-  const pick = async (e) => { await aiPlaceSend({ action: "choose", pattern: e.currentTarget.value }); loadReady(); };
+  const now = chosen || places[0].pattern;
+  const pick = async (pattern) => { if (pattern === now) return; await aiPlaceSend({ action: "choose", pattern }); loadReady(); };
   return (
-    <p class="ready-picker"><label>Claude used by ask clark <select data-ready-picker onChange={pick} value={chosen || places[0].pattern}>{places.map((p) => <option key={p.pattern} value={p.pattern}>{p.label}</option>)}</select></label></p>
+    <div class="ready-picker" role="radiogroup" aria-labelledby="ready-picker-label" data-ready-picker>
+      <span id="ready-picker-label" class="ready-picker-label">Claude used by ask clark</span>
+      {places.map((p) => <button type="button" role="radio" class="btn sm" key={p.pattern} data-pattern={p.pattern} aria-checked={p.pattern === now ? "true" : "false"} onClick={() => pick(p.pattern)}>{p.label}</button>)}
+    </div>
   );
 }
 

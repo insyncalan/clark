@@ -1,6 +1,6 @@
 """Row 1626 part A: the Claude picker in Settings (AiSettings.jsx, `data-ready-picker`), seen in Chrome. Shown when the page is Classic and the search found more than
 one Claude; choosing one posts to /api/providers/place and the choice is kept. Checked at 1400 and 900 in Light, Dark and System on a dark computer: visible, inside the
-window (no sideways scroll), the options, the shipped label words, the post, and the colours Chrome computed (text 4.5, the select's edge 3).
+window (no sideways scroll), the options, the shipped label words, the post, and the colours Chrome computed (text 4.5, the choice's edge 3).
 
 Run: python3 dev/run_tests.py test_ai_picker_chrome_1626
 """
@@ -107,7 +107,7 @@ class Picker(unittest.TestCase):
             for width in WIDTHS:
                 with self.subTest(appearance=name, width=width), chrome() as cdp:
                     connect = self.connect()
-                    listed = connect.view()["places"]
+                    listed = connect._found_places()
                     self.assertEqual(len(listed), 2, "the search found two Claudes")
                     settings.ai_write(self.data, {"claude_place": ""})
                     js = self.open(cdp, mode, computer, width)
@@ -118,30 +118,34 @@ class Picker(unittest.TestCase):
                     self.assertLessEqual(box[1], width, f"the picker ends inside the window: {box}")
                     self.assertTrue(js("document.documentElement.scrollWidth <= window.innerWidth"), "no sideways scroll")
                     self.assertEqual(js("getComputedStyle(document.querySelector('[data-ready-picker]')).visibility"), "visible")
-                    self.assertEqual(js("document.querySelector('[data-ready-picker]').closest('label').firstChild.textContent.trim()"), LABEL)
-                    self.assertEqual(js("[...document.querySelector('[data-ready-picker]').options].map(o => o.value)"), [e["pattern"] for e in listed])
-                    self.assertEqual(js("[...document.querySelector('[data-ready-picker]').options].map(o => o.textContent)"), [e["label"] for e in listed])
-                    self.assertEqual(js("document.querySelector('[data-ready-picker]').value"), listed[0]["pattern"], "none chosen yet: the first is shown")
+                    self.assertEqual(js("document.querySelector('[data-ready-picker] .ready-picker-label').textContent.trim()"), LABEL)
+                    self.assertEqual(js("document.querySelector('[data-ready-picker]').getAttribute('role')"), "radiogroup")
+                    self.assertEqual(js("[...document.querySelectorAll('[data-ready-picker] [role=radio]')].map(o => o.dataset.pattern)"), [e["pattern"] for e in listed])
+                    self.assertEqual(js("[...document.querySelectorAll('[data-ready-picker] [role=radio]')].map(o => o.textContent)"), [e["label"] for e in listed])
+                    self.assertEqual(js("[...document.querySelectorAll('[data-ready-picker] [role=radio]')].filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.dataset.pattern)"), [listed[0]["pattern"]], "none chosen yet: the first is shown")
                     # colours as Chrome computed them
                     dark = name != "light"
-                    label = self.look(js, ".ready-picker label")
+                    label = self.look(js, ".ready-picker .ready-picker-label")
                     self.assertEqual(luminance(label["bg"]) < 0.1, dark, f"the page is {'dark' if dark else 'light'}: {label['bg']}")
                     text = ratio(label["color"], label["bg"])
                     self.assertGreater(text, TEXT_FLOOR, f"label text {label['color']} on {label['bg']} is {text:.2f}")
-                    sel = self.look(js, "[data-ready-picker]")
-                    self.assertGreater(sel["borderW"], 0, "the select has an edge")
+                    sel = self.look(js, "[data-ready-picker] [role=radio]:not([aria-checked=true])")
+                    self.assertGreater(sel["borderW"], 0, "the choice has an edge")
                     edge = ratio(sel["border"], sel["parentBg"])
-                    self.assertGreater(edge, EDGE_FLOOR, f"select edge {sel['border']} on {sel['parentBg']} is {edge:.2f}")
+                    self.assertGreater(edge, EDGE_FLOOR, f"choice edge {sel['border']} on {sel['parentBg']} is {edge:.2f}")
                     seltext = ratio(sel["color"], sel["bg"])
-                    self.assertGreater(seltext, TEXT_FLOOR, f"select text {sel['color']} on {sel['bg']} is {seltext:.2f}")
+                    self.assertGreater(seltext, TEXT_FLOOR, f"choice text {sel['color']} on {sel['bg']} is {seltext:.2f}")
+                    on = self.look(js, "[data-ready-picker] [role=radio][aria-checked=true]")
+                    ontext = ratio(on["color"], on["bg"])
+                    self.assertGreater(ontext, TEXT_FLOOR, f"chosen text {on['color']} on {on['bg']} is {ontext:.2f}")
                     # choosing the second posts to /api/providers/place and is kept
                     js("window.__posts = []; const f = window.fetch; window.fetch = (u, o) => { if (String(u).includes('/api/providers/place')) window.__posts.push([String(u), o && o.body]); return f(u, o); }; 0")
-                    js("(() => { const s = document.querySelector('[data-ready-picker]'); s.value = %r; s.dispatchEvent(new Event('change', { bubbles: true })); })()" % listed[1]["pattern"])
+                    js("document.querySelector('[data-ready-picker] [role=radio][data-pattern=%s]').click()" % json.dumps(listed[1]["pattern"]))
                     self.assertTrue(wait(lambda: js("window.__posts.length") == 1, 15), "one post to /api/providers/place")
                     url, body = js("window.__posts[0]")
                     self.assertTrue(url.endswith("/api/providers/place"), url)
                     self.assertEqual(json.loads(body), {"provider": "claude", "action": "choose", "pattern": listed[1]["pattern"]})
                     self.assertTrue(wait(lambda: settings.ai_read(self.data)["claude_place"] == listed[1]["pattern"], 15), "the store keeps the choice")
-                    self.assertTrue(wait(lambda: js("document.querySelector('[data-ready-picker]').value") == listed[1]["pattern"], 15), "the picker shows the chosen one after the page reads it again")
-                    seen[(name, width)] = {"label text": round(text, 2), "select edge": round(edge, 2), "select text": round(seltext, 2)}
+                    self.assertTrue(wait(lambda: js("[...document.querySelectorAll('[data-ready-picker] [role=radio]')].filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.dataset.pattern)") == [listed[1]["pattern"]], 15), "the picker shows the chosen one after the page reads it again")
+                    seen[(name, width)] = {"label text": round(text, 2), "choice edge": round(edge, 2), "choice text": round(seltext, 2), "chosen text": round(ontext, 2)}
         print("\npicker contrast", seen)
