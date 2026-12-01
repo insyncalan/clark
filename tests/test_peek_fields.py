@@ -206,7 +206,17 @@ class Picks(Fields):
     def shown(self, cdp, sid, field):
         return cdp.js(f"(b => b ? b.textContent : null)(document.querySelector('#peek [data-pk-pick={field}]'))", sid)
 
-    def test_workstream_milestone_and_use_case_are_chosen_in_the_peek_each_with_one_undo(self):
+    def test_the_workstream_is_chosen_in_the_peek_with_one_undo(self):
+        self.chosen_with_one_undo("workstream")
+
+    def test_the_milestone_is_chosen_in_the_peek_with_one_undo(self):
+        self.chosen_with_one_undo("milestone")
+
+    def test_the_use_case_is_chosen_in_the_peek_with_one_undo(self):
+        self.chosen_with_one_undo("use_case")
+
+    def chosen_with_one_undo(self, wanted):
+        """Row 1823: one field a test, so a test starts 4 Chromes (1400 and 900, light and dark), not 12 (a busy box closed the pipe)."""
         a = self.raid(RISK)
         other_ws = next(w["name"] for w in self.data["workstreams"] if w["name"] != a["workstream"] and w["status"] != "Closed" and not w.get("archived"))
         other_ms = next(m for m in self.data["milestones"] if m["id"] != a["milestone"] and not m.get("archived"))
@@ -214,7 +224,7 @@ class Picks(Fields):
         cases = [("workstream", other_ws, other_ws, "Workstream"), ("milestone", other_ms["id"], other_ms["name"], "Milestone"),
                  ("use_case", other_uc["id"], f"Use case {other_uc['ref']}", "Use case")]
         for width, dark in self.widths():
-            for field, value, words, name in cases:
+            for field, value, words, name in [c for c in cases if c[0] == wanted]:
                 with self.subTest(width=width, dark=dark, field=field), chrome() as cdp:
                     sent, sid = self.load(cdp, width, RISK, dark=dark)
                     was = self.shown(cdp, sid, field)
