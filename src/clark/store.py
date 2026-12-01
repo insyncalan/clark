@@ -3259,7 +3259,7 @@ def migrate_brand_default(con):
     the version (the runner does). It is step 40 in MIGRATIONS."""
     have = columns(con, "install_defaults")
     if have and "brand" not in have:
-        con.execute("ALTER TABLE install_defaults ADD COLUMN " + BRAND_DEFAULT_COLUMN)      # fixed text, never a person's value
+        con.execute("ALTER TABLE install_defaults ADD COLUMN brand TEXT NOT NULL DEFAULT 'generic' CHECK (length(brand) BETWEEN 1 AND 60)")      # one literal (test_sql_fixed_identifiers_1387), the same text as BRAND_DEFAULT_COLUMN and schema.sql
 
 
 def brand_default(con):

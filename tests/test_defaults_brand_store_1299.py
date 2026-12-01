@@ -78,6 +78,10 @@ class Migrating(unittest.TestCase):
         self.assertIn((self.STEP, store_module.migrate_brand_default), store_module.MIGRATIONS)
         self.assertEqual(store_module.SCHEMA_VERSION, self.STEP)
 
+    def test_the_one_literal_alter_has_the_same_column_text_as_the_constant(self):
+        src = (SRC / "clark" / "store.py").read_text(encoding="utf-8")
+        self.assertIn("ALTER TABLE install_defaults ADD COLUMN " + store_module.BRAND_DEFAULT_COLUMN + '"', src)
+
     def test_a_version_39_file_gets_the_brand_column_generic_and_the_new_version(self):
         path = self.back_one_step()
         self.assertNotIn("brand", self.brand_cols(path))
