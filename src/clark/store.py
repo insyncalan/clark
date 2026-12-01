@@ -2475,6 +2475,10 @@ def open_store(path, onedrive_roots=None):
                 con.execute("ROLLBACK")
                 raise
         copy = bring_up_to_date(con, path, onedrive_roots)
+        try:
+            ensure_settings_row(con)          # row 1628: a file at the current version with no row id 1 (step 39 does not run on it) gets it on open
+        except sqlite3.Error:
+            pass                              # a file opened without the power to write: settings_ready() stays false, as before
         store = Store(con, path, onedrive_roots)
         store.migration_backup = copy
         return store
@@ -3364,6 +3368,14 @@ def migrate_ask_columns_again(con):
     never got the two columns, and turning a project's asking on answered not_ready (app_settings.py). migrate_ask_files adds only a column
     that is missing, so a file that has them all is not changed. Runs inside the caller's transaction and does not touch the version."""
     migrate_ask_files(con)
+    ensure_settings_row(con)
+
+
+def ensure_settings_row(con):
+    """Row 1628: app_settings' one row (id 1) is made when the table is there and the row is not (a file that lost it). The row is the table's
+    column defaults, so no value of a file that has it changes; nothing is done when the table is missing or the row is there."""
+    if columns(con, "app_settings") and not con.execute("SELECT 1 FROM app_settings WHERE id = 1").fetchone():
+        con.execute("INSERT OR IGNORE INTO app_settings (id) VALUES (1)")
 
 
 ADDED_PAGES_STEP = 38        # row 1252's step number, written once here and used by MIGRATIONS

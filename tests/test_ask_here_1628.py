@@ -59,6 +59,17 @@ def file_like_the_one_that_failed(folder):
     return db
 
 
+def file_without_the_settings_row(folder):
+    """A clark.db with project ABC whose app_settings has no row with id 1 (settings_ready() is false on it)."""
+    db = make_db(folder)
+    con = sqlite3.connect(db, isolation_level=None)
+    try:
+        con.execute("DELETE FROM app_settings WHERE id = 1")
+    finally:
+        con.close()
+    return db
+
+
 def columns(db):
     con = sqlite3.connect(db)
     try:
@@ -97,6 +108,26 @@ class AskHere1628(unittest.TestCase):
             self.assertEqual((store.ask_new_projects_on(), store.ask_off_here("ABC")), (True, False), "the columns' defaults: on, and the project asks")
         finally:
             store.close()
+
+    def test_a_file_without_the_settings_row_turns_asking_on(self):
+        db = file_without_the_settings_row(self.d)
+        con = sqlite3.connect(db)
+        try:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM app_settings WHERE id = 1").fetchone()[0], 0)
+        finally:
+            con.close()
+        s = Route()
+        self.addCleanup(s.close)
+        s.httpd.app_settings = service(db)
+        status, got = s.api("POST", "/api/ask-new-projects", {"project": "ABC", "off_here": False})
+        self.assertEqual((status, got.get("ok"), got.get("off_here")), (200, True, False), got)
+        self.assertNotIn(NOT_READY, str(got))
+        s.close()
+        again = Route()
+        self.addCleanup(again.close)
+        again.httpd.app_settings = service(db)
+        status, got = again.api("GET", "/api/ask-new-projects?project=ABC")
+        self.assertEqual((status, got.get("off_here"), got.get("saved")), (200, False, True), got)
 
     def test_a_file_that_has_the_columns_is_not_changed_by_step_39(self):
         db = make_db(self.d)
