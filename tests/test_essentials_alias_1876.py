@@ -201,6 +201,57 @@ class EssentialsAlias(test_settings_head.Head):
                 self.assertEqual(look["whole"], "Your Alias is too long. Use 100 characters or fewer. Nothing was saved.", where)
                 self.assertNotIn("ellipsis", look["shown"], where)
 
+    def test_an_about_you_save_never_writes_back_an_older_alias(self):
+        # A: the Alias saved in Essentials stays when the name (then the email) is saved in About you afterwards
+        with chrome() as cdp:
+            p = self.opened(cdp)
+            p.js(TYPE % json.dumps("Pat, PX"))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Pat, PX"), "Essentials saved the Alias")
+            p.js(BLUR % ("about-name", json.dumps("Sam Essential")))
+            self.assertTrue(wait(lambda: self.saved().get("profile_name") == "Sam Essential"), "About you saved the name")
+            self.assertEqual(self.saved().get("profile_alias"), "Pat, PX", "the name save wrote the Alias clark had when Settings opened over the new one")
+            p.js(BLUR % ("about-email", json.dumps("sam@example.test")))
+            self.assertTrue(wait(lambda: self.saved().get("profile_email") == "sam@example.test"), "About you saved the email")
+            self.assertEqual(self.saved().get("profile_alias"), "Pat, PX", "the email save wrote an older Alias")
+            p.js(TYPE % json.dumps("Patty"))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Patty"))
+            p.js(BLUR % ("about-name", json.dumps("Sam Changed")))
+            self.assertTrue(wait(lambda: self.saved().get("profile_name") == "Sam Changed"))
+            self.assertEqual(self.saved().get("profile_alias"), "Patty", "a second name save wrote an older Alias")
+
+    ROW = """(() => { const r = document.querySelector(%s).closest('.set-row'), t = r.querySelector('.set-row-text').getBoundingClientRect(), c = r.querySelector('.set-row-ctl').getBoundingClientRect();
+      return [Math.round(t.left), Math.round(t.width), Math.round(c.left), Math.round(c.width)]; })()"""
+
+    def test_the_alias_row_is_laid_out_like_your_name(self):
+        # B (AP1): same row style as Your name: the same label column and the same control column, and the hint still whole
+        with chrome() as cdp:
+            p = self.page(cdp)
+            for w, mode in LOOKS:
+                self.open_settings(p, w, mode, page="profile")
+                p.until(DRAWN, "Essentials drew its Alias row")
+                name = p.js(self.ROW % json.dumps("#ess-name"))
+                alias = p.js(self.ROW % json.dumps("#ess-alias"))
+                # the hint (279 px of 15 px text) needs a control column wider than Your name's 16rem, so the split of the row differs; everything else is the same
+                self.assertEqual((alias[0], alias[2] + alias[3]), (name[0], name[2] + name[3]), f"[label left, control right] Alias {alias} vs Your name {name} at {w} {mode}")
+                self.assertEqual(alias[0] + alias[1] + 16 - alias[2], name[0] + name[1] + 16 - name[2], f"the gap between the columns is the same at {w} {mode}")
+                rows = p.js("(() => { const g = id => { const r = document.getElementById(id).closest('.set-row'), s = getComputedStyle(r); return [r.className, s.paddingTop, s.paddingBottom, s.columnGap]; }; return [g('ess-name'), g('ess-alias')]; })()")
+                self.assertEqual(rows[0], rows[1], f"the Alias row has the row style of Your name at {w} {mode}")
+
+    def test_the_refusal_stands_under_the_alias_box(self):
+        # C (AP3, AP4): the refusal is under the BOX, in the box's column
+        with chrome() as cdp:
+            p = self.page(cdp)
+            for w, mode in LOOKS:
+                self.open_settings(p, w, mode, page="profile")
+                p.until(DRAWN, "Essentials drew its Alias row")
+                p.js(TYPE % json.dumps("D" * 101))
+                p.until(SETTLED % "true", "the refusal shows")
+                p.settled("the refusal finished drawing")
+                b, m = p.js("""(() => { const f = e => { const r = document.getElementById(e).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }; return [f('ess-alias'), f('ess-alias-bad')]; })()""")
+                self.assertGreaterEqual(m[1], b[3] - 1, f"the refusal top {m[1]:.0f} is under the box bottom {b[3]:.0f} at {w} {mode}")
+                self.assertLessEqual(abs(m[0] - b[0]), 2, f"the refusal left {m[0]:.0f} is in the box column (left {b[0]:.0f}) at {w} {mode}")
+                self.assertLessEqual(m[2], b[2] + 1, f"the refusal right {m[2]:.0f} stays inside the box column (right {b[2]:.0f}) at {w} {mode}")
+
 
 if __name__ == "__main__":
     unittest.main()

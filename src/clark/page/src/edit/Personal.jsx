@@ -52,7 +52,7 @@ function AboutYou() {
   // box typed in before that effect ran must not be emptied by it). A saved value is put back in its box by save(), below, and only when
   // the box still holds what was sent; that box is then no longer typed in, so a later read can fill it again.
   useEffect(() => {
-    if (kept.current === null && profileRead.value) kept.current = profile.value.alias || "";
+    if (profileRead.value) kept.current = profile.value.alias || "";      // always what clark has now: an Alias saved elsewhere (Essentials) is never sent back as an older one (row 1876)
     setTyped((t) => {
       const n = typedIn.current.name ? t.name : profile.value.name;
       return { name: n, email: typedIn.current.email ? t.email : profile.value.email,
@@ -66,6 +66,7 @@ function AboutYou() {
   const flying = useRef(""), saveNow = useRef(null);
   const save = async (field) => {
     if (!typedIn.current[field]) return;      // nothing typed since the last save: Enter and then the blur must not send twice
+    if (profileRead.value) kept.current = profile.value.alias || "";      // read again now: the store may have an Alias the last draw has not yet passed on (row 1876)
     // the boxes are read as they are now (not from an earlier draw), so a box left a moment ago is never saved over another. An Alias that
     // is not the person's is the suggestion for the name now; before clark has said what Alias it has, none is sent (clark keeps its own)
     const sent = { name: name.current ? name.current.value : typed.name, email: email.current ? email.current.value : typed.email };
