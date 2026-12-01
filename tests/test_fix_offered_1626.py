@@ -72,7 +72,7 @@ class Fix(base.NativeProgram):
         connect = ai_connect.AiConnect(Path(tempfile.mkdtemp()), Probe("claude", failed="no_login", why="x"), Probe("chatgpt"))
         self.addCleanup(shutil.rmtree, connect.data_dir, True)
         connect.verify({"provider": "claude"})
-        fix = connect.fixes["claude"]
+        fix = connect.splash.view()["card"]["fix"]
         self.assertEqual((fix["case"], fix["action"]["kind"]), ("signed_out", "check_again"))
         self.assertNotRegex(repr(fix), BAD_WORDS)
         # the optional removal asks first and touches only that link
@@ -107,7 +107,7 @@ class Fix(base.NativeProgram):
         claude = Probe("claude")
         claude.command = command
         connect = ai_connect.AiConnect(d, claude, Probe("chatgpt"))
-        listed = connect.view()["places"]
+        listed = connect.ready()[1]["places"]
         self.assertEqual(len(listed), 2, "several Claudes: a picker lists each with its version")
         chosen = listed[0]["pattern"]
         self.assertNotRegex(chosen, r"\d+\.\d+\.\d+")
@@ -159,7 +159,7 @@ class Wired(base.Fake):
         claude.command = self.make()
         connect = ai_connect.AiConnect(d, claude, Probe("chatgpt"))
         connect.verify({"provider": "claude"})
-        fix = connect.fixes["claude"]
+        fix = connect.splash.view()["card"]["fix"]
         self.assertEqual(fix["case"], "too_old")
         self.assertIn("--safe-mode", fix["reason"], "the flag the command lacks is named")
         self.assertEqual(fix["action"]["text"], "claude update")
