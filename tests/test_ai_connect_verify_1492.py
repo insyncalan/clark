@@ -117,7 +117,7 @@ class Limits(Base):
         started = time.monotonic()
         status, body = self.verify("claude", limit=0.3)
         self.assertLess(time.monotonic() - started, 5)
-        self.assertEqual((status, body["code"], body["message"]), (409, "slow", "Claude did not answer within 30 seconds. Press Check again."))
+        self.assertEqual((status, body["code"], body["message"]), (409, "slow", "Claude did not answer in 30 seconds. Press Check again."))
         self.assertEqual(self.claude.stops, [self.connect.owner], "the check's own request was stopped, by its owner (never a stop of everything)")
         self.assertFalse(self.connect.view()["claude"]["checked"])
         self.assertEqual(self.connect.running, {}, "nothing is left running")
@@ -164,7 +164,7 @@ class Sentences(Base):
                    "wrong_kind": "Claude is signed in in a way clark can't use. Sign in with your Claude subscription, then press Check again.",
                    "expired": "Your Claude sign-in has run out. Sign in again in Terminal, then press Check again.",
                    "no_network": "Claude could not be reached. Check your internet connection, then press Check again.",
-                   "slow": "Claude did not answer within 30 seconds. Press Check again.",
+                   "slow": "Claude did not answer in 30 seconds. Press Check again.",
                    "cancelled": "Cancelled. Claude is not connected.",
                    "limit": ask_claude.LIMIT_REACHED, "busy": ask_claude.BUSY},
         "chatgpt": {"not_installed": "ChatGPT is not installed on this computer. Install it, then press Check again.",
@@ -172,7 +172,7 @@ class Sentences(Base):
                     "wrong_kind": "ChatGPT is signed in in a way clark can't use. Sign in with your ChatGPT subscription, then press Check again.",
                     "expired": "Your ChatGPT sign-in has run out. Sign in again in Terminal, then press Check again.",
                     "no_network": "ChatGPT could not be reached. Check your internet connection, then press Check again.",
-                    "slow": "ChatGPT did not answer within 30 seconds. Press Check again.",
+                    "slow": "ChatGPT did not answer in 30 seconds. Press Check again.",
                     "cancelled": "Cancelled. ChatGPT is not connected.",
                     "limit": ai_codex.LIMIT_REACHED, "busy": ask_claude.BUSY},
     }
