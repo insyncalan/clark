@@ -23,15 +23,15 @@ class Intro(Base):
         p.until("!!document.querySelector('.set-nav .set-chip[aria-current]') && !!document.querySelector('.set-cards').children.length", "Settings drew")
 
     def test_intro_line_without_tick_rows_sentence(self):
-        """AP15: the intro line is exactly the ruled sentence at 1400 and 900 (equality, so an appended sentence fails), and no "Tick rows" text is on the page."""
-        want = "Every project at a glance. Click a value to open that setting for the project. Grey is the default, amber is an override or something to fix."
+        """AP15 and AP16: the intro line is exactly the ruled sentence at 1400 and 900 (equality, so an appended sentence fails); AP16 brings "Tick rows to change several at once." back as the last sentence."""
+        want = "Every project at a glance. Click a value to open that setting for the project. Grey is the default, amber is an override or something to fix. Tick rows to change several at once."
         for w in WIDTHS:
             with self.subTest(width=w), chrome() as cdp:
                 p = self.page(cdp)
                 self.open_settings(p, w)
                 p.until("!!document.querySelector('#projects-overview .ov-table')", "the overview drew")
                 self.assertEqual(p.js("document.querySelector('#projects-overview > p.muted').textContent.trim()"), want)
-                self.assertNotIn("Tick rows", p.js("document.querySelector('#projects-overview').textContent"))
+                self.assertIn("Tick rows to change several at once.", p.js("document.querySelector('#projects-overview').textContent"))
 
 
 

@@ -241,7 +241,7 @@ class Route(unittest.TestCase):
 
     def test_it_is_a_get_route_and_answers_the_rows(self):
         self.assertIs(sv.GET_ROUTES["/api/projects-overview"], sv.projects_overview_route)
-        self.assertNotIn("/api/projects-overview", sv.POST_ROUTES)
+        self.assertIs(sv.POST_ROUTES["/api/projects-overview"], sv.projects_overview_change_route)     # row 1299 AP16: the bulk bar writes through this route (the read route stays GET)
         self.s.httpd.projects_overview = po.ProjectsOverview(self.d / "clark.db", [])
         status, got = self.s.get("/api/projects-overview")
         self.assertEqual((status, [p["code"] for p in got["projects"]]), (200, ["SAM"]))
