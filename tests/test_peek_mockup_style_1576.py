@@ -18,7 +18,7 @@ from clark import activity_read, changes, page, theme as themes
 
 import test_peek_latest
 import test_server  # noqa: F401  (a test that drives Chrome carries this import)
-from test_server import chrome, wait
+from test_server import chrome, load_seconds, wait
 from _new_page import reload_to_new_page
 from test_peek import key
 
@@ -60,7 +60,7 @@ class Style(unittest.TestCase):
         sel = json.dumps(selector)
         probe = (f"(() => {{ const e = document.querySelector({sel}); e.scrollIntoView({{block: 'center'}}); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;"
                  f" const t = document.elementFromPoint(x, y); return t && e.contains(t) ? [x, y] : null; }})()")
-        self.assertTrue(wait(lambda: cdp.js(probe, sid)), f"the middle of {selector} is on screen and not covered")
+        self.assertTrue(wait(lambda: cdp.js(probe, sid), load_seconds()), f"the middle of {selector} is on screen and not covered")
 
         def settled():
             """The same middle twice in a row (the peek has stopped sliding), the pointer sent there again, and the element answers :hover."""
@@ -70,7 +70,7 @@ class Style(unittest.TestCase):
                 return False
             cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": b[0], "y": b[1]}, sid)
             return bool(cdp.js(f"document.querySelector({sel}).matches(':hover')", sid))
-        self.assertTrue(wait(settled), f"the pointer is on {selector} once it has stopped moving")
+        self.assertTrue(wait(settled, load_seconds()), f"the pointer is on {selector} once it has stopped moving")
 
     def keyboard_focus(self, cdp, sid):
         key(cdp, sid, "ArrowDown")                                  # a key was pressed last: :focus-visible follows the keyboard
@@ -149,7 +149,7 @@ class Style(unittest.TestCase):
             with self.subTest(width=width), chrome() as cdp:
                 sent, sid = self.load(cdp, width, shown, edit=True, dark=True)
                 self.hover(cdp, sid, BTN)
-                self.assertTrue(wait(lambda: cdp.js(f"document.querySelector({json.dumps(BTN)}).matches(':hover')", sid)))
+                self.assertTrue(wait(lambda: cdp.js(f"document.querySelector({json.dumps(BTN)}).matches(':hover')", sid), load_seconds()), f"the pointer is on the link (:hover) in the dark theme at {width}")
                 hov = cdp.js(f"(() => {{ {CONTRAST} const b = document.querySelector({json.dumps(BTN)}); return ratio(rgb(getComputedStyle(b).backgroundColor), under(b.parentElement)); }})()", sid)
                 self.assertGreater(hov, 1.1, "the hover tint is seen against the dark peek")
                 self.keyboard_focus(cdp, sid)
