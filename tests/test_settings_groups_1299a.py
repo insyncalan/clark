@@ -16,11 +16,11 @@ from test_server import Running, chrome, wait
 from test_work_items import FIXED_DATE, load_demo, page_target
 
 NAME = "prototype-2.0"
-GROUPS = [("You", ["Profile", "Look"]), ("All projects", ["Projects overview", "Backups"]),
+GROUPS = [("You", ["Profile", "Look"]), ("All projects", ["Projects overview", "Defaults", "Backups"]),
           ("Project settings", ["Reports and pages", "Brand and publishing", "People", "ask clark", "Data"]), ("Help and about", ["Version and updates", "Logs and diagnostics"])]
 CARDS_GROUPS = [("Everyday", ["Projects", "People", "Profile"]), ("Publishing", ["Folder", "Brand", "Theme"]), ("Look and feel", ["Appearance", "Reports"]),
                 ("Data and safety", ["Backups", "Data"]), ("Advanced", ["Claude and AI", "Logs and diagnostics", "Version and updates"])]
-AFFECTS = {"profile": "Affects: You", "appearance": "Affects: You", "projects": "Affects: All projects", "backups": "Affects: All projects",
+AFFECTS = {"profile": "Affects: You", "appearance": "Affects: You", "projects": "Affects: All projects", "defaults": "Affects: All projects", "backups": "Affects: All projects",
            "reports": "Affects: TUL", "brand": "Affects: TUL", "people": "Affects: TUL", "claude": "Affects: TUL", "data": "Affects: TUL", "version": None, "logs": None}
 MENU = """(() => ({ groups: [...document.querySelectorAll('.set-nav .set-group')].map((g) => [g.querySelector('.set-group-name').textContent.trim(), [...g.querySelectorAll('.set-chip')].map((c) => c.textContent.trim())]),
   open: (document.querySelector('.set-chip[aria-current]') || {textContent: ''}).textContent.trim(),

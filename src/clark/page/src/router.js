@@ -23,7 +23,7 @@
 // change of only `mv` replaces the entry and never pushes one.
 export const VIEWS = ["dashboard", "work", "milestones", "usecases", "gantt", "settings", "published"];   // "gantt": the project's Gantt, offered only where its setting says so (#926)
 // Settings shows one page at a time (row 1024): "#settings&s=people". Plain "#settings" is the first page, Projects, so that one is never written.
-export const SETTINGS_PAGES = ["projects", "people", "profile", "folder", "brand", "theme", "appearance", "reports", "backups", "data", "claude", "logs", "version"];
+export const SETTINGS_PAGES = ["projects", "people", "profile", "defaults", "folder", "brand", "theme", "appearance", "reports", "backups", "data", "claude", "logs", "version"];
 export const PAGE_VIEW = /^page:[A-Z][A-Z0-9]{2,6}-PG-[0-9]{3,}$/;     // row 1252: an added page's view is "page:" and its id; the router cannot know the ids, so it trusts this shape and the page falls back when none matches
 export const isPageView = (v) => typeof v === "string" && PAGE_VIEW.test(v);
 const CODE = /^[A-Z][A-Z0-9]{2,6}$/;                       // a project's code (the store's rule)
