@@ -49,6 +49,7 @@ Routes:
 - POST /api/draft-email/sent  "I sent it" (#50): records the ids, the mode and the day, and one History sentence (the recipient's name and the subject, composed here; never the address or the body) (draft_email_feed.make_sent)
 - GET  /api/ask-files[?project=CODE] and POST /api/ask-files {on} | {project, off_here} | {undo}: the Files switch, for all projects and one project's own turn-off (row 1294; app_settings.py)
 - GET  /api/ask-commands?project=CODE and POST /api/ask-commands {scope, project?, action: save | remove | reset, ...}: the slash commands of ask clark (row 1295; ask_commands_service.py)
+- POST /api/projects-overview  the bulk bar's change to ticked projects in one step, or its Undo (row 1299 AP16)
 - GET  /api/projects-overview  each live project's settings values for the Projects overview, read only (row 1299 S3; projects_overview.py)
 - GET  /api/ask-new-projects[?project=CODE] and POST /api/ask-new-projects {on} | {project, off_here} | {undo}: the starting value of asking for new projects and a project's own asking (row 1294; app_settings.py)
 - GET  /api/ask-instructions?project=CODE and POST /api/ask-instructions {scope: all | project, project?, text} or {scope, project?, undo}: the standing instructions of asking, for all projects and for one (row 1294; ask_instructions.py)
@@ -231,7 +232,7 @@ PEOPLE_BODY_LIMIT = PEOPLE_ROW_MAX * PEOPLE_ROW_BYTES + REQUEST_ENVELOPE      # 
 DROP_ROUTE = "/api/section-file-drop"      # row 1275
 DROP_MAX_BYTES = 25 * 1024 * 1024          # the same number as section_files.MAX_FILE_BYTES (a test pins that they agree)
 DROP_TOO_BIG = "That file is larger than 25 MB, so it was not added."
-ROUTE_BODY_LIMITS = {"/api/change": CHANGE_BODY_LIMIT, "/api/section-body": SECTION_BODY_LIMIT, "/api/undo": 8 * 1024, "/api/sneak/read": 4 * 1024, "/api/backups/preview": 1024, "/api/backups/restore": 1024, "/api/backups/copy-folder": 4096,
+ROUTE_BODY_LIMITS = {"/api/change": CHANGE_BODY_LIMIT, "/api/section-body": SECTION_BODY_LIMIT, "/api/undo": 8 * 1024, "/api/projects-overview": 8 * 1024, "/api/sneak/read": 4 * 1024, "/api/backups/preview": 1024, "/api/backups/restore": 1024, "/api/backups/copy-folder": 4096,
                      "/api/section-image": (IMAGE_FILE_MB * 4 // 3 + 1) * 1024 * 1024,     # #96 R1: one picture, shrunk by the page, in base64 (the route checks it); row 1223: raised to one Full width image sent (11 MiB); row 1233: to one gallery picture sent (14 MiB), each template keeps its own size limit
                      "/api/ask-folders": 4096, "/api/ask-enabled": 1024, "/api/ask-connectors": 1024, "/api/ask-files": 1024, "/api/ask-new-projects": 1024, "/api/ask-instructions": 24 * 1024, "/api/ask-commands": 8 * 1024, "/api/theme": 1024, "/api/providers/connect": 1024, "/api/providers/disconnect": 1024, "/api/providers/model": 1024, "/api/providers/size": 1024, "/api/providers/test": 1024, "/api/providers/verify": 1024, "/api/providers/cancel": 1024, "/api/ask": ASK_BODY_LIMIT, "/api/ask/start": 1024, "/api/ask/stop": 1024,
                      "/api/ask/change/dry": 1024, "/api/ask/change/apply": 1024, "/api/ask/open-source": 1024, "/api/ai/suggest": 80 * 1024, "/api/ai/live": 80 * 1024, "/api/ai/stop": 1024,
@@ -883,6 +884,16 @@ def projects_overview_route(handler):
     return handler.send(status, body)
 
 
+def projects_overview_change_route(handler, req):
+    """POST /api/projects-overview (row 1299, AP16): the bulk bar's change to the ticked projects in one step, or the Undo of one. The server's
+    `projects_overview` answers (status, body); without one: not found. Checked like change_route before this runs."""
+    service = getattr(handler.server, "projects_overview", None)
+    if service is None:
+        return handler.send(404, error_body("not_found"))
+    status, body = service.change(req)
+    return handler.send(status, body)
+
+
 def use_cases_route(handler):
     """GET /api/use-cases?project=<CODE>: the project's use cases for the Use Cases page (#163), read only. The one parameter is
     checked like data_route's; any other is refused. Without a reader (the server was given none) the route does not exist: 404
@@ -986,7 +997,7 @@ BUSY_KINDS = {"save": 0, "publish": 0}   # the running POST routes by kind: a Pu
 PUBLISH_PATHS = ("/api/publish",)
 SAVE_PATHS = ("/api/change", "/api/section-body", "/api/undo", "/api/section-image", "/api/section-file", "/api/section-file-drop", "/api/client-folder",
               "/api/backups/restore", "/api/backups/copy-folder", "/api/ask/change/apply", "/api/ask-folders", "/api/ask-enabled", "/api/ask-connectors", "/api/ask-files", "/api/ask-new-projects", "/api/ask-instructions", "/api/ask-commands", "/api/theme",
-              "/api/profile", "/api/preferences", "/api/people", "/api/people/undo", "/api/project", "/api/publications/archive", "/api/publications/restore",
+              "/api/profile", "/api/preferences", "/api/people", "/api/people/undo", "/api/project", "/api/projects-overview", "/api/publications/archive", "/api/publications/restore",
               "/api/draft-email/sent", "/api/word-import", "/api/word-export", "/api/excel-import", "/api/demo/clear",
               "/api/brands/install", "/api/brands/remove", "/api/brands/undo")     # the POST routes that write project data or a file; the rest (ask, suggest, preview, reads) count as busy only
 BUSY_LOCK = threading.Lock()
@@ -1652,7 +1663,7 @@ POST_ROUTES = {"/api/change": change_route, "/api/section-body": section_body_ro
                 "/api/draft-email": draft_email_route("draft_email"),
                 "/api/draft-email/sent": draft_email_route("draft_email_sent"),
                 "/api/word-import": word_import_route, "/api/word-export": word_export_route,
-                "/api/excel-import": excel_import_route, "/api/project": project_save_route,     # #444
+                "/api/excel-import": excel_import_route, "/api/project": project_save_route, "/api/projects-overview": projects_overview_change_route,     # #444
                "/api/demo/clear": demo_route("remove"),     # #731
                "/api/brands/review": brand_route("review"), "/api/brands/install": brand_route("install"),     # #944
                "/api/brands/remove": brand_route("remove"), "/api/brands/undo": brand_route("undo"),
