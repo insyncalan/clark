@@ -1337,6 +1337,8 @@ def _code_of(value):
 def check_project_codes(store, wb, to_read, project, ticked):
     """Row 1299 AP26: the project codes the file names, checked right after it is chosen and before any preview. One refusal line per
     name (a name once): clark has no such project; or it has, but it is not ticked (`ticked` None: no tick list, so nothing is unticked).
+    NOT LIVE IN THE APP: excel_route.py passes no `ticked`, so today only the unknown-name refusal (and the formula refusal) runs there; the
+    unticked refusal runs only for a caller that passes `ticked` (the tests). Sending the tick list with the check is a follow-up row.
     Raises Invalid with the lines joined by a newline; nothing is written."""
     names, formulas = [], []
     for ws, _ in to_read:
