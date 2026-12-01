@@ -6,6 +6,7 @@ cd "$here/.." || exit 1
 if [ -d .app ]; then check=.app/src/clark/starter_check.py; else check=src/clark/starter_check.py; fi
 export PYTHONDONTWRITEBYTECODE=1
 python3 "$check" --env-file "$PWD/docker/.env" --diagnose
+PYTHONPATH="$(dirname "$(dirname "$check")")" python3 -m clark.doctor --ask
 echo "Container:"
 docker compose -f "$PWD/docker/compose.yaml" ps 2>&1
 echo "Last log lines:"

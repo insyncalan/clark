@@ -67,7 +67,7 @@ class SixMenusStayProduction(unittest.TestCase):
         m = re.search(r"const tabItems = (\[.*?\]);\n", src, re.S)
         self.assertTrue(m, "the view menu's item list is there")
         names = re.findall(r'name: "([^"]+)"', m.group(1))
-        self.assertEqual(names, ["Rename view", "Move view", "Duplicate view", "Delete view"])
+        self.assertEqual(names, ["Save as new", "Rename view", "Move view", "Duplicate view", "Delete view"])      # row 1203 part B: Save as new is drawn in Classic only (classicTheme()), Cards keeps the four
 
     def test_the_two_use_case_pickers_are_drawn_by_the_shared_menu_with_a_plain_head(self):
         # the Group by change for the Work items menu (row 1273, prototype wins) must not reach these: they pass their own menuLabel and ids
