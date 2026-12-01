@@ -197,6 +197,7 @@ export function AskPanel() {
   useEffect(() => {      // row 1419: while a question is out, ask the server which of clark's own stages are done; no poll once it has ended or Stop was pressed
     if (!busy || !runId) { setProg({ done: [], at: 0 }); setSteps([]); return undefined; }
     setProg({ done: [], at: nowMs() });
+    setSteps([]);      // a new run id: none of the last question's steps
     let live = true;
     const watching = P.watch(async () => {
       const r = await get("/api/ask/progress?run=" + encodeURIComponent(runId));

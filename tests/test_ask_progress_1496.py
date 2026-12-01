@@ -55,11 +55,13 @@ class Words(unittest.TestCase):
           const w = (kind, tool) => P.stepRows([{kind, tool}])[0].name;
           console.log(JSON.stringify({init: w("init", ""), read: w("tool", "Read"), grep: w("tool", "Grep"), glob: w("tool", "Glob"),
             other: w("tool", "WebFetch"), bash: w("tool", "Bash"), text: w("text", ""), result: w("result", ""),
-            lower: w("tool", "read"), odd: P.stepRows([{kind: "thinking", tool: ""}, null, 5, {kind: "tool"}, {kind: "tool", tool: 7}])}));""")
+            lower: w("tool", "read"), mcp: w("tool", "mcp__plan__get_issue"), mcp_only: w("tool", "mcp__"), near: w("tool", "mcp_x"), odd: P.stepRows([{kind: "thinking", tool: ""}, null, 5, {kind: "tool"}, {kind: "tool", tool: 7}])}));""")
         self.assertEqual(r["init"], "Starting")
         self.assertEqual((r["read"], r["grep"], r["glob"]), ("Reading the files",) * 3)
         self.assertEqual(r["other"], "Using WebFetch")
         self.assertEqual(r["bash"], "Using Bash")
+        self.assertEqual((r["mcp"], r["mcp_only"]), ("Using a tool",) * 2, "a connector's tool name is not shown")
+        self.assertEqual(r["near"], "Using mcp_x", "only the mcp__ start is a connector")
         self.assertEqual(r["text"], "Writing the answer")
         self.assertEqual(r["result"], "Checking what came back")
         self.assertEqual(r["lower"], "Using read", "only the three exact names are reading")
@@ -76,6 +78,9 @@ class Words(unittest.TestCase):
         r = node("console.log(JSON.stringify([W.NOT_STREAMED]));")
         self.assertEqual(r, [LINE])
         self.assertIn("{classic ? <p class=\"ask-streamnote\" id=\"ask-streamnote\">{W.NOT_STREAMED}</p> : null}", PANEL, "Classic only, drawn from the words file")
+
+    def test_the_steps_are_cleared_when_the_run_id_changes(self):
+        self.assertRegex(PANEL, r"setProg\(\{ done: \[\], at: nowMs\(\) \}\);\n    setSteps\(\[\]\);", "a new question starts with no steps of the last one, even when busy never went false")
 
     def test_nothing_is_made_from_a_timer(self):
         r = node("""
@@ -108,7 +113,10 @@ class Recording(unittest.TestCase):
         run = book.start()
         for i in range(ask_service.MAX_STEPS * 2):
             book.got_step(run, "tool", f"T{i}")
-        self.assertEqual(len(book.read_steps(run)), ask_service.MAX_STEPS)
+        got = book.read_steps(run)
+        self.assertEqual(len(got), ask_service.MAX_STEPS)
+        self.assertEqual(got[-1], s("tool", f"T{ask_service.MAX_STEPS * 2 - 1}"), "when full, the newest step is kept and the oldest goes")
+        self.assertEqual(got[0], s("tool", f"T{ask_service.MAX_STEPS}"))
 
 
 class Watching(ask.StubProvider):

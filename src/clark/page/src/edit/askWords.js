@@ -288,7 +288,7 @@ export const STEP_START = "Starting";
 export const STEP_READING = "Reading the files";
 export const STEP_WRITING = "Writing the answer";
 export const STEP_CHECKING = "Checking what came back";
-export const STEP_USING = (tool) => `Using ${tool}`;
+export const STEP_USING = (tool) => (tool.startsWith("mcp__") ? "Using a tool" : `Using ${tool}`);      // a connector's tool name is not shown
 export const READING_TOOLS = ["Read", "Grep", "Glob"];
 
 // Row 1419 (slice 1, Classic only): the ticked list under the working line. Each line is a stage clark itself finished, never a step inside the model.

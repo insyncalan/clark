@@ -116,7 +116,7 @@ class Progress:
 
     def got_step(self, run, kind, tool=""):
         """Row 1745: one step the provider reported. Only a known kind and (for a tool) its name cut to MAX_TOOL_NAME are kept; a step
-        the same as the one before is not added again; at most MAX_STEPS are kept."""
+        the same as the one before is not added again; at most MAX_STEPS are kept (the newest)."""
         if kind not in STEP_KINDS or (kind == "tool" and not (isinstance(tool, str) and tool)):
             return
         name = tool[:MAX_TOOL_NAME] if kind == "tool" else ""
@@ -125,8 +125,9 @@ class Progress:
                 return
             got = self.steps.setdefault(run, [])
             one = {"kind": kind, "tool": name}
-            if len(got) < MAX_STEPS and (not got or got[-1] != one):
+            if not got or got[-1] != one:
                 got.append(one)
+                del got[:-MAX_STEPS]                 # full: the oldest goes, the newest stays
 
     def read_steps(self, run):
         with self.lock:
