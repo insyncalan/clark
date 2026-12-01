@@ -3,6 +3,7 @@ it is saved, shown again after a reload, and empty is fine. Chrome is required: 
 Run: python3 dev/run_tests.py test_essentials_alias_1876"""
 import json
 import threading
+import time
 import unittest
 
 import test_settings_head
@@ -202,7 +203,18 @@ class EssentialsAlias(test_settings_head.Head):
                 self.assertNotIn("ellipsis", look["shown"], where)
 
     def test_an_about_you_save_never_writes_back_an_older_alias(self):
-        # A: the Alias saved in Essentials stays when the name (then the email) is saved in About you afterwards
+        # A: the Alias saved in Essentials stays when the name (then the email) is saved in About you afterwards.
+        # Clark's answer to every save comes 0.4 s after the file is written, as on a slow computer (CI shard 3/10 of c3cbd2ccb): About you must not send the Alias it
+        # had before Essentials' answer reached the page. Without the wait in Personal.jsx save() the name save writes the suggestion ('Sam, SE') over 'Pat, PX'.
+        profile = self.rig.httpd.profile
+        save = profile.save
+
+        def slow_save(req):
+            answer = save(req)
+            time.sleep(0.4)
+            return answer
+        profile.save = slow_save
+        self.addCleanup(setattr, profile, "save", save)
         with chrome() as cdp:
             p = self.opened(cdp)
             p.js(TYPE % json.dumps("Pat, PX"))
