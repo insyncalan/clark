@@ -669,7 +669,11 @@ class InThePage(PageBase):
                         f.write('REOPEN 1689: the menu was closed before the second press\n')
                 p.js(f"document.querySelector({json.dumps(head)}).dispatchEvent(new MouseEvent('contextmenu', {{bubbles: true, cancelable: true}}))")
                 p.until("!!document.querySelector('.cols-menu')", "the menu opened again")
-            p.until("document.querySelector('.cols-menu [data-col-name=Due]')?.getAttribute('aria-checked') === 'true'", "the open menu drew Due ticked")      # the next press reads the menu as drawn
+            # Row 1702 (failed on macOS only, "the open menu drew Due ticked" after 99 s; NOT reproduced on Linux): that wait could not tell a menu that is shut from one that is open
+            # with Due unticked, and a menu shut by a late scroll or resize (MenuPanel closes on both) after the reopen above was never opened again. The same wait now also
+            # opens the menu again, by the same right click, on every poll that finds it shut. The assert is the same: the OPEN menu draws Due ticked.
+            p.until(f"(() => {{ if (!document.querySelector('.cols-menu')) document.querySelector({json.dumps(head)}).dispatchEvent(new MouseEvent('contextmenu', {{bubbles: true, cancelable: true}})); "
+                    "return document.querySelector('.cols-menu [data-col-name=Due]')?.getAttribute('aria-checked') === 'true'; })()", "the open menu drew Due ticked")      # the next press reads the menu as drawn
             p.js("document.querySelector('.cols-menu [data-col-name=ID]').click()")
             p.until(f"!document.querySelector('[data-id=\"{ref}\"] [data-wil-edit] .wil-table th.wil-c-id')", "ID was taken off")
 
