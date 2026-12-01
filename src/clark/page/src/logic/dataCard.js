@@ -20,6 +20,7 @@ export const DATA = {
 };
 
 export const exportCount = (n) => `Export workbook (${n})`;
+export const savedOf = (n, m) => `Saved ${n} of ${m}`;       // row 1299 AP24: the one line after a run of exports where some failed
 export const dataFor = (codes) => (codes.length === 1 ? `Data for ${codes[0]}` : `Data for ${codes.length} projects`);
 
 // Excel file layout (row 951): a read-only box that says what the exported file holds. It reads nothing and sends nothing.

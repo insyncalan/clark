@@ -3,7 +3,7 @@
 // Import opens the two-step box (ImportWorkbook.jsx) and changes the project in ONE step. The box is drawn at the page's top level (boxes.js).
 import { exportExcel } from "./ProfileMenu.jsx";
 import { useEffect, useState } from "preact/hooks";
-import { data, project, projects, projectsState, reread, settingsProjectNow, loadProjects } from "../stores/report.js";
+import { data, project, projects, projectsState, projectsInFlight, reread, settingsProjectNow, loadProjects } from "../stores/report.js";
 import { templateRequest, saveBlob } from "./publishApi.js";
 import { say } from "./menuNote.js";
 import { Icon } from "../components/Icon.jsx";
@@ -20,14 +20,22 @@ async function downloadTemplate() {
 
 // Row 1299 AP24: the Excel export covers the projects ticked in "Projects included"; the tab project is always ticked. The list shows from 2 projects.
 // NOT BUILT (needs the guarded server export): one workbook with a Project column. Until then each ticked project downloads its own workbook.
+// The note under the button ("One workbook, a Project column on every sheet") is the ticket's wording; the page still saves one workbook per ticked project.
+// A project that fails does not stop the rest; with more than one project and any failure the last message is "Saved N of M".
 async function exportTicked(codes) {
-  for (const c of codes) { await exportExcel(c); }
+  let saved = 0;
+  for (const c of codes) {
+    try { if (await exportExcel(c)) saved++; } catch (e) { /* the next project still runs; the summary below counts it */ }
+  }
+  if (codes.length > 1 && saved < codes.length) say("problem", L.savedOf(saved, codes.length));
 }
 
 export function Data() {
   const [ticked, setTicked] = useState({});
-  useEffect(() => { if (projectsState.value !== "ready") loadProjects(); }, []);
-  const all = projects.value || [], tab = settingsProjectNow();
+  useEffect(() => { if (projectsState.value !== "ready" && !projectsInFlight()) loadProjects(); }, []);
+  const tab = settingsProjectNow(), listed = projects.value || [];
+  // The tab project is always in the list and the count, even when the project list does not hold it (so "Export workbook (0)" cannot appear); a list that did not load stays the plain button.
+  const all = projectsState.value === "ready" && tab && !listed.some((p) => p.code === tab) ? [{ code: tab, name: data.value ? data.value.project.name : "" }, ...listed] : listed;
   const showList = all.length > 1 && !!data.value;
   const codes = all.map((p) => p.code).filter((c) => c === tab || ticked[c]);
   const n = codes.length;
