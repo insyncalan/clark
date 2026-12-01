@@ -167,6 +167,8 @@ class Live(unittest.TestCase):
             cdp.js(f"(() => {{ for (const [id, v] of [['ucI', {json.dumps(ref)}], ['ucT', {json.dumps(title)}]]) {{ const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', {{bubbles: true}})); }} }})()", sid)
             click(cdp, sid, "#ucF [data-place]")
             self.until(cdp, sid, "/hidden from the client/.test((document.querySelector('.toast-text') || {}).textContent || '')", "the toast said it starts hidden")
+            self.until(cdp, sid, f"location.hash.endsWith('&uc=' + {json.dumps(ref)}) && !!document.querySelector('[data-ucd]')", "row 1203 AP12: the new use case's own page opened at once")
+            cdp.js("history.back()", sid)
             self.until(cdp, sid, f"document.querySelectorAll('#usecases .ucl-row[data-uc]').length === {rows + 1}", "the new row is in the list")
             made_row = self.sql("SELECT client_visible FROM use_cases WHERE title=?", title)
             self.assertEqual(len(made_row), 1)
