@@ -149,7 +149,12 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 /* Row 1299 AP5: the menu row is padding 5px 8px with 9px corners, as the mock-up's .p (FINAL-settings-A7.html:12). */
 .set-win .set-chip { padding: 5px 8px; }
 .set-win .set-chip, .set-win .set-chip[aria-current], .set-win .set-chip[aria-current]:hover { border-radius: 9px; }      /* every row incl. the open one is 9px (ruling 23-11, mock-up A7:12 '.p{padding:5px 8px;border-radius:9px}'; '.p.on' only adds colour); wins over rules.css's 10px of the ruling of 20-11 */
-.set-win > .set-head { border: 0; box-shadow: none; background: transparent; padding: 0 0 var(--space-2); }      /* the window is the frame: the heading is not a second box in it */
+.set-win > .set-head { border: 0; box-shadow: none; background: var(--set-win); position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 3.875rem; padding: 0.875rem 1.625rem; display: flex; align-items: center; gap: 0.875rem; margin-bottom: var(--space-2); }      /* Row 1299 AP7 (mock-up A7:15 '.bar'): the window is the frame, the heading is its sticky 62px top bar (padding 14px 26px, h1 20px weight 600), not a second box in it; the lede stays in the page for readers but is not drawn (the bar has no room for it), the search sits at the right */
+.set-win > .set-head h1 { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
+.set-win > .set-head > p { display: none; }
+.set-win > .set-head .set-search { margin: 0 0 0 auto; }
+.set-win > .set-head .set-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.set-win > .set-head .set-search input { min-height: 2.125rem; }
 @media (min-width: 900px) and (max-width: 1099px) { .set-layout.set-win { grid-template-columns: 164px minmax(0, 1fr); } }
 @media (min-width: 1100px) { .set-layout.set-win { grid-template-columns: 270px minmax(0, 1fr); } }      /* the mock-up's sidebar column from 1100 up */
 /* Row 1312's 20px left gutter wins over the window's 16px left padding on screen; print has no left padding. The 164px menu column above is for 900 to 1099 only. */
@@ -649,6 +654,11 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shadow: none; }
 /* Row 1572 (Classic only; Cards keeps its look): the buttons of the slash command editor page change colour at once with the theme. The shared 120ms colour fade (edit.css) would otherwise show Cancel in the light theme's grey for a moment after the dark tokens are set (a contrast reading of 2.318 in CI, most likely, not proven). Colour only: the background, border and text colour change at once, the press movement (transform) keeps its fade; no token changes. */
 #slash-page button { transition-property: transform; }
+/* Row 1299 AP8 (Classic only; Cards keeps its own width): the Settings content column, a group and a row as the mock-up's .ct, .grp and .row (FINAL-settings-A7.html:18,20,21,30), in rem (16 pixel root): the column is 47.5rem wide with padding 0.375rem 1.625rem 2.5rem (1rem at each side at 56.25rem and below); a group (the card) has 0.75rem corners and padding 0.125rem 1rem; a row is at least 2.875rem high with its one pixel top line from the second row on (the rule between two rows). */
+.set-win .set-cards { max-width: 47.5rem; padding: 0.375rem 1.625rem 2.5rem; }
+@media (max-width: 56.25rem) { .set-win .set-cards { padding-left: 1rem; padding-right: 1rem; } }
+.set-win .set-cards .frame { border-radius: 0.75rem; padding: 0.125rem 1rem; }
+.set-win .set-cards .set-row { min-height: 2.875rem; box-sizing: border-box; }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
 .fline-tail .vicons .seg.lsw button[aria-pressed="true"]:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
 @media (max-width: 900px) { .vtabs { flex-wrap: wrap; overflow-x: visible; } }
