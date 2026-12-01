@@ -18,7 +18,7 @@ import logging
 import threading
 import time
 
-from clark import ai_codex, ai_providers, ask, ask_claude, ask_words, platform, readiness, settings
+from clark import ai_codex, ai_providers, ask, ask_claude, ask_words, fix_offered, platform, readiness, settings
 
 LOG = logging.getLogger("clark.ai_connect")
 CLAUDE, CHATGPT = ask_claude.PROVIDER, ai_codex.PROVIDER
@@ -138,6 +138,8 @@ class AiConnect:
         self.checked = {}                    # provider name -> {"seconds", "at"}: the last check that was answered, since clark started; never saved
         self.lines = {}                      # row 1626: provider name -> the 5 lines of the last check's report
         self.reports = {}                    # row 1626: provider name -> the copy text of the last check's report, since clark started; never saved
+        self.fixes = {}                      # row 1626: provider name -> the reason and the one action the last check offered (fix_offered.offer)
+        self._apply_place()
 
     def provider_of(self, model):
         return next((name for name, p in self.providers.items() if model in p.models()), None)
@@ -178,7 +180,8 @@ class AiConnect:
         picked = self.pick()
         model = picked[1] if picked is not None and picked[1] in offered else (offered[0] if offered else "")
         return {"ok": True, **tiles, "model": model, "models": models, "active": picked[0].label if picked is not None else "", "intro": CARD_INTRO, "profile_line": PROFILE_LINE if settings.profile(self.data_dir)["name"] else "", "size": SIZE_LINE.format(tokens=tokens, chars=tokens * CHARS_PER_TOKEN), "size_value": tokens, "size_default": settings.ASK_SIZE_DEFAULT,
-                "size_range": list(settings.ASK_SIZE_RANGE), "size_step": settings.ASK_SIZE_STEP, "size_help": SIZE_HELP, "message": message, "docker": platform.container_mode()}
+                "size_range": list(settings.ASK_SIZE_RANGE), "size_step": settings.ASK_SIZE_STEP, "size_help": SIZE_HELP, "message": message, "docker": platform.container_mode(),
+                "places": self._found_places(), "chosen": saved["claude_place"]}
 
     def get(self, *_ignored):
         return 200, self.view()
@@ -418,6 +421,11 @@ class AiConnect:
         lines = readiness.build(provider.label, out.get("found"), out.get("passed_over", []), out.get("sign", (False, words if code else "")), out.get("request"), not platform.container_mode())
         self.lines[name] = lines
         self.reports[name] = readiness.copy_text(lines)
+        places = tuple(getattr(getattr(provider, "command", None), "places", ()) or ())
+        lacking = getattr(getattr(provider, "command", None), "flag_lacking", None) or {}
+        flag = next((lacking[p] for p, why in out.get("passed_over", []) if why == "flags_missing" and p in lacking), "")
+        fix = fix_offered.offer(provider.label, name, code, out.get("found"), out.get("passed_over", []), places, missing_flag=flag)
+        self.fixes[name] = fix
         if code is not None:
             LOG.info("ai: %s checked, %s", name, code)
             status, body = fail(409, code, words)
@@ -439,6 +447,50 @@ class AiConnect:
             return None
         self.verify({"provider": name})
         return self.lines.get(name)
+
+    # ----- row 1626 (AP8, AP10): the optional removal of a broken shortcut, and the choice of one Claude among several -----
+    def _command(self):
+        return getattr(self.providers[CLAUDE], "command", None)
+
+    def _found_places(self):
+        """The Claudes found now, for the picker: [{"pattern", "version", "label"}]. Looks only (no command is run); more than one makes a picker."""
+        command = self._command()
+        places = getattr(command, "places", None)
+        if not places:
+            return []
+        try:
+            found = [(str(real), None) for _place, real, _code in ask_claude.candidates(places, getattr(command, "roots", None)) if real is not None]
+        except OSError:
+            return []
+        return fix_offered.listing(found)
+
+    def _apply_place(self):
+        """The chosen place pattern, read from settings at start, is tried first (it passes the same native checks as any place)."""
+        command, chosen = self._command(), settings.ai_read(self.data_dir)["claude_place"]
+        places = getattr(command, "places", None)
+        if places is not None and chosen.startswith(("/", "~/")) and ".." not in chosen:
+            command.places = (chosen, *[p for p in places if p != chosen])
+
+    def choose_place(self, body):
+        """POST /api/providers/place {provider: "claude", pattern}: only a pattern the search itself found now is accepted, and it is kept as the pattern (no version folder)."""
+        pattern = body.get("pattern") if isinstance(body, dict) else None
+        if not isinstance(pattern, str) or pattern not in [e["pattern"] for e in self._found_places()]:
+            return fail(400, "bad_request", BAD)
+        status, answer = self._save({"claude_place": pattern}, "", "claude place chosen")
+        if status == 200:
+            self._apply_place()
+        return status, answer
+
+    def remove_link(self, body):
+        """POST /api/providers/place {provider: "claude", action: "remove", place, confirm}: removes one broken shortcut among the fixed places, only after the person's click."""
+        place = body.get("place") if isinstance(body, dict) else None
+        result, words = fix_offered.remove_broken(place, getattr(self._command(), "places", ()), body.get("confirm") is True)
+        return (200, {"ok": True, "result": result, "message": words}) if result in ("removed", "asks") else fail(400, "refused", words)
+
+    def place(self, body):
+        if not isinstance(body, dict) or body.get("provider") != CLAUDE or body.get("action") not in ("choose", "remove"):
+            return fail(400, "bad_request", BAD)
+        return self.choose_place(body) if body["action"] == "choose" else self.remove_link(body)
 
     def _save(self, changes, message, what):
         try:
