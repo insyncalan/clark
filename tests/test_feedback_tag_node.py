@@ -138,7 +138,7 @@ class Words(unittest.TestCase):
         views = (PAGE_SRC / "components" / "Views.jsx").read_text(encoding="utf-8")
         groups = re.search(r"const GROUPS_CLASSIC = \[(.*?)\n\];", views, re.S).group(1)
         pages = re.findall(r'\["([\w-]+)", "([^"]+)", \[[^\]]*\]\]', groups)
-        self.assertEqual(len(pages), 11)
+        self.assertEqual(len(pages), 12)
         for slug, name in pages:
             self.assertEqual(call("FT.pageWords({view:'settings',page:'%s'})" % slug), "Settings, " + name, slug)
 
