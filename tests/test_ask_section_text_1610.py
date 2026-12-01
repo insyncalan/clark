@@ -58,7 +58,8 @@ class Read(Base):
         got = self.read([long_one])
         self.assertTrue(all(len(line) <= ask.MAX_PASSAGE for p in got.passages for line in p.text.split("\n")))
         self.assertEqual(got.cut, 1, "the cut line is counted")
-        many = [self.section(title=f"S{i}", body="<p>" + f"line {i} " * 100 + "</p>") for i in range(ask.MAX_PASSAGES + 10)]
+        # the store allows 100 sections per report, so MAX_PASSAGES + 10 sections cannot be made: 70 sections of 30 paragraphs each give far more than MAX_PASSAGES passages
+        many = [self.section(title=f"S{i}", body="".join(f"<p>line {i}.{k} " + "word " * 180 + "</p>" for k in range(30))) for i in range(70)]
         got = self.read(many)
         self.assertLessEqual(len(got.passages), ask.MAX_PASSAGES)
         self.assertGreater(got.left_out, 0, "what did not fit is counted")
