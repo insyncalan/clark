@@ -307,7 +307,8 @@ class Words(unittest.TestCase):
                 ]),
                 ('data', 'Data', [
                     "Data",               # A-S11: the Data card follows the Projects table (the prototype order)
-                    "Export workbook", "Import workbook", "Excel file layout", "Export to Word…", "Import from Word…", "Download the empty template",        # #444: Export and Import; row 831: the two Word buttons (the prototype's own words)
+                    "Export workbook (1)", "Import workbook", "Excel file layout", "Export to Word…", "Import from Word…", "Download the empty template",        # row 1299 AP24: with 2 projects the button counts the ticked ones; #444: Export and Import; row 831: the two Word buttons (the prototype's own words)
+                    "Projects included", "Data for ABC", "DEMO Demo programme", "ABC ABC The project in the tab. Always included.", "One workbook, a Project column on every sheet",      # row 1299 AP24: the projects-included list (shows from 2 projects)
                     "The workbook has a sheet each for actions, risks and issues, decisions, milestones and use cases.",      # item 454: the prototype's one sentence (the owner approved the words)
                 ]),
                 ('claude', ASK_PAGE, [
