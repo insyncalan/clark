@@ -1723,7 +1723,9 @@ def read_workbook(store, path, project, state_path=None, allow_unrecorded=False,
     plan is then `partial`: applying it does not mark the file as imported as a whole.
 
     `ticked` (row 1299 AP25/AP26): the project codes the person ticked on the Data page. A new row whose Project code cell names a ticked
-    project goes to it (an empty cell goes to `project`); an unknown or unticked name refuses the whole file, before any row is read."""
+    project goes to it (an empty cell goes to `project`); an unknown name refuses the whole file, before any row is read, and so does an
+    unticked one WHEN `ticked` is given. NOT WIRED YET: excel_route.py passes no `ticked` (the Data page keeps its tick list in the browser
+    only), so today only the unknown-name refusal is live; sending the ticked codes with the check is a follow-up row."""
     if sheets is not None:
         sheets = {t for t in sheets if t in CHOICE_ORDER or t == GANTT}      # row 926: the Gantt sheet is read when asked for (or when `sheets` is None)
     project_row = store.read("projects", ref=project)
