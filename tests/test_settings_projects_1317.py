@@ -52,7 +52,7 @@ class Settings900(t13.RealSettings):
 
     def test_settings_h1_30px_at_900(self):
         for tag, c in self.each(NAME):
-            self.assertEqual(c["h1"], ["30px", "600"], tag + ": the Settings h1 is 30px, weight 600")
+            self.assertEqual(c["h1"], ["20px", "600"], tag + ": the Settings h1 is 20px, weight 600 (row 1299 AP7: the bar's h1 is 20px at 1400 and 900; it was 30px under row 1317 AP8)")
 
     def test_th_td_same_at_900(self):
         got = {tag: c for tag, c in self.each(NAME)}

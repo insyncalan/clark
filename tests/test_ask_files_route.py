@@ -453,6 +453,8 @@ class TheFilesRules(Base):
 
     def test_a_file_that_cannot_keep_the_flag_says_not_ready_and_changes_nothing(self):
         self.sql("DELETE FROM app_settings")
+        # row 1628: a file that merely lacks row 1 gets it back on open; a file that CANNOT hold the row (writes refused) stays not ready
+        self.sql("CREATE TRIGGER no_settings_row BEFORE INSERT ON app_settings BEGIN SELECT RAISE(ABORT, 'no'); END")
         status, got = self.api("GET")
         self.assertEqual((status, got["on"], got["saved"]), (200, False, False))
         for body in ({"on": False}, {"project": "PUB", "off_here": True}, {"undo": 1}):
