@@ -3,7 +3,7 @@
 import { density, setDensity } from "../stores/density.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { appearance, setAppearance } from "../stores/appearance.js";
-import { profile, profileRead, loadProfile, setProfile, wantName } from "../stores/profile.js";
+import { profile, profileRead, loadProfile, setProfile, wantName, aliasPending, aliasSettled } from "../stores/profile.js";
 import { singleKeys, setSingleKeys } from "../stores/keyPrefs.js";
 import { announce, leave, noteTyped } from "./aboutYouToast.js";
 import { announceSwitch, leaveSwitch } from "./switchToast.js";
@@ -66,6 +66,7 @@ function AboutYou() {
   const flying = useRef(""), saveNow = useRef(null);
   const save = async (field) => {
     if (!typedIn.current[field]) return;      // nothing typed since the last save: Enter and then the blur must not send twice
+    if (aliasPending()) { await aliasSettled(); if (!typedIn.current[field]) return; }      // an Alias save (Essentials) still on its way: wait for its answer, then read what clark has (row 1876)
     if (profileRead.value) kept.current = profile.value.alias || "";      // read again now: the store may have an Alias the last draw has not yet passed on (row 1876)
     // the boxes are read as they are now (not from an earlier draw), so a box left a moment ago is never saved over another. An Alias that
     // is not the person's is the suggestion for the name now; before clark has said what Alias it has, none is sent (clark keeps its own)
