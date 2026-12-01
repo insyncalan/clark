@@ -50,7 +50,7 @@ def source(name):
 
 
 APPROVED_THEME = "There is one look, Classic, and the card says so."
-CLASSIC_PAGES = ["Profile", "Look", "Projects overview", "Backups", "Reports and pages", "Brand and publishing", "People", "ask clark", "Data",
+CLASSIC_PAGES = ["Profile", "Look", "Projects overview", "Defaults", "Backups", "Reports and pages", "Brand and publishing", "People", "ask clark", "Data",
                  "Version and updates", "Logs and diagnostics"]
 CLASSIC_GROUPS = ["You", "All projects", "Project settings", "Help and about"]
 OLD_PLACE_NAMES = ["Appearance", "Folder", "Export and import", "Claude and AI"]

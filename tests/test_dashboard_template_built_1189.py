@@ -185,5 +185,53 @@ class LegacyModuleIsTheOnlyDrawer(unittest.TestCase):
         self.assertNotIn("<Documents ", sec)
 
 
+def library_text():
+    text = (PAGE / "logic" / "templates.js").read_text(encoding="utf-8")
+    return text[text.index("export const TEMPLATES"):text.index("const missing")]      # TEMPLATES, LATER and BUILT_INS
+
+
+def in_library(t):
+    return bool(re.search(r'type: "%s"|builtIn\("%s"' % (t, t), library_text()))
+
+
+class EveryDefaultTypeHasATemplate(unittest.TestCase):
+    # Older types kept only so existing reports still open (ACCEPTS in templates.js); a new project starts with none of them.
+    KEPT_OLDER = (
+        "current",    # the old Current state text; "Header and Text" (type text) replaced it
+        "glance",     # the old At a glance; glancetemplate replaced it, LegacySection.jsx draws it
+        "docs",       # the old Supporting documents; doclinks replaced it, LegacySection.jsx draws it
+    )
+
+    def test_every_default_section_type_has_a_template(self):
+        """Row 1189 case 6. Every type in default_sections.py has a TEMPLATES or BUILT_INS entry, or is a KEPT_OLDER type. Fails if a
+        default section is added with a type no entry makes (e.g. a new {"type": "zqnew"} line in DEFAULTS), or if the entry of
+        a default type is deleted from templates.js."""
+        src = (SRC / "clark" / "default_sections.py").read_text(encoding="utf-8")
+        types = set(re.findall(r'\{"type": "([a-z0-9]+)"', src))
+        self.assertTrue({"text", "workitems", "doclinks"} <= types, types)
+        for t in sorted(types):
+            self.assertTrue(in_library(t) or t in self.KEPT_OLDER, t)
+        # The list stays honest: each kept older type is still accepted by the page
+        # (fails if a KEPT_OLDER name is dropped from ACCEPTS, which would stop old reports opening).
+        accepts = re.search(r"export const ACCEPTS = \{[^\n]*", (PAGE / "logic" / "templates.js").read_text(encoding="utf-8")).group(0)
+        for t in self.KEPT_OLDER:
+            self.assertIn('"%s"' % t, accepts, t)
+
+
+class BuiltInBranchRemovedWithItsTemplate(unittest.TestCase):
+    def test_a_built_in_branch_is_removed_only_with_its_template(self):
+        """Row 1189 case 1. For glance, usecases, milestones, docs: where Section.jsx has no branch, a library entry makes the type
+        (usecases, milestones, docs) or LegacySection.jsx draws it (glance, docs); none is left drawn by neither. Fails if a branch
+        is cut from Section.jsx while its TEMPLATES/BUILT_INS entry is deleted, or LegacySection.jsx loses its glance or docs branch."""
+        sec = jsx("Section.jsx")
+        leg = jsx("LegacySection.jsx")
+        for t in ("glance", "usecases", "milestones", "docs"):
+            if re.search(r'type === "%s"' % t, sec):
+                continue      # still drawn by its own branch
+            drawn = in_library(t) or bool(re.search(r'type === "%s"' % t, leg))
+            self.assertTrue(drawn, t + " is drawn by no branch, no template and not the legacy module")
+        self.assertTrue(in_library("usecases") and in_library("milestones"))
+
+
 if __name__ == "__main__":
     unittest.main()
