@@ -592,7 +592,7 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .ask-steps { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; list-style: none; font-size: var(--size-caption); color: var(--text-muted); }
 .ask-steps li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-steps li[data-state="done"] { color: var(--text); }
-.ask-streamnote { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; font-size: var(--size-caption); color: var(--text-muted); overflow-wrap: anywhere; }
+.ask-streamnote { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; font-size: var(--size-caption); color: var(--text-muted); overflow-wrap: break-word; }
 .ask-stage-mark { display: inline-block; min-width: 1em; }
 .ask-stage-state { font-style: italic; margin-inline-start: var(--space-2); }
 .ask-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
