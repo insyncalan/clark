@@ -34,7 +34,7 @@ OLD_GROUPS = [("Everyday", [("projects", "Projects", [("Projects", "projects-h")
 VIEWS = ROOT / "src" / "clark" / "page" / "src" / "components" / "Views.jsx"
 # Row 1299 1a: the Classic theme's four groups (Views.jsx GROUPS_CLASSIC), the menu the Classic tests (window, tabs, overview) walk; (slug, menu name, cards)
 CLASSIC_GROUPS = [("You", [("profile", "Profile", [("Essentials", "essentials-h"), ("Profile", "profile-h")]), ("appearance", "Look", [("Personal", "personal-h"), ("Theme", "theme-settings-h")])]),
-                  ("All projects", [("projects", "Projects overview", [("Projects", "projects-h")]), ("backups", "Backups", [("Backups", "safety-h")])]),
+                  ("All projects", [("projects", "Projects overview", [("Projects", "projects-h")]), ("defaults", "Defaults", [("Defaults", "defaults-one-h")]), ("backups", "Backups", [("Backups", "safety-h")])]),
                   ("Project settings", [("reports", "Reports and pages", [("Freshness", "review-days-h"), ("Gantt", "gantt-setting-h"), ("Work items board", "board-setting-h")]),
                                         ("brand", "Brand and publishing", [("Publishing", "client-folder-h"), ("Brands", "brands-h")]), ("people", "People", [("People", "people-h")]),
                                         ("claude", "ask clark", [("Asking", "ask-settings-h")]), ("data", "Data", [("Data", "data-card-h")])]),

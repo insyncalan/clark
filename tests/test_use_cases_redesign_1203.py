@@ -9,11 +9,17 @@ Chrome required (fails, never skips). 1400 and 900 px, light mode. Every check i
   AP7  the first column is the title and a plain-text id line (no box); the next steps are plain words with no dark circle.
   AP4  Group by and Sort by are icon-only buttons, 34x32, title and aria-label "Group by" / "Sort by", at the right end of the filter line.
   AP5  the Add use case button is a child of the heading row, on the h1's line at its right, not in the tab line.
+  AP8  one milestone per use case at 1400, the first one named, no "+N" count; the data keeps all of them (the title lists every name).
   AP11 the saved-view tab menu has Save as new, Rename view, Move view, Duplicate view, Delete view; Save as new adds a view like + New view.
   (AP10 is already on main: no row button, right click gives Archive and Delete; pinned by tests/test_record_delete_1148.py.)
 """
+import json
 import unittest
 
+from _demo import USER
+from _real_server import real_server
+import _testpage as testpage
+from clark import page
 from test_server import chrome
 from test_use_cases_redesign_1325 import Redesign, Base, theme, reload_to_new_page
 
@@ -185,7 +191,31 @@ class Slice:
                 self.assertTrue(p.js("document.documentElement.scrollWidth <= innerWidth"), "no sideways scroll")
 
 
-class Classic(Slice, Redesign, Base):
+MSCELL = """((id) => { const r = document.querySelector('#usecases tbody tr[data-uc="' + id + '"]'), c = r && r.querySelector('td.c-ms'), l = c && c.querySelector('.mslab');
+  return { text: c && c.textContent.trim(), title: l && l.getAttribute('title') }; })"""
+
+
+class Milestone:
+    def test_one_milestone_is_shown_and_the_data_keeps_all(self):
+        from clark import store as sm
+        with self.store.step("dashboard", USER) as st:
+            for name in ("Supplier pilot", "Supplier audit"):
+                sm.link_use_case_milestone(st, self.uc1, st.create("milestones", {"project": "ABC", "name": name, "baseline_date": "2030-07-01", "source": "demo"}))
+        self.s.close()
+        html = testpage.html()
+        if self.css:
+            html = page.layer_theme(html, self.css)
+        self.s = real_server(self.store.path, self.store.data_for, page_html=lambda: html, seam=self.seam)
+        self.addCleanup(self.s.close)
+        with chrome() as cdp:
+            p = self.open_page(cdp, 1400)
+            g = p.js(MSCELL + "(%s)" % json.dumps(self.uc1))
+            names = (g["title"] or "").split(", ")
+            self.assertGreaterEqual(len(names), 3, "the data keeps every linked milestone: the title lists all of them")
+            self.assertEqual(g["text"], names[0], "the cell shows the first milestone name only, no +N count")
+
+
+class Classic(Milestone, Slice, Redesign, Base):
     css = theme.css("prototype-2.0")
     # the inherited 1325 tests run in their own file; only this file's checks run here
     test_r1_the_page_is_one_flat_table_like_work_items = test_r1_the_look_is_the_work_items_look_measured_on_both_pages = None
