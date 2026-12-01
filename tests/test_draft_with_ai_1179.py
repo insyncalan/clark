@@ -133,18 +133,18 @@ class Pane(unittest.TestCase):
             _, sid = self.opened(cdp, 1400, "TUL-A-001")
             key = lambda: [cdp.call("Input.dispatchKeyEvent", {"type": t, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27}, sid) for t in ("keyDown", "keyUp")]
             self.click_when_there(cdp, sid, B)
-            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('#peek [data-ai-menu]')", sid)))
+            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('#peek [data-ai-menu]')", sid)), "the menu did not open after the first click")
             self.assertTrue(wait(lambda: cdp.js("document.activeElement.dataset.aiOption === 'rewrite'", sid)), "the first option has the focus")
             key()
             self.assertTrue(wait(lambda: not cdp.js("!!document.querySelector('#peek [data-ai-menu]')", sid)), "Esc closes the menu")
             self.assertTrue(wait(lambda: cdp.js(f"document.activeElement === document.querySelector({json.dumps(B)})", sid)), "focus is back on the button")
             self.click_when_there(cdp, sid, B)
-            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('#peek [data-ai-menu]')", sid)))
+            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('#peek [data-ai-menu]')", sid)), "the menu did not open after Esc and a second click")
             self.click_when_there(cdp, sid, "#peek [data-ai-option=rewrite]")
             self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('#peek .aic') && document.querySelector('#peek .aic').contains(document.activeElement)", sid)), "the focus is in the card")
             key()
             self.assertTrue(wait(lambda: not cdp.js("!!document.querySelector('#peek .aic')", sid)), "Esc closes the card")
-            self.assertTrue(wait(lambda: cdp.js(f"document.activeElement === document.querySelector({json.dumps(B)})", sid)))
+            self.assertTrue(wait(lambda: cdp.js(f"document.activeElement === document.querySelector({json.dumps(B)})", sid)), "focus did not come back to the button after Esc")
 
     def test_the_button_and_the_menu_are_drawn_in_light_and_dark_at_both_widths(self):
         for width in (1400, 900):

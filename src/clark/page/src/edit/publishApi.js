@@ -101,6 +101,7 @@ export const VERIFY_WAIT_MS = 35000;      // row 1492: the server's own deadline
 export const aiVerifySend = (provider) => changing("POST", "/api/providers/verify", { provider }, VERIFY_WAIT_MS);
 export const aiCancelSend = (provider) => call("POST", "/api/providers/cancel", { provider });
 export const aiProgressRead = () => call("GET", "/api/providers/progress");
+export const aiPlaceSend = (body) => call("POST", "/api/providers/place", { provider: "claude", ...body });      // row 1626: choose one Claude, or remove one broken shortcut (after a click)
 export const aiTestSend = () => call("POST", "/api/providers/test", {});      // row 1294: Test the connection asks each model that is on one short question; nothing is kept
 export const aiSizeSend = (size) => changing("POST", "/api/providers/size", { size });
 export const aiModelSend = (model, accept) => changing("POST", "/api/providers/model", accept ? { model, accept: true } : { model });
