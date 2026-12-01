@@ -26,6 +26,7 @@ import * as glancetemplate from "./GlanceTemplate.jsx";
 import * as gantt from "../components/GanttSection.jsx";
 import * as gantttable from "../components/GanttTableSection.jsx";
 import * as usecases from "./UseCasesTemplate.jsx";
+import * as milestones from "./MilestonesTemplate.jsx";
 
 const MODULES = { textimage, headline, figures4, figures3, gallery, table, doclinks, linkcard, raid3, raid4, workitems, callout, imagecap, quote, contacts, checklist, keydates, onedoc, reportheadline, glancetemplate };
 
@@ -39,9 +40,9 @@ export const PENDING_PARTS = Object.freeze(Object.fromEntries(PENDING_TYPES.map(
   view: PENDING_MODULES[t].View, isEmpty: PENDING_MODULES[t].isEmpty, ready: PENDING_MODULES[t].READY === true,
 })])));
 
-// Row 1189: the built-in section types that are library templates under their own store type (no new store type): Use cases. `Configure`
+// Row 1189: the built-in section types that are library templates under their own store type (no new store type): Use cases and Milestones. `Configure`
 // is the part drawn in the section's header in Edit.
-export const BUILT_IN_PARTS = Object.freeze({ usecases: Object.freeze({ view: usecases.View, isEmpty: usecases.isEmpty, ready: usecases.READY === true, Configure: usecases.Configure }) });
+export const BUILT_IN_PARTS = Object.freeze({ usecases: Object.freeze({ view: usecases.View, isEmpty: usecases.isEmpty, ready: usecases.READY === true, Configure: usecases.Configure }), milestones: Object.freeze({ view: milestones.View, isEmpty: milestones.isEmpty, ready: milestones.READY === true, Configure: milestones.Configure }) });
 
 // The parts for a section type, or null when it is not a template (text, glance, needs and the other built-in types).
 export function templateFor(type) {
