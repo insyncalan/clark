@@ -1709,7 +1709,6 @@ a.pk-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .set-cards .copy-sug .btn { flex: none; margin-top: 0; font-weight: var(--weight-medium); }
 .set-row[data-ess-backups] { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-2); }
 .set-row[data-ess-backups] .set-row-ctl { justify-content: flex-start; }
-.set-row[data-ess-alias] { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); }      /* row 1876: the Alias hint (15 px, about 280 px) shows whole in the box; the other rows keep 16rem */
 /* Settings › People (item 454): the prototype's People card (system/prototype/app.css: .pp-paste, .pp-acts, .pp-sum, table.set.ppl). */
 .pp-h { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; }
 .pp-h h2 { margin: 0; flex: 1; }
