@@ -20,7 +20,7 @@ class FilesWords(unittest.TestCase):
         accepted = {a.lstrip(".") for a in m.group(1).split(",")}
         line = re.search(r'FILES_LINE = "([^"]*)"', (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")).group(1)
         self.assertEqual(line, "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself.")
-        named = {"txt", "md", "csv", "pdf", "docx", "xlsx", "xlsm", "pptx", "png", "jpg", "jpeg"}  # the types the line and the picture words name (row 1743: the Settings line is held for Alan)
+        named = {"txt", "md", "csv", "pdf", "docx", "xlsx", "xlsm", "pptx", "png", "jpg", "jpeg"}  # the types the line and the picture words name (row 1743: the Settings line is held)
         self.assertEqual(accepted, named)
         srv = (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8")
         read = set()

@@ -82,7 +82,7 @@ def _picture_text(name, raw):
     computer has no reader, the reader cannot read the picture, or the picture holds no text."""
     read = ask_picture.reader()
     if read is None:
-        _refuse("This Mac has no text reader for a PNG or JPEG file. Nothing was sent.")      # words approved by Jarvis 28-11 02:58 (the file is named by the question it sits in)
+        _refuse("This Mac has no text reader for a PNG or JPEG file. Nothing was sent.")      # the words are ruled (row 1743, 28-11 02:58); the file is named by the question it sits in
     if len(raw) > ask_picture.MAX_PICTURE_BYTES:
         _refuse(f"{name} could not be read: it is too big. Nothing was sent.")
     try:
