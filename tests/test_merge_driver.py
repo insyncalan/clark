@@ -432,9 +432,13 @@ class MergeDriverTests(unittest.TestCase):
             self.assertTrue("mergeProbeOne" in text and "mergeProbeTwo" in text and "<<<<<<<" not in text, p)
 
     def test_the_gitattributes_entry_names_the_driver_for_both_pages(self):
-        text = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+        attrs = ROOT / ".gitattributes"
+        text = attrs.read_text(encoding="utf-8")
+        merge_lines = [ln for ln in text.splitlines() if "merge=" in ln]
+        facts = (f"ROOT={ROOT} exists={attrs.exists()} size={attrs.stat().st_size} "
+                 f"merge= lines={merge_lines!r}")
         for p in PAGES:
-            self.assertIn(f"{p} merge=clark-page", text)
+            self.assertIn(f"{p} merge=clark-page", text, facts)
 
 
 class BuildTreeOnly(unittest.TestCase):

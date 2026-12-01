@@ -140,14 +140,14 @@ class SettingsChips(unittest.TestCase):
         self.assertEqual(menu("GROUPS"), (["Everyday", "Publishing", "Look and feel", "Data and safety", "Advanced"],
                          ["Projects", "People", "Profile", "Folder", "Brand", "Theme", "Appearance", "Reports", "Backups", "Data", "Claude and AI", "Logs and diagnostics", "Version and updates"]))
         self.assertEqual(menu("GROUPS_CLASSIC"), (["You", "All projects", "Project settings", "Help and about"],
-                         ["Profile", "Look", "Projects overview", "Backups", "Reports and pages", "Brand and publishing", "People", "ask clark", "Data", "Version and updates", "Logs and diagnostics"]))
+                         ["Profile", "Look", "Projects overview", "Defaults", "Backups", "Reports and pages", "Brand and publishing", "People", "ask clark", "Data", "Version and updates", "Logs and diagnostics"]))
         self.assertIn('Update.chip = L.TITLE', code("edit", "Update.jsx"))
         self.assertIn('TITLE = "Version and updates"', code("logic", "update.js"))
         self.assertIn('<nav class="set-bar"', views)
         self.assertIn('aria-current={page[0] === slug ? "page" : undefined}', views)
         self.assertIn('NEEDS_PROJECT = ["ClientFolder", "ReviewDays", "GanttSetting"]', views)
         # the Help words still name the cards, which are the same cards; they are rewritten for the menu in a later stage of row 1024
-        self.assertIn("Settings shows one page at a time. The menu down the left lists the pages in four groups: You (Profile, Look), All projects (Projects overview, Backups), Project settings (Reports and pages, Brand and publishing, People, ask clark, Data) and Help and about (Version and updates, Logs and diagnostics).", self.TEXT)
+        self.assertIn("Settings shows one page at a time. The menu down the left lists the pages in four groups: You (Profile, Look), All projects (Projects overview, Defaults, Backups), Project settings (Reports and pages, Brand and publishing, People, ask clark, Data) and Help and about (Version and updates, Logs and diagnostics).", self.TEXT)
 
     def test_published_reports_is_no_longer_a_settings_card(self):      # row 1087: it is a page of its own, reached from the profile circle
         views = code("components", "Views.jsx")

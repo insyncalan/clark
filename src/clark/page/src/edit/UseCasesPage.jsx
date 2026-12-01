@@ -84,7 +84,7 @@ function ClassicRow({ r, stop, shown, cols }) {
     owner: <td class="c-owner" data-col="owner">{own.initials ? <span class="own"><span class="av" aria-hidden="true" title={own.text}>{own.initials}</span><span class="on">{own.text}</span></span> : own.text ? <span class="muted">{own.text}</span> : <span class="muted">{"\u2014"}</span>}</td>,
     steps: <td class="c-steps" data-col="steps"><span class={`stp ucl-steps ucsteps num${r.open ? " some" : ""}`} data-steps><StepsBadge n={r.open} /></span>
       <span class="prg" role="img" aria-label={`${r.total - r.open} of ${plural(r.total, "work item")} closed`}><i style={{ width: `${closedPct(r)}%` }}></i></span></td>,
-    ms: <td class="c-ms" data-col="ms">{r.ms.length ? <span class="mslab" title={r.ms.map((m) => m.name).join(", ")}>{r.ms[0].name}{r.ms.length > 1 ? ` +${r.ms.length - 1}` : ""}</span> : <span class="muted">{"\u2014"}</span>}</td>,
+    ms: <td class="c-ms" data-col="ms">{r.ms.length ? <span class="mslab" title={r.ms.map((m) => m.name).join(", ")}>{r.ms[0].name}</span> : <span class="muted">{"\u2014"}</span>}</td>,
     cm: <td class="c-cm" data-col="cm">{r.commitment || <span class="muted">{"\u2014"}</span>}</td>,
     rel: <td class="c-rel num" data-col="rel">{String(r.u.release || "").trim() || <span class="muted">{"\u2014"}</span>}</td>,
     dash: <td class="c-dash" data-col="dash">{r.on ? "Shown" : "Not shown"}</td>,
