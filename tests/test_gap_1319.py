@@ -18,6 +18,7 @@ RULES = ROOT / "src" / "clark" / "themes" / NAME / "rules.css"
 READ = """(() => JSON.stringify({h1: [...document.querySelectorAll('h1')].filter(e => !e.classList.contains('hdr-h1')).map(e => { const c = getComputedStyle(e); return [c.fontSize, c.lineHeight, c.marginBottom, c.fontWeight]; }),
   seg: [...document.querySelectorAll('.seg button')].map(e => { const c = getComputedStyle(e); return [e.parentElement.className, c.padding, c.minHeight, c.fontWeight, e.offsetHeight, getComputedStyle(e.parentElement).borderRadius]; })}))()"""
 H1_30 = ["30px", "36px", "4px", "600"]
+H1_SETTINGS = ["20px", "24px", "4px", "600"]   # row 1299 AP7: the Settings heading is the 20px weight-600 sticky bar heading
 H1_HEAD = ["30px", "36px", "0px", "600"]
 TEXT_SEG = ["3px 14px", "28px", "600", 28, "6px"]   # last: the segment box radius, ruled 6 on 20-11
 ICON_SEG = ["2px 8px", "32px"]
@@ -47,8 +48,8 @@ class Computed(Base):
             return json.loads(cdp.js(READ, sid))
 
     def test_settings_and_dashboard_h1(self):
-        for hash_, wait in (("#settings", "#projects"), ("#dashboard", "h1")):
-            self.assertEqual(self.read(hash_, wait)["h1"], [H1_30], hash_)
+        for hash_, wait, want in (("#settings", "#projects", H1_SETTINGS), ("#dashboard", "h1", H1_30)):
+            self.assertEqual(self.read(hash_, wait)["h1"], [want], hash_)
 
     def test_head_h1_keeps_zero_margin_and_milestones_segments(self):
         m = self.read("#milestones&p=ABC", ".frame.milestones")
