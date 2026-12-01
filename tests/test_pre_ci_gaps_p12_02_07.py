@@ -101,7 +101,7 @@ class OneRunTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(len(log), 1)
         line = json.loads(log[0])
-        self.assertEqual(sorted(line), ["base", "checks", "finished", "head", "result", "seconds", "ticket"])
+        self.assertEqual(sorted(line), ["base", "checks", "finished", "head", "result", "seconds", "size", "ticket"])
         self.assertEqual(line["checks"], {"scan": "pass", "named tests": "fail"})
         self.assertEqual((line["head"], line["base"], line["ticket"], line["result"]), ("abc123", "base123", "9001", "fail"))
         self.assertIn("PRE-CI FAIL abc123", text)
