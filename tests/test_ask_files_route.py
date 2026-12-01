@@ -3,7 +3,7 @@
 Run: python3 dev/run_tests.py test_ask_files_route
 A real server and store with a STUB provider (nothing here calls a model). Covers: a text, Markdown or CSV file is sent as a passage named by
 its file name; a file with a key or a password line is refused before anything is sent; five files at most, 10 MB each; a name that is a path,
-bytes that are not base64, a kind that cannot be read yet (PDF, Word, Excel, pictures: NEEDS RULING) and a wrong shape each say why and send
+bytes that are not base64, a kind that cannot be read, a picture read to text by a fake reader (row 1743) and a wrong shape each say why and send
 nothing; the files are not kept (no row written, no file on disk). Fictional text only.
 """
 import base64
@@ -12,7 +12,7 @@ import sqlite3
 import unittest
 from unittest import mock
 
-from clark import ask_service
+from clark import ask_picture, ask_service, platform as pl
 from test_ask_route import Base
 
 MB = 1024 * 1024
@@ -85,16 +85,56 @@ class Files(Base):
             self.assertEqual(status, 400, bad)
         self.assertEqual(self.sent(), [])
 
-    def test_a_kind_that_cannot_be_read_yet_says_so(self):          # row 1415: PDF, Word, Excel and PowerPoint are read; a picture waits for the Pictures switch
-        for name in ("a.png", "a.jpg"):
-            status, got = self.question(files=[f(name, b"x")])
-            self.assertEqual(status, 400, name)
-            self.assertIn("cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel or PowerPoint file.", got["message"], name)
-        for name in ("a.pdf", "a.docx", "a.xlsx", "a.xlsm", "a.pptx"):          # a kind that is read but is not a real file of its kind
+    def test_a_kind_that_cannot_be_read_yet_says_so(self):          # row 1415: PDF, Word, Excel and PowerPoint are read; row 1743: so are pictures
+        for name in ("a.pdf", "a.docx", "a.xlsx", "a.xlsm", "a.pptx"):
             status, got = self.question(files=[f(name, b"x")])
             self.assertEqual(status, 400, name)
             self.assertIn("could not be read:", got["message"], name)
             self.assertIn("Nothing was sent", got["message"], name)
+        self.assertEqual(self.sent(), [])
+
+    def with_reader(self, fn, on=pl.MAC):
+        for p in (mock.patch.object(ask_picture.platform, "system", return_value=on), mock.patch.object(ask_picture, "_READER", fn)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_pictures_are_read_to_text_and_sent_as_text(self):
+        seen = []
+        self.with_reader(lambda raw: (seen.append(raw), "ZQ-PIC-TEXT the vendor moved to March")[1])
+        status, got = self.question(files=[f("shot.png", raw=b"\x89PNG-bytes-ZQ"), f("Photo.JPG", raw=b"\xff\xd8jpg-bytes-ZQ"), f("b.jpeg", raw=b"jpeg-ZQ")])
+        self.assertEqual(status, 200, got)
+        self.assertEqual(seen, [b"\x89PNG-bytes-ZQ", b"\xff\xd8jpg-bytes-ZQ", b"jpeg-ZQ"])
+        (text,) = self.sent()
+        self.assertIn("ZQ-PIC-TEXT the vendor moved to March", text)
+        self.assertIn("shot.png", text)
+        self.assertNotIn("bytes-ZQ", text)
+        self.assertNotIn("iVBOR", text)
+
+    def test_a_picture_with_a_password_in_its_text_refuses_the_question(self):
+        self.with_reader(lambda raw: "login page\npass" + "word: Hunter2xyz99!")
+        status, got = self.question(files=[f("ok.txt", b"fine"), f("shot.png", raw=b"png")])
+        self.assertEqual(status, 400, got)
+        self.assertIn("shot.png looks like it holds a password or a key. Nothing was sent.", got["message"])
+        self.assertNotIn("Hunter2", got["message"])
+        self.assertEqual(self.sent(), [])
+
+    def test_a_picture_clark_cannot_read_is_named_in_a_sentence_not_dropped(self):
+        self.with_reader(None)
+        status, got = self.question(files=[f("shot.png", raw=b"png")])
+        self.assertEqual((status, got["message"]), (400, "This Mac has no text reader for a PNG or JPEG file. Nothing was sent."))
+        self.with_reader(None, on="linux")
+        status, got = self.question(files=[f("shot.jpg", raw=b"jpg")])
+        self.assertEqual((status, got["message"]), (400, "This Mac has no text reader for a PNG or JPEG file. Nothing was sent."))
+
+        def broken(raw):
+            raise ask_picture.PictureUnreadable("damaged")
+        self.with_reader(broken)
+        status, got = self.question(files=[f("bad.png", raw=b"png")])
+        self.assertEqual(status, 400, got)
+        self.assertEqual(got["message"], "bad.png could not be read: clark cannot read this picture. Nothing was sent.")
+        self.with_reader(lambda raw: "  \n")
+        status, got = self.question(files=[f("blank.jpeg", raw=b"jpg")])
+        self.assertEqual(got["message"], "blank.jpeg could not be read: it has no text in it. Nothing was sent.")
         self.assertEqual(self.sent(), [])
 
     def test_an_empty_list_is_the_same_as_none(self):
@@ -130,7 +170,7 @@ class Files(Base):
         for name in ("a.exe", "noextension", "a.txt.exe", "a.txtx", "a.md.exe"):
             status, got = self.question(files=[f(name, b"x")])
             self.assertEqual(status, 400, name)
-            self.assertIn("cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel or PowerPoint file.", got["message"], name)
+            self.assertIn("cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel, PowerPoint, PNG or JPEG file.", got["message"], name)
         self.assertEqual(self.sent(), [])
 
     def test_the_kind_is_judged_in_any_letter_case(self):
