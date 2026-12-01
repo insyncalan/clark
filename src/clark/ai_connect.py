@@ -18,13 +18,14 @@ import logging
 import threading
 import time
 
-from clark import ai_codex, ai_providers, ask, ask_claude, ask_words, platform, readiness, settings
+from clark import ai_codex, ai_providers, ask, ask_claude, ask_words, fix_offered, platform, readiness, ready_splash, settings
 
 LOG = logging.getLogger("clark.ai_connect")
 CLAUDE, CHATGPT = ask_claude.PROVIDER, ai_codex.PROVIDER
 RECOMMENDED = {CLAUDE: "sonnet", CHATGPT: ai_codex.RECOMMENDED}     # the owner, 04-11-2026: the default for Claude is always Sonnet; ChatGPT's is the one that compares with it
 SMALLER = ("haiku", *ai_codex.SMALLER)              # ask first; the others are simply offered
 LABELS = {**{m: f"Claude {ask_claude.MODEL_NAMES[m]}" for m in ask_claude.MODELS}, **ai_codex.MODEL_NAMES}
+SPLASH_AT = ("first_start", "start", "upgrade", "stopped_working")     # row 1626: the runs the splash covers the window for (Check again, doctor and the Docker script have their own screen)
 RUNS_AT = ("first_start", "start", "upgrade", "check_again", "stopped_working", "doctor", "docker_diagnose")     # row 1626: where the readiness check runs; not on the published page, not in a quick-look window, not while asking is off
 OFF_WORDS = "Nothing is connected in Settings. Connect Claude or ChatGPT there to use this."
 CARD_INTRO = ("Connect Claude or ChatGPT for ask clark: the passages it sends leave this computer, go to the one you choose and count against that plan. "
@@ -52,7 +53,7 @@ V_NOT_SIGNED_IN = {CLAUDE: "Claude is not signed in. Open Terminal, type claude,
 V_WRONG_KIND = "{label} is signed in in a way clark can't use. Sign in with your {label} subscription, then press Check again."
 V_EXPIRED = "Your {label} sign-in has run out. Sign in again in Terminal, then press Check again."
 V_NO_NETWORK = "{label} could not be reached. Check your internet connection, then press Check again."
-V_TOO_SLOW = "{label} did not answer within 30 seconds. Press Check again."
+V_TOO_SLOW = "{label} did not answer in 30 seconds. Press Check again."      # row 1626, ruled 30-11 23:30: the mock-up wording replaces "within 30 seconds"
 V_CANCELLED = "Cancelled. {label} is not connected."
 V_CHECK_SLOW = "The check took too long. Press Check again."
 V_BUSY = ask_claude.BUSY                  # AP12: busy is told as busy, with the words the Ask panel already uses
@@ -138,6 +139,8 @@ class AiConnect:
         self.checked = {}                    # provider name -> {"seconds", "at"}: the last check that was answered, since clark started; never saved
         self.lines = {}                      # row 1626: provider name -> the 5 lines of the last check's report
         self.reports = {}                    # row 1626: provider name -> the copy text of the last check's report, since clark started; never saved
+        self.splash = ready_splash.Splash()  # row 1626: what the splash shows while a start run goes on, and the one card a failure leaves
+        self._apply_place()
 
     def provider_of(self, model):
         return next((name for name, p in self.providers.items() if model in p.models()), None)
@@ -178,7 +181,8 @@ class AiConnect:
         picked = self.pick()
         model = picked[1] if picked is not None and picked[1] in offered else (offered[0] if offered else "")
         return {"ok": True, **tiles, "model": model, "models": models, "active": picked[0].label if picked is not None else "", "intro": CARD_INTRO, "profile_line": PROFILE_LINE if settings.profile(self.data_dir)["name"] else "", "size": SIZE_LINE.format(tokens=tokens, chars=tokens * CHARS_PER_TOKEN), "size_value": tokens, "size_default": settings.ASK_SIZE_DEFAULT,
-                "size_range": list(settings.ASK_SIZE_RANGE), "size_step": settings.ASK_SIZE_STEP, "size_help": SIZE_HELP, "message": message, "docker": platform.container_mode()}
+                "size_range": list(settings.ASK_SIZE_RANGE), "size_step": settings.ASK_SIZE_STEP, "size_help": SIZE_HELP, "message": message, "docker": platform.container_mode(),
+                "places": self._found_places(), "chosen": saved["claude_place"]}
 
     def get(self, *_ignored):
         return 200, self.view()
@@ -338,6 +342,7 @@ class AiConnect:
     def step(self, name, step):
         with self.guard:
             self.steps[name] = step
+        self.splash.step(step)
 
     def check(self, name, provider, event, out):
         """The work of one check, in its own thread so the whole Connect has one deadline: the command, the sign-in, then ONE small request. Fills `out`."""
@@ -350,6 +355,7 @@ class AiConnect:
                 out["fail"] = self.reason(name, provider, {"why": _why})
                 return
             out["found"] = str(path)
+            self.splash.step("safe")                      # row 1626: the search checks the place, owner, version and flags in one go; the splash shows it as its own step
         else:
             out["found"] = provider.label                 # a provider with no command to find (a fake): nothing to name
         if event.is_set() or out.get("abandoned"):
@@ -418,6 +424,11 @@ class AiConnect:
         lines = readiness.build(provider.label, out.get("found"), out.get("passed_over", []), out.get("sign", (False, words if code else "")), out.get("request"), not platform.container_mode())
         self.lines[name] = lines
         self.reports[name] = readiness.copy_text(lines)
+        places = tuple(getattr(getattr(provider, "command", None), "places", ()) or ())
+        lacking = getattr(getattr(provider, "command", None), "flag_lacking", None) or {}
+        flag = next((lacking[p] for p, why in out.get("passed_over", []) if why == "flags_missing" and p in lacking), "")
+        fix = fix_offered.offer(provider.label, name, code, out.get("found"), out.get("passed_over", []), places, missing_flag=flag)
+        self.splash.result(name, provider.label, code, words if code else "", out.get("found"), self.reports[name], fix)
         if code is not None:
             LOG.info("ai: %s checked, %s", name, code)
             status, body = fail(409, code, words)
@@ -437,8 +448,61 @@ class AiConnect:
         name = next((n for n, p in self.providers.items() if picked is not None and p is picked[0]), None)
         if name is None:
             return None
-        self.verify({"provider": name})
+        if where in SPLASH_AT:
+            self.splash.begin(self.providers[name].label)
+        try:
+            self.verify({"provider": name})
+        finally:
+            self.splash.finish(False)                     # a run that ended without an answer (busy, an error) is over; a finished one is left as it is
         return self.lines.get(name)
+
+    def ready(self, *_ignored):
+        """GET /api/providers/ready (row 1626): what the splash and the failure card show now (ready_splash.Splash.view). Reads memory only; never waits for a check."""
+        return 200, {"ok": True, **self.splash.view(), "places": self._found_places(), "chosen": settings.ai_read(self.data_dir)["claude_place"]}
+
+    # ----- row 1626 (AP8, AP10): the optional removal of a broken shortcut, and the choice of one Claude among several -----
+    def _command(self):
+        return getattr(self.providers[CLAUDE], "command", None)
+
+    def _found_places(self):
+        """The Claudes found now, for the picker: [{"pattern", "version", "label"}]. Looks only (no command is run); more than one makes a picker."""
+        command = self._command()
+        places = getattr(command, "places", None)
+        if not places:
+            return []
+        try:
+            found = [(str(real), None) for _place, real, _code in ask_claude.candidates(places, getattr(command, "roots", None)) if real is not None]
+        except OSError:
+            return []
+        return fix_offered.listing(found)
+
+    def _apply_place(self):
+        """The chosen place pattern, read from settings at start, is tried first (it passes the same native checks as any place)."""
+        command, chosen = self._command(), settings.ai_read(self.data_dir)["claude_place"]
+        places = getattr(command, "places", None)
+        if places is not None and chosen.startswith(("/", "~/")) and ".." not in chosen:
+            command.places = (chosen, *[p for p in places if p != chosen])
+
+    def choose_place(self, body):
+        """POST /api/providers/place {provider: "claude", pattern}: only a pattern the search itself found now is accepted, and it is kept as the pattern (no version folder)."""
+        pattern = body.get("pattern") if isinstance(body, dict) else None
+        if not isinstance(pattern, str) or pattern not in [e["pattern"] for e in self._found_places()]:
+            return fail(400, "bad_request", BAD)
+        status, answer = self._save({"claude_place": pattern}, "", "claude place chosen")
+        if status == 200:
+            self._apply_place()
+        return status, answer
+
+    def remove_link(self, body):
+        """POST /api/providers/place {provider: "claude", action: "remove", place, confirm}: removes one broken shortcut among the fixed places, only after the person's click."""
+        place = body.get("place") if isinstance(body, dict) else None
+        result, words = fix_offered.remove_broken(place, getattr(self._command(), "places", ()), body.get("confirm") is True)
+        return (200, {"ok": True, "result": result, "message": words}) if result in ("removed", "asks") else fail(400, "refused", words)
+
+    def place(self, body):
+        if not isinstance(body, dict) or body.get("provider") != CLAUDE or body.get("action") not in ("choose", "remove"):
+            return fail(400, "bad_request", BAD)
+        return self.choose_place(body) if body["action"] == "choose" else self.remove_link(body)
 
     def _save(self, changes, message, what):
         try:
