@@ -181,7 +181,8 @@ class AiConnect:
         picked = self.pick()
         model = picked[1] if picked is not None and picked[1] in offered else (offered[0] if offered else "")
         return {"ok": True, **tiles, "model": model, "models": models, "active": picked[0].label if picked is not None else "", "intro": CARD_INTRO, "profile_line": PROFILE_LINE if settings.profile(self.data_dir)["name"] else "", "size": SIZE_LINE.format(tokens=tokens, chars=tokens * CHARS_PER_TOKEN), "size_value": tokens, "size_default": settings.ASK_SIZE_DEFAULT,
-                "size_range": list(settings.ASK_SIZE_RANGE), "size_step": settings.ASK_SIZE_STEP, "size_help": SIZE_HELP, "message": message, "docker": platform.container_mode()}
+                "size_range": list(settings.ASK_SIZE_RANGE), "size_step": settings.ASK_SIZE_STEP, "size_help": SIZE_HELP, "message": message, "docker": platform.container_mode(),
+                "places": self._found_places(), "chosen": saved["claude_place"]}
 
     def get(self, *_ignored):
         return 200, self.view()

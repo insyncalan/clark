@@ -88,7 +88,7 @@ class Picker(unittest.TestCase):
         self.assertIsNotNone(got, f"{sel} is on the page")
         return got
 
-    def open(self, cdp, mode, computer, width):
+    def open_settings(self, cdp, mode, computer, width):
         sid = navigate(cdp, self.s.port, "")
         cdp.call("Page.enable", {}, sid)
         cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": "try { localStorage.setItem('clark.appearance', %r); } catch (e) {}" % mode}, sid)
@@ -110,7 +110,7 @@ class Picker(unittest.TestCase):
                     listed = connect._found_places()
                     self.assertEqual(len(listed), 2, "the search found two Claudes")
                     settings.ai_write(self.data, {"claude_place": ""})
-                    js = self.open(cdp, mode, computer, width)
+                    js = self.open_settings(cdp, mode, computer, width)
                     self.assertEqual(js("document.querySelectorAll('[data-ready-picker]').length"), 1)
                     box = js("(() => { const r = document.querySelector('[data-ready-picker]').getBoundingClientRect(); return [r.left, r.right, r.width, r.height]; })()")
                     self.assertGreater(box[2] * box[3], 0, "the picker is visible")
