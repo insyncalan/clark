@@ -19,6 +19,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 MESSAGE = ("These clark files are not all from the same version, so clark will not start. "
            "Move the clark folder aside (rename it) and unzip the download again.")
@@ -56,7 +57,7 @@ def _same(path, entry):
     return h.hexdigest() == digest
 
 
-_ANSWERS = {}
+_ANSWERS: dict[str, Any] = {}
 
 
 def mixed(code_root=None):

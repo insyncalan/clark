@@ -17,7 +17,7 @@ from test_server import chrome
 from test_templates import OPEN
 
 NAME = "prototype-2.0"
-RULES = (SRC / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8")
+RULES = ((SRC / "clark" / "themes" / NAME / "rules.css").read_text(encoding="utf-8") + (SRC / "clark" / "themes" / NAME / "rules-1b.css").read_text(encoding="utf-8"))
 SHELL = (SRC / "clark" / "page" / "shell.css").read_text(encoding="utf-8")
 SK = "document.querySelector('[data-template=callout] .ad-sk')"
 PROBE = f"""(() => {{ const k = {SK}, cs = getComputedStyle(k), kids = [...k.children].map((i) => getComputedStyle(i));

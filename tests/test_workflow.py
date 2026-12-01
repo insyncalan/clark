@@ -350,13 +350,13 @@ class Workflow(unittest.TestCase):
 
     def test_macos_smoke_is_required_and_the_full_suite_runs_only_nightly_or_by_hand(self):
         """The plan, run for real: there is no push trigger (P7), so no push case; a pull request into a release line gets the smoke set and no shards; the nightly gets the shards, advisory, and no smoke;
-        a hand-started run with macos=true on a release branch gets the shards (required) in place of the smoke set; an ordinary branch gets neither."""
+        a hand-started run with macos=true on a release branch gets the shards (advisory since P12-18: a red shard shows, never blocks) in place of the smoke set; an ordinary branch gets neither."""
         cases = (
             (dict(EVENT="schedule", BRANCH="main"), "1", "", "1"),
             (dict(EVENT="pull_request", BRANCH="x", BASE_REF="release-1.3.11"), "", "1", ""),
             (dict(EVENT="workflow_dispatch", BRANCH="release-1.3.11"), "", "1", ""),
-            (dict(EVENT="workflow_dispatch", BRANCH="release-1.3.11", MACOS_INPUT="true"), "1", "", ""),
-            (dict(EVENT="workflow_dispatch", BRANCH="team-x", MACOS_INPUT="true"), "1", "", ""),
+            (dict(EVENT="workflow_dispatch", BRANCH="release-1.3.11", MACOS_INPUT="true"), "1", "", "1"),
+            (dict(EVENT="workflow_dispatch", BRANCH="team-x", MACOS_INPUT="true"), "1", "", "1"),
             (dict(EVENT="workflow_dispatch", BRANCH="team-x"), "", "", ""),
             (dict(EVENT="merge_group", BRANCH="main"), "", "", ""),
         )
@@ -381,7 +381,7 @@ class Workflow(unittest.TestCase):
                       "  test_layout  ", "test_layout.LayoutTest.test_x", "--quick test_layout --max-fail 3", "-j 1 test_layout"):
             out = self.plan_outputs(FILES_INPUT=files, **hand)
             self.assertEqual(self.mac_matrix(FILES_INPUT=files, **hand), [{"shard": 1, "shards": 1}], files)
-            self.assertEqual(out.get("macos"), "1", files)      # still wanted, so still required by the gate
+            self.assertEqual(out.get("macos"), "1", files)      # still wanted (the job runs); advisory since P12-18, see the test below
         # the whole suite, by hand and in the nightly, keeps the full list
         self.assertEqual(self.mac_matrix(**hand), self.NINE)
         self.assertEqual(self.mac_matrix(EVENT="schedule", BRANCH="main"), self.NINE)
@@ -459,23 +459,62 @@ class Workflow(unittest.TestCase):
                 "WANT_SMOKE": "1", "ADVISORY": "", "CUT": "", "WANT_PY39": "1", "WANT_MACOS": "", "EVENT": "workflow_dispatch"}
         ran = "success" if env.get("EVENT") == "pull_request" else "skipped"      # the named tests and the 3.9 compile check run on a pull request only
         base.update({"NAMED": ran, "COMPILE39": ran})
+        base["MANIFEST"] = "success" if env.get("EVENT") in ("pull_request", "merge_group") else "skipped"      # the core manifest check runs on a pull request and in the merge queue
         base.update(env)
         return subprocess.run(["bash", "-e", "-c", script], env=base, capture_output=True, text=True, timeout=60).returncode == 0      # -e: as GitHub runs a step
 
+    def test_a_failed_core_manifest_check_fails_the_gate_on_a_pull_request_but_a_skipped_one_elsewhere_passes(self):
+        """The core manifest check runs on a pull request and in the merge queue: there it must be success, and where it does not run it is skipped."""
+        self.assertTrue(self.gate_passes(EVENT="pull_request"))
+        for result in ("failure", "cancelled", "skipped"):
+            self.assertFalse(self.gate_passes(EVENT="pull_request", MANIFEST=result), f"pull request, manifest {result}")
+        self.assertTrue(self.gate_passes(EVENT="workflow_dispatch", MANIFEST="skipped"))      # not run outside a pull request and the queue: still green
+        self.assertFalse(self.gate_passes(EVENT="workflow_dispatch", MANIFEST="failure"))
+
     def test_a_cut_runs_the_mac_smoke_set_and_reports_it_but_a_red_smoke_never_stops_it(self):
         """the owner, 26-11 (row 1602, question 74): 'the smoke set runs on every cut and is reported, but never stops it'. A cut-v* branch gets the smoke set
-        (and no full macOS shards) and the plan marks it as a cut; the gate then ignores the smoke result. A release-* branch is unchanged: the smoke is required."""
+        (and no full macOS shards) and the plan marks it as a cut; the gate then ignores the smoke result. A release-* branch (and a pull request into one) now does the same since P12-18 (G1): the smoke set runs and is reported, never required."""
         cut = self.plan_outputs(EVENT="workflow_dispatch", BRANCH="cut-v1.3.13")
         self.assertEqual((cut.get("smoke"), cut.get("cut"), cut.get("macos", "")), ("1", "1", ""))
         rel = self.plan_outputs(EVENT="workflow_dispatch", BRANCH="release-1.3.11")
-        self.assertEqual((rel.get("smoke"), rel.get("cut", ""), rel.get("macos", "")), ("1", "", ""))
+        self.assertEqual((rel.get("smoke"), rel.get("cut", ""), rel.get("macos", "")), ("1", "1", ""))
+        relpr = self.plan_outputs(EVENT="pull_request", BRANCH="team-x", BASE_REF="release-1.3.11")
+        self.assertEqual((relpr.get("smoke"), relpr.get("cut", ""), relpr.get("macos", "")), ("1", "1", ""))
+        plain = self.plan_outputs(EVENT="pull_request", BRANCH="team-x", BASE_REF="main")
+        self.assertEqual(plain.get("cut", ""), "")      # G1 touches a release line only
         self.assertEqual(self.plan_outputs(EVENT="push", BRANCH="main").get("cut", ""), "")
         for result in ("failure", "cancelled", "success", "skipped"):      # a cut: whatever the smoke did, the gate stays green
             self.assertTrue(self.gate_passes(CUT="1", SMOKE=result), f"cut, smoke {result}")
         self.assertFalse(self.gate_passes(CUT="1", TESTS="failure"))      # the Ubuntu tests still stop a cut
-        self.assertTrue(self.gate_passes(SMOKE="success"))                # a release line or a push to main: the smoke is still required
+        # a release line (P12-18, G1: the plan sets CUT=1 there): a red smoke leaves the gate green, an Ubuntu failure still fails it
+        for result in ("failure", "cancelled", "success", "skipped"):
+            self.assertTrue(self.gate_passes(CUT=rel.get("cut", ""), SMOKE=result), f"release line, smoke {result}")
+        self.assertFalse(self.gate_passes(CUT=rel.get("cut", ""), SMOKE="failure", TESTS="failure"))
+        self.assertFalse(self.gate_passes(CUT=rel.get("cut", ""), TESTS="cancelled"))
+        # a line with no CUT (an ordinary pull request wanting the smoke, a push) still requires it
+        self.assertTrue(self.gate_passes(SMOKE="success"))
         for result in ("failure", "cancelled", "skipped"):
-            self.assertFalse(self.gate_passes(SMOKE=result), f"release line, smoke {result}")
+            self.assertFalse(self.gate_passes(SMOKE=result), f"no CUT, smoke {result}")
+        # a pull request with the full-ci label (not a release line) plans no CUT, so its smoke is still required
+        fullci = self.plan_outputs(EVENT="pull_request", BRANCH="team-x", BASE_REF="main", LABELS="full-ci")
+        self.assertEqual((fullci.get("smoke"), fullci.get("cut", "")), ("1", ""))
+        self.assertFalse(self.gate_passes(CUT=fullci.get("cut", ""), SMOKE="failure"))
+
+    def test_a_hand_started_macos_run_is_advisory_a_red_mac_shard_never_blocks(self):
+        """P12-18, G2 (the owner, 23-11 and 26-11: 'a macOS failure never blocks'): a hand-started run with macos=true still runs the full Mac shards,
+        but the plan marks it advisory, so the macos job is continue-on-error and the gate does not check the shards; an Ubuntu failure still fails it."""
+        for branch in ("team-x", "release-1.3.11", "main"):
+            out = self.plan_outputs(EVENT="workflow_dispatch", BRANCH=branch, MACOS_INPUT="true")
+            self.assertEqual((out.get("macos"), out.get("advisory")), ("1", "1"), branch)
+        for env in (dict(EVENT="workflow_dispatch", BRANCH="team-x"), dict(EVENT="workflow_dispatch", BRANCH="team-x", MACOS_INPUT="false"),
+                    dict(EVENT="pull_request", BRANCH="team-x", BASE_REF="main"), dict(EVENT="merge_group", BRANCH="main")):
+            self.assertEqual(self.plan_outputs(**env).get("advisory", ""), "", env)      # no macos=true: not advisory (and not asked for)
+        self.assertIn("continue-on-error: ${{ needs.plan.outputs.advisory == '1' }}", self.jobs["macos"])
+        adv = self.plan_outputs(EVENT="workflow_dispatch", BRANCH="team-x", MACOS_INPUT="true")["advisory"]
+        for result in ("failure", "cancelled", "success"):
+            self.assertTrue(self.gate_passes(WANT_MACOS="1", ADVISORY=adv, MACOS=result, SMOKE="skipped", WANT_SMOKE=""), f"hand macos, shard {result}")
+        self.assertFalse(self.gate_passes(WANT_MACOS="1", ADVISORY=adv, MACOS="failure", SMOKE="skipped", WANT_SMOKE="", TESTS="failure"))
+        self.assertFalse(self.gate_passes(WANT_MACOS="1", ADVISORY=adv, MACOS="success", SMOKE="skipped", WANT_SMOKE="", PY39="failure"))
 
     def test_a_pull_request_runs_its_named_tests_the_affected_tests_and_the_3_9_compile_check(self):
         """Bifrost 2.0, P12, box 4: a pull request push runs only the named tests (the test files it adds or changes, a fast job of its own) and
@@ -552,7 +591,7 @@ class Workflow(unittest.TestCase):
 
     def test_a_pull_request_never_requires_the_macos_shards(self):
         """The owner, 22-11 17:58: the macOS shards stop being required on pull requests (the Mac smoke set is their Mac check). the owner, 24-11 (row 1602): a push to main
-        gets the smoke set too, and the nightly's full macOS suite is advisory, so the shards are required only for a hand-started run with macos=true."""
+        gets the smoke set too, and the nightly's full macOS suite is advisory, so no event requires the shards (P12-18: a hand-started run with macos=true runs them as advisory)."""
         plan = self.jobs["plan"]
         pr_part = plan[plan.index('case ",$LABELS," in'):plan.index('PY39=""')]
         self.assertNotIn("MACOS=1", pr_part)          # no pull-request path asks for the macOS shards
@@ -567,10 +606,12 @@ class Workflow(unittest.TestCase):
         self.assertIn("BASE_REF: ${{ github.base_ref }}", plan)
         self.assertRegex(plan, r'case "\$BASE_REF" in\s+release-\*\|v\*-release\*\) FULL=1; REL=1 ;;')
 
-    def test_the_macos_job_runs_two_files_at_a_time(self):
-        """Three Chrome tests at once on the 3-vCPU, 7 GB macOS runner starve each other: that was the flake."""
+    def test_the_macos_job_runs_one_file_at_a_time(self):
+        """Row 1625: three Chrome tests at once on the 3-vCPU, 7 GB macOS runner starved each other (the flake), and two at once still stalled
+        at the first call of a fresh page under load (runs 46344669381, 45936741199, 45775919525: proc.poll None, 15-minute load 14 to 39)."""
         mac = self.jobs["macos"]
-        self.assertIn("JOBS: 2", mac)
+        self.assertIn("JOBS: 1", mac)
+        self.assertNotIn("JOBS: 2", mac)
         self.assertNotIn("JOBS: 3", mac)
         self.assertIn('python3 dev/run_tests.py -j "$JOBS" --shard "$SHARD/$SHARDS" --max-fail 8 $FILES', mac)
 
@@ -610,6 +651,24 @@ class Workflow(unittest.TestCase):
                 self.assertRegex(ln.strip(), r"^(if:|[A-Z_]+:|run-name:|group:|cancel-in-progress:)", ln)
 
 
+class Upgrade(unittest.TestCase):
+    """Row 1535 step 4, AP2: the upgrade test runs for every release."""
+
+    def test_the_release_gate_runs_the_upgrade_test(self):
+        text = code(WORKFLOW.read_text(encoding="utf-8"))
+        # a release branch, and a pull request into one, is the full run, never the affected-tests-only run
+        self.assertEqual(len(re.findall(r"release-\*\|v\*-release\*\) FULL=1; REL=1", text)), 2)
+        self.assertIn('if [ "$EVENT" = "pull_request" ] && [ -z "$FULL" ]; then SCOPE="--changed origin/$BASE"; fi', text)
+        self.assertNotIn("--quick", [ln for ln in text.splitlines() if 'run_tests.py -j "$JOBS" $SCOPE --shard' in ln][0])
+        # the test file is one the suite runs: it exists, holds the test, and is not on the quarantine list the release run leaves out
+        test = ROOT / "tests" / "test_preferences_upgrade_1535.py"
+        self.assertIn("def test_every_preference_survives_each_path(self)", test.read_text(encoding="utf-8"))
+        quarantine = (ROOT / "dev" / "tools" / "quarantine.txt").read_text(encoding="utf-8").splitlines() if (ROOT / "dev" / "tools" / "quarantine.txt").exists() else []
+        self.assertNotIn(test.name, [ln.split("#")[0].strip() for ln in quarantine])
+        # and the gate document says so in step 3a, the line the release follows
+        self.assertIn("python3 dev/run_tests.py test_preferences_upgrade_1535", (ROOT / "dev" / "RELEASING.md").read_text(encoding="utf-8"))
+
+
 class WideByTestFiles(unittest.TestCase):
     """A pull request that changes 8 or more tests/test_*.py files runs six Ubuntu shards, not three (PR 1339 timed out three times at
     30 minutes on three). The plan step's own lines are run in bash on a made-up file list."""
@@ -636,6 +695,38 @@ class WideByTestFiles(unittest.TestCase):
         self.assertEqual(self._wide("src/clark/server.py"), "WIDE= FULL=1")
         mixed = "\n".join(f"tests/helper{i}.py" for i in range(9))      # not test_*.py
         self.assertEqual(self._wide(mixed), "WIDE= FULL=")
+
+
+class Manifest(unittest.TestCase):
+    """row 1771: `core_select.py --check` runs before merge, so a pull request that drifts tests/core_manifest.txt is red on the pull request.
+    Read from the workflow text; nothing is run."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = code(WORKFLOW.read_text(encoding="utf-8"))
+        cls.jobs = jobs(cls.text)
+        cls.name, cls.job = next(((n, b) for n, b in cls.jobs.items() if "core_select.py --check" in b), ("", ""))
+
+    def test_tests_yml_runs_core_select_check(self):
+        self.assertTrue(self.job, "no job runs core_select.py --check")
+        self.assertEqual(re.findall(r"^\s+run: (.*)$", self.job, re.M), ["python3 dev/tools/core_select.py --check"])
+
+    def test_the_check_step_runs_on_pull_requests(self):
+        self.assertIn("github.event_name == 'pull_request'", re.search(r"^    if: (.*)$", self.job, re.M).group(1))
+        needs = re.search(r"needs: \[([^\]]*)\]", self.jobs["passed"]).group(1)
+        self.assertIn(self.name, [n.strip() for n in needs.split(",")])      # the gate that decides a pull request's result waits for it
+        self.assertIn(f"needs.{self.name}.result", self.jobs["passed"])
+
+    def test_the_check_job_has_the_full_history(self):
+        self.assertIn("fetch-depth: 0", self.job)      # --check reads git log and git blame
+
+    def test_the_check_step_cannot_be_skipped_or_ignored(self):
+        self.assertNotIn("continue-on-error", self.job)
+        self.assertNotIn("|| true", self.job)
+        self.assertNotIn("|| :", self.job)
+        self.assertEqual(re.findall(r"^[ \t]+if: ", self.job, re.M), ["    if: "])      # only the job's own event condition, no step-level `if:`
+        self.assertIn("github.event_name == 'pull_request'", re.search(r"^    if: (.*)$", self.job, re.M).group(1))
+        self.assertNotIn("!=", re.search(r"^    if: (.*)$", self.job, re.M).group(1))
 
 
 if __name__ == "__main__":

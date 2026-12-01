@@ -14,7 +14,7 @@ import test_use_cases_list as ucl
 
 PAGE = SRC / "clark" / "page"
 SHELL = (PAGE / "shell.css").read_text(encoding="utf-8")
-RULES = (SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")
+RULES = ((SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (SRC / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))
 
 
 def rules(css, selector):

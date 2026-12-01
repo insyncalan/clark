@@ -67,7 +67,7 @@
    },
    {
     "t": "Say where reports go",
-    "d": "In [Settings › Publishing](go:settings), set a local folder and, if the client has one, their SharePoint folder."
+    "d": "In [Settings › Brand and publishing](go:settings), set a local folder and, if the client has one, their SharePoint folder."
    },
    {
     "t": "Look before you publish",
@@ -137,7 +137,7 @@
    ],
    [
     "The profile circle",
-    "Preview, Export to Excel, Publish, Published reports, Settings, Appearance (System, Light or Dark) and Help. At the top right.",
+    "Preview the page in a new tab, Export to Excel, Publish…, Published reports (when there are any), Settings and Help. At the top right.",
     ""
    ],
    [
@@ -619,7 +619,7 @@
     "s": [
      "A new report starts with a Documents section. Reports you saved before keep their Supporting documents section.",
      "Choose the file icon to add a file, or drop files on the box.",
-     "To add a link, choose the link icon, type the web address and a link description, then choose Add. A link starts with https:// or mailto:.",
+     "To add a link, choose the link icon, type the web address and a link description, then choose Add link. A link starts with https:// or mailto:.",
      "You can add PDF, Word, Excel, PowerPoint, JPG, PNG and TXT files. HTML, SVG, ZIP and programs are refused.",
      "A section holds up to 20 entries.",
      "Each row has Open; a file also has Download."
@@ -632,12 +632,12 @@
     "id": "change-the-layout-and-look",
     "g": "The report",
     "t": "Change the look",
-    "w": "Settings › Personal",
+    "w": "Settings › Look",
     "go": "settings",
     "s": [
      "In **Settings**, the **Personal** card has **Spacing**: **Compact** (the standard) or **Comfortable**. Your spacing choice is used on the published report too; Appearance, below, is yours alone.",
-     "**Appearance**, in the same card, is **Light**, **Dark** or **System**. System is the standard: it follows your computer’s setting and changes when the computer does. **Appearance** in the profile circle menu has the same three: System, Light and Dark.",
-     "Personal › Keys has Single-key slash commands, on as standard. Turn them off and the letter keys (V, E and the others), and / and ?, do nothing when pressed alone on the page. Arrows, Enter, Esc, Space and Ctrl or Cmd keys still work."
+     "**Appearance**, in the same card, is **Light**, **Dark** or **System**. System is the standard: it follows your computer’s setting and changes when the computer does.",
+     "Settings › Look › Keys has Single-key slash commands, on as standard. Turn them off and the letter keys (V, E and the others), and / and ?, do nothing when pressed alone on the page. Arrows, Enter, Esc, Space and Ctrl or Cmd keys still work."
     ],
     "page": [
      "settings"
@@ -755,7 +755,7 @@
     "id": "set-up-a-project",
     "g": "Settings and safety",
     "t": "Set up a project",
-    "w": "Settings › Projects · the project switcher",
+    "w": "Settings › Projects overview · the project switcher",
     "go": "settings",
     "s": [
      "In **Settings**, open the **Projects** card and press **+** (**Add project**). Give it a name, a short code (3 to 7 letters or digits, suggested from the name; it can’t change later), the client and its workstreams, separated by commas.",
@@ -771,7 +771,7 @@
     "id": "connect-claude-or-chatgpt",
     "g": "Settings and safety",
     "t": "Connect Claude or ChatGPT",
-    "w": "Settings › AI",
+    "w": "Settings › ask clark",
     "go": "settings",
     "s": [
      "In **Settings**, find the **AI** card. It shows Claude and ChatGPT, each as **Connected** or **Not connected**.",
@@ -945,7 +945,6 @@
        "**Publish…**: the Publish box, on the Dashboard.",
        "**Published reports**: its own page for the open project: where the report is saved and every copy published.",
        "**Settings**: opens Settings. Until you add your name, the top line is a link to Settings too.",
-       "**Appearance**: System, Light or Dark.",
        "**Help**: opens Help for the page you are on, with a link to all of Help."
       ]
      ],
@@ -1055,11 +1054,6 @@
        [
         "Numbers",
         "Three or four numbers with labels and a change since last week.",
-        "Full or half"
-       ],
-       [
-        "Numbers",
-        "Three numbers with labels, in wider cards, so a short note fits under the change.",
         "Full or half"
        ],
        [
@@ -1267,7 +1261,7 @@
     "b": [
      [
       "p",
-      "The report is the sections, with the contents at the right edge. Choose the Spacing in Settings › Personal; Compact is the standard. It is used on the published report too."
+      "The report is the sections, with the contents at the right edge. Choose the Spacing in Settings › Look; Compact is the standard. It is used on the published report too."
      ],
      [
       "tbl",
@@ -1440,6 +1434,8 @@
       "ul",
       [
        "The suggestions sit in one row above the box (scroll it sideways for the rest). They change with the page that is open (Dashboard, work items, milestones, use cases, risks or the Gantt), and after you ask something they follow what the question was about. On Settings they are the general six: **Check this report**, **What is overdue?**, **Which risks are red?**, **What is the next milestone?**, **Summarise this week**, **Which use cases need attention?**",
+       "In the ask box, type **/** first to see the commands: **/check** (Check this report), **/summary** (Summarise this week into a draft), **/overdue** (What is overdue?), **/risks** (Which risks are red), **/milestones** (The next milestone), **/usecases** (Which use cases need attention), **/history** (Earlier chats) and **/new** (Start a new chat).",
+       "One question can be 4,000 characters at most.",
        "Type a question in the one-line box and press [[Enter]] or the round up-arrow button beside it ([[Shift+Enter]] for a new line; a long question scrolls). The suggestions go as soon as you type and come back when the box is empty. While it works, a short waiting line shows in place of them, and they come back with the answer.",
        "An answer is plain text. A suggested change comes as a card: nothing is saved until you press **Apply**, and **Undo** takes it back. A change that came from one of your files asks you to tick a box first.",
        "ask reads the project’s own data, including items hidden from the report (a hidden section, an item with its eye off). Archived items are left out. If the project is too big to send in full, the answer ends with a line such as Sent 20 of 47 milestones (the closest to your question); 27 were left out.",
@@ -1780,7 +1776,7 @@
       "ul",
       [
        "**Local**: always. Saved through your browser’s own save window, which opens where you last saved for the project (or your downloads, where the browser has no save window).",
-       "**To client**: only when ticked, to the client folder in Settings › Publishing.",
+       "**To client**: only when ticked, to the client folder in Settings › Brand and publishing.",
        "**Also a Word document**: a Word copy in the folder last used for this project, and in the client folder when To client is ticked."
       ]
      ],
@@ -1874,7 +1870,7 @@
     "b": [
      [
       "p",
-      "A list of links down the left of the cards takes you to a card (in a window narrower than 900 px it is a row of chips under the title): Essentials, Profile, Publishing, Personal, Freshness, Gantt, Logs and diagnostics, Projects, Data, Backups, Version and updates, Brands, Theme, People, Asking and Quit, in the order the cards are drawn. The link of the card you are reading is marked. Publishing, Freshness and Gantt need an open project."
+      "Settings shows one page at a time. The menu down the left lists the pages in four groups: You (Profile, Look), All projects (Projects overview, Backups), Project settings (Reports and pages, Brand and publishing, People, ask clark, Data) and Help and about (Version and updates, Logs and diagnostics). Search settings looks at every page at once. The cards below sit on those pages; Theme is on Look."
      ],
      [
       "tbl",
@@ -1933,7 +1929,7 @@
        ],
        [
         "Theme",
-        "Choose the look of your pages. Your choice applies the next time the page loads, and pages you published before keep the look they had. The Theme changes the pages. Word, Excel and email files, and the installed app, keep clark’s own colours."
+        "There is one look, Classic, and the card says so. Pages you published before keep the look they had. The Theme changes the pages. Word, Excel and email files, and the installed app, keep clark’s own colours."
        ],
        [
         "People",
@@ -2098,7 +2094,7 @@
     "Help opens with the cursor in the search box.",
        "The search box looks through all three as you type. Press [[Enter]] for the first result, [[Esc]] to clear it.",
        "A link with a › after it takes you to the screen it names.",
-       "[[?]] opens Help from any page. In Help, [[/]] goes to the search box, unless the letter keys are turned off in Settings › Personal › Keys."
+       "[[?]] opens Help from any page. In Help, [[/]] goes to the search box, unless the letter keys are turned off in Settings › Look."
       ]
      ]
     ]
@@ -2166,11 +2162,11 @@
    ],
    [
     "[[V]]",
-    "Switches to View, like the **View** button. Works on the Dashboard and the Gantt page only, and not while you are typing in a box. A single letter key: it does nothing when Single-key slash commands are off in Settings › Personal"
+    "Switches to View, like the **View** button. Works on the Dashboard and the Gantt page only, and not while you are typing in a box. A single letter key: it does nothing when Single-key slash commands are off in Settings › Look"
    ],
    [
     "[[E]]",
-    "Switches to Edit, like the **Edit** button. Works on the Dashboard and the Gantt page only, and not while you are typing in a box. A single letter key: it does nothing when Single-key slash commands are off in Settings › Personal"
+    "Switches to Edit, like the **Edit** button. Works on the Dashboard and the Gantt page only, and not while you are typing in a box. A single letter key: it does nothing when Single-key slash commands are off in Settings › Look"
    ],
    [
     "[[Alt+Up]] [[Alt+Down]]",
@@ -2238,7 +2234,7 @@
    ],
    [
     "[[O]] [[S]] [[P]] [[T]] [[C]]",
-    "Work items in Edit, on a row, a card, the selection or the item you have open: change the owner (O), status (S), priority (P) or due date (T), or close it (C). Several selected change together, in one step with one Undo. Not while you are typing in a box. Single letter keys: they do nothing when Single-key slash commands are off in Settings › Personal"
+    "Work items in Edit, on a row, a card, the selection or the item you have open: change the owner (O), status (S), priority (P) or due date (T), or close it (C). Several selected change together, in one step with one Undo. Not while you are typing in a box. Single letter keys: they do nothing when Single-key slash commands are off in Settings › Look"
    ],
    [
     "[[Shift+F10]]",

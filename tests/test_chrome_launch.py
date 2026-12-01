@@ -113,7 +113,8 @@ class TheCommand(unittest.TestCase):
             return Gone()
 
         with mock.patch.object(test_server, "start_chrome", fake_start), \
-                mock.patch.object(test_server, "stop_chrome", lambda proc: None):
+                mock.patch.object(test_server, "stop_chrome", lambda proc: None), \
+                mock.patch.object(test_server, "CHROME_START_TRIES", 1):      # row 1823: this fake Chrome never answers; the restart is tested in test_chrome_start_retry.py
             with test_server.chrome():
                 pass
         self.assertEqual(len(seen), 1)

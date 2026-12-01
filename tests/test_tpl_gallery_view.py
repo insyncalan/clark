@@ -265,6 +265,23 @@ class View(unittest.TestCase):
             self.js(f"G.mount({json.dumps({'id': 'ABC-S-001', 'type': 'gallery', 'content': {'pictures': [{'image': bad, 'caption': 'Fictional'}]}})})")
             self.assertEqual(self.js("document.querySelectorAll('img, figure, button').length"), 0, bad)
 
+    def test_the_large_view_is_at_most_min_1100px_92vw_wide_and_the_caption_is_white(self):
+        """AP14 (regression pin: the code was already built): the large view is no wider than min(1100px, 92vw) and its caption is white."""
+        for width in (1400, 900):
+            for theme in ("light", "dark"):
+                with self.subTest(f"{width} {theme}"):
+                    self.draw(pictures(1, caps=(0,), size=(1600, 900)), width, theme)
+                    self.js("document.querySelector('.tpl-gal-open').click()")
+                    self.assertTrue(wait(lambda: self.js("!!document.querySelector('dialog.tpl-gal-large[open]')")))
+                    v = self.js("""(function(){var i=document.querySelector('.tpl-gal-large-in'),p=i.querySelector('p');
+                      return [getComputedStyle(i).maxWidth, i.getBoundingClientRect().width, innerWidth, getComputedStyle(p).color, p.textContent]})()""")
+                    self.assertEqual(v[0], f"{min(1100, v[2] * 0.92):g}px")
+                    self.assertLessEqual(v[1], min(1100, v[2] * 0.92) + 0.5)
+                    self.assertEqual(v[3], "rgb(255, 255, 255)")
+                    self.assertEqual(v[4], "Fictional caption 1")
+                    self.js("document.querySelector('.tpl-gal-x').click()")
+                    self.assertTrue(wait(lambda: not self.js("!!document.querySelector('dialog.tpl-gal-large[open]')")))
+
     def key(self, name, code):
         for kind in ("keyDown", "keyUp"):
             self.cdp.call("Input.dispatchKeyEvent", {"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": code, **({"text": "\r"} if name == "Enter" and kind == "keyDown" else {})}, self.sid)
@@ -422,6 +439,45 @@ class SmallImage(unittest.TestCase):
         self.draw(pictures(1, size=(600, 400)), 1400)
         self.waitclass(0, False)
         self.assertEqual((self.tile()["blur"], self.tile()["fit"]), ("none", "cover"))
+
+    def test_an_image_exactly_600_wide_is_not_small(self):
+        self.draw(pictures(1, size=(600, 400)), 1400)
+        self.waitclass(0, False)
+        t = self.tile()
+        self.assertEqual((t["blur"], t["fit"]), ("none", "cover"))
+        self.assertEqual(round(t["w"]), round(t["fw"]), "fills the tile's width")
+
+    def test_an_image_599_wide_is_small(self):
+        self.draw(pictures(1, size=(599, 400)), 1400)
+        self.waitclass(0, True)
+        t = self.tile()
+        self.assertIn("blur(24px)", t["blur"])
+        self.assertEqual(t["fit"], "contain")
+        self.assertEqual(round(t["w"]), 599, "its own size, never enlarged")
+
+    def test_a_wide_image_fills_its_frame_at_1400_and_900(self):
+        for width in (1400, 900):
+            self.draw(pictures(1, size=(1200, 900)), width)
+            self.waitclass(0, False)
+            t = self.tile()
+            with self.subTest(width=width):
+                self.assertEqual(round(t["w"]), round(t["fw"]), "fills the frame across")
+                self.assertEqual(round(t["h"]), round(t["fh"]), "fills the frame down")
+                self.assertEqual(t["fit"], "cover")
+                self.assertEqual(t["blur"], "none", "no blurred fill")
+                self.assertEqual(t["bgimg"], "none")
+
+    def test_the_small_image_rule_is_the_same_in_light_and_dark(self):
+        seen = {}
+        for theme in ("light", "dark"):
+            for w in (599, 600):
+                self.draw(pictures(1, size=(w, 400)), 1400, theme=theme)
+                self.waitclass(0, w < 600)
+                t = self.tile()
+                seen[(theme, w)] = (("small" in t["cls"].split()), t["fit"], "blur(24px)" in t["blur"], round(t["w"]))
+        for w in (599, 600):
+            self.assertEqual(seen[("light", w)], seen[("dark", w)], f"{w} px reads the same in both themes")
+        self.assertNotEqual(seen[("light", 599)], seen[("light", 600)])
 
     def test_the_gallery_small_rule_is_the_one_shared_SMALL_WIDE_and_no_second_number(self):
         src = (ROOT / "src/clark/page/src/templates/Gallery.jsx").read_text(encoding="utf-8")

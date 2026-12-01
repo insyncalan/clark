@@ -53,6 +53,7 @@ Routes:
 - GET  /api/ask-new-projects[?project=CODE] and POST /api/ask-new-projects {on} | {project, off_here} | {undo}: the starting value of asking for new projects and a project's own asking (row 1294; app_settings.py)
 - GET  /api/ask-instructions?project=CODE and POST /api/ask-instructions {scope: all | project, project?, text} or {scope, project?, undo}: the standing instructions of asking, for all projects and for one (row 1294; ask_instructions.py)
 - GET  /api/ask-usage: this month's questions and tokens, per project and in all, read only (row 1294; ask_usage.py, ask_service.py)
+- GET  /api/ask/progress?run=ID and POST /api/ask/start {}: the stages clark has finished for a question that is out, and the run id the page sends the question with (row 1419; ask_service.py)
 - POST /api/ask/change/dry    {project, reply}: the dry run of the changes an answer suggested, held on the server (#47e; ask_service.py)
 - POST /api/ask/open-source   {project, file, page|null}: open a saved folder's PDF at a page in the system's viewer (#943; ask_service.py, platform.py)
 - POST /api/ask/change/apply  {project, offer, confirm?}: one offer saved as one undoable step (#47e; ask_apply.py, changes.make_ask_change)
@@ -147,7 +148,7 @@ CONTAINER_REFUSED = "This connection was refused. clark is running in Docker and
 CONTAINER_REFUSED_PAGE = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>clark</title></head><body><p>{CONTAINER_REFUSED}</p></body></html>
 """
-_REFUSED_PEERS = set()          # each refused address is logged once; at most REFUSED_PEERS_KEPT of them, then no more lines
+_REFUSED_PEERS: set[str] = set()          # each refused address is logged once; at most REFUSED_PEERS_KEPT of them, then no more lines
 REFUSED_PEERS_KEPT = 256
 _REFUSED_LOCK = threading.Lock()
 
@@ -232,10 +233,11 @@ DROP_MAX_BYTES = 25 * 1024 * 1024          # the same number as section_files.MA
 DROP_TOO_BIG = "That file is larger than 25 MB, so it was not added."
 ROUTE_BODY_LIMITS = {"/api/change": CHANGE_BODY_LIMIT, "/api/section-body": SECTION_BODY_LIMIT, "/api/undo": 8 * 1024, "/api/sneak/read": 4 * 1024, "/api/backups/preview": 1024, "/api/backups/restore": 1024, "/api/backups/copy-folder": 4096,
                      "/api/section-image": (IMAGE_FILE_MB * 4 // 3 + 1) * 1024 * 1024,     # #96 R1: one picture, shrunk by the page, in base64 (the route checks it); row 1223: raised to one Full width image sent (11 MiB); row 1233: to one gallery picture sent (14 MiB), each template keeps its own size limit
-                     "/api/ask-folders": 4096, "/api/ask-enabled": 1024, "/api/ask-connectors": 1024, "/api/ask-files": 1024, "/api/ask-new-projects": 1024, "/api/ask-instructions": 24 * 1024, "/api/ask-commands": 8 * 1024, "/api/theme": 1024, "/api/providers/connect": 1024, "/api/providers/disconnect": 1024, "/api/providers/model": 1024, "/api/providers/size": 1024, "/api/providers/test": 1024, "/api/providers/verify": 1024, "/api/providers/cancel": 1024, "/api/ask": ASK_BODY_LIMIT, "/api/ask/stop": 1024,
-                     "/api/ask/change/dry": 1024, "/api/ask/change/apply": 1024, "/api/ask/open-source": 1024, "/api/ai/suggest": 80 * 1024, "/api/ai/stop": 1024,
+                     "/api/ask-folders": 4096, "/api/ask-enabled": 1024, "/api/ask-connectors": 1024, "/api/ask-files": 1024, "/api/ask-new-projects": 1024, "/api/ask-instructions": 24 * 1024, "/api/ask-commands": 8 * 1024, "/api/theme": 1024, "/api/providers/connect": 1024, "/api/providers/disconnect": 1024, "/api/providers/model": 1024, "/api/providers/size": 1024, "/api/providers/test": 1024, "/api/providers/verify": 1024, "/api/providers/cancel": 1024, "/api/ask": ASK_BODY_LIMIT, "/api/ask/start": 1024, "/api/ask/stop": 1024,
+                     "/api/ask/change/dry": 1024, "/api/ask/change/apply": 1024, "/api/ask/open-source": 1024, "/api/ai/suggest": 80 * 1024, "/api/ai/live": 80 * 1024, "/api/ai/stop": 1024,
                      "/api/publications/archive": 1024, "/api/publications/restore": 1024,     # #345: a project code and a number
                      "/api/people": PEOPLE_BODY_LIMIT, "/api/people/undo": 1024,     # #115: a person's few short fields; #454: or one paste of up to 500 rows; a step number
+                     "/api/preferences": BODY_LIMIT,     # row 1769: the page cuts a large import into requests under this limit; no limit of its own on a value or the file
                      "/api/profile": 2 * 1024,     # #65: a change or an undo is small; over is the 400 "too big"
                      "/api/page-error": 4 * 1024, "/api/logging": 1024, "/api/logging/open-folder": 1024, "/api/open-mail": 4096,     # item 110; row 1297
                      "/api/draft-email": 16 * 1024,                    # #50: the ticked ids and a few short words
@@ -959,7 +961,7 @@ def sneak_route(handler, req):
 # Their own table, GET only, matched by exact path (the query is dropped), fixed bytes read once, no data and no token in them.
 # {route: (bytes, content type, extra headers)}. The server imports no other clark module (a guard test), so __main__ gives it
 # the table from clark.appfiles.open_files() with set_open_files(); until then the table is empty and nothing is open.
-OPEN_GET_ROUTES = {}
+OPEN_GET_ROUTES: dict[str, tuple] = {}
 
 
 def set_open_files(files):
@@ -984,7 +986,7 @@ BUSY_KINDS = {"save": 0, "publish": 0}   # the running POST routes by kind: a Pu
 PUBLISH_PATHS = ("/api/publish",)
 SAVE_PATHS = ("/api/change", "/api/section-body", "/api/undo", "/api/section-image", "/api/section-file", "/api/section-file-drop", "/api/client-folder",
               "/api/backups/restore", "/api/backups/copy-folder", "/api/ask/change/apply", "/api/ask-folders", "/api/ask-enabled", "/api/ask-connectors", "/api/ask-files", "/api/ask-new-projects", "/api/ask-instructions", "/api/ask-commands", "/api/theme",
-              "/api/profile", "/api/people", "/api/people/undo", "/api/project", "/api/publications/archive", "/api/publications/restore",
+              "/api/profile", "/api/preferences", "/api/people", "/api/people/undo", "/api/project", "/api/publications/archive", "/api/publications/restore",
               "/api/draft-email/sent", "/api/word-import", "/api/word-export", "/api/excel-import", "/api/demo/clear",
               "/api/brands/install", "/api/brands/remove", "/api/brands/undo")     # the POST routes that write project data or a file; the rest (ask, suggest, preview, reads) count as busy only
 BUSY_LOCK = threading.Lock()
@@ -1093,6 +1095,16 @@ def page_for(page_html, code):
     return page_html()
 
 
+def with_prefs(html, prefs):
+    """Row 1769: `html` with the data folder's kept preferences (a dict) in a second data block of their own (id clark-prefs) straight after the boot block, so the page
+    reads them before any of its code runs. None, or a page with no boot block, is left as it was. "<" is escaped, as in the boot block."""
+    if prefs is None:
+        return html
+    kept = json.dumps(prefs, sort_keys=True).replace("<", "\\u003c")
+    m = re.search(r'<script type="application/json" id="clark-boot">.*?</script>', html, re.DOTALL)
+    return html if m is None else html[:m.end()] + f'<script type="application/json" id="clark-prefs">{kept}</script>' + html[m.end():]
+
+
 def page_route(handler):
     """GET /: the page, with this run's token. Run through run_route like every other route, so a page that cannot be made (a
     copy of clark without its page files that cannot build them) is answered with a 500 in plain words.
@@ -1101,7 +1113,7 @@ def page_route(handler):
         mark_here()
     given = parse_qs(urlsplit(handler.path).query).get("project") or [None]      # #944: GET /?project=<code> is the page in that project's brand
     code = given[0] if len(given) == 1 and given[0] and PROJECT_CODE.fullmatch(given[0]) else None
-    return handler.send(200, with_boot(page_for(handler.server.page_html, code)), "text/html")
+    return handler.send(200, with_prefs(with_boot(page_for(handler.server.page_html, code)), kept_preferences(handler)), "text/html")
 
 
 def preview_page_route(handler):
@@ -1362,6 +1374,16 @@ def ask_route(method, attr="ask"):
     return route
 
 
+def ask_progress_route(handler, *req):
+    """GET /api/ask/progress?run=<id> (row 1419): the stages clark has finished for one question that is out. An unknown or a finished run, or no
+    asking service, gets the plain not-found answer with no data. It reads and sends nothing."""
+    service = getattr(handler.server, "ask", None)
+    if service is None:
+        return handler.send(404, error_body("not_found"))
+    status, body = service.progress_read({k: v[0] for k, v in parse_qs(urlsplit(handler.path).query).items()})
+    return handler.send(200, body) if status == 200 else handler.send(404, error_body("not_found"))
+
+
 def logs_route(method):
     """A route that hands its request to the server's logs seam (log_routes.Logs, #110), which answers (status, body). Without
     one there is nothing to ask: not found. What may be logged and what a report holds are decided in log.py, not here."""
@@ -1404,6 +1426,31 @@ def excel_import_route(handler, req):
 def project_save_route(handler, req):
     """POST /api/project (#444): a new project, or a project's name, client and added workstreams. Checked like change_route before this runs."""
     return seam_route(handler, handler.server.project_save, req)
+
+
+def kept_preferences(handler):
+    """Row 1769: the preferences kept in the data folder, for the page to read as it opens, with the request limit the page cuts a large import
+    to (the route's own, ROUTE_BODY_LIMITS); None when this server keeps none."""
+    seam = handler.server.preferences
+    if seam is None:
+        return None
+    try:
+        return {**seam.values(), "limit": ROUTE_BODY_LIMITS["/api/preferences"]}
+    except Exception:
+        return {"imported": True, "values": {}, "limit": ROUTE_BODY_LIMITS["/api/preferences"]}     # a file that fails here never stops the page; nothing is offered over it
+
+
+def preferences_route(method):
+    """GET and POST /api/preferences (row 1769): hand the request to the server's `preferences` (preference_file.Preferences), which answers
+    (status, body). Without one: not found. Checked like change_route before this runs (token, Host, Origin, JSON only, the route's own body limit).
+    Nothing the body holds is logged here."""
+    def route(handler, *req):
+        seam = handler.server.preferences
+        if seam is None:
+            return handler.send(404, error_body("not_found"))
+        status, body = getattr(seam, method)(*req)
+        return handler.send(status, body)
+    return route
 
 
 def profile_route(method):
@@ -1581,8 +1628,8 @@ class BrandLibrary:
 GET_ROUTES = {"/api/projects": projects_route, "/api/projects-overview": projects_overview_route, "/api/data": data_route, "/api/publication": publisher_route("latest"),
               "/api/export": export_route, "/api/section-file": section_file_read_route, "/api/use-cases": use_cases_route, "/api/backups": safety_route("listing"),
               "/api/movement": movement_route, "/api/activity": activity_route, "/api/milestones": milestones_route, "/api/ask-folders": ask_folders_route("read"), "/api/ask-instructions": ask_instructions_route("read"), "/api/ask-commands": ask_commands_route("read"),
-              "/api/ask-enabled": app_settings_route("read_ask"), "/api/ask-connectors": ask_connectors_read_route, "/api/ask-files": ask_files_read_route, "/api/ask-new-projects": ask_new_read_route, "/api/theme": app_settings_route("read_theme"), "/api/providers": ai_connect_route("get"), "/api/providers/progress": ai_connect_route("progress"), "/api/ask/status": ask_route("status"), "/api/ask-usage": ask_route("usage_read"), "/api/ai/status": ask_route("status", "ai"),
-              "/api/profile": profile_route("get"), "/api/people": people_route("people_list"), "/api/update": update_route("status"), "/api/diagnostics": logs_route("diagnostics"),
+              "/api/ask-enabled": app_settings_route("read_ask"), "/api/ask-connectors": ask_connectors_read_route, "/api/ask-files": ask_files_read_route, "/api/ask-new-projects": ask_new_read_route, "/api/theme": app_settings_route("read_theme"), "/api/providers": ai_connect_route("get"), "/api/providers/progress": ai_connect_route("progress"), "/api/ask/status": ask_route("status"), "/api/ask/progress": ask_progress_route, "/api/ask-usage": ask_route("usage_read"), "/api/ai/status": ask_route("status", "ai"),
+              "/api/profile": profile_route("get"), "/api/preferences": preferences_route("get"), "/api/people": people_route("people_list"), "/api/update": update_route("status"), "/api/diagnostics": logs_route("diagnostics"),
               "/api/publications": past_route("listing"), "/api/past-report": past_route("open"), "/api/as-at": as_at_route, "/api/demo": demo_route("status"),
               "/api/brands": brand_route("listing"), "/api/notices": notices_route}
 POST_ROUTES = {"/api/change": change_route, "/api/section-body": section_body_route, "/api/undo": undo_route, "/api/section-image": section_image_route, "/api/sneak/read": sneak_route, "/api/publish": publisher_route("publish"),
@@ -1590,11 +1637,11 @@ POST_ROUTES = {"/api/change": change_route, "/api/section-body": section_body_ro
                "/api/backups/preview": safety_route("preview"), "/api/backups/restore": safety_route("restore"), "/api/backups/copy-folder": safety_route("copy_folder"),
                 "/api/ask-folders": ask_folders_route("change"), "/api/ask-instructions": ask_instructions_route("change"), "/api/ask-commands": ask_commands_route("change"), "/api/ask-enabled": app_settings_route("change_ask"), "/api/ask-connectors": connector_change_route, "/api/ask-files": app_settings_route("change_files"), "/api/ask-new-projects": app_settings_route("change_new"), "/api/theme": app_settings_route("change_theme"), "/api/providers/connect": ai_connect_route("connect"),
                 "/api/providers/disconnect": ai_connect_route("disconnect"), "/api/providers/model": ai_connect_route("choose"), "/api/providers/size": ai_connect_route("size"), "/api/providers/test": ai_connect_route("test"), "/api/providers/verify": ai_connect_route("verify"), "/api/providers/cancel": ai_connect_route("cancel"),
-                "/api/ask": ask_route("ask"), "/api/ask/stop": ask_route("stop"),
-                "/api/ai/suggest": ask_route("suggest", "ai"), "/api/ai/stop": ask_route("stop", "ai"),
+                "/api/ask": ask_route("ask"), "/api/ask/start": ask_route("start"), "/api/ask/stop": ask_route("stop"),
+                "/api/ai/suggest": ask_route("suggest", "ai"), "/api/ai/live": ask_route("live", "ai"), "/api/ai/stop": ask_route("stop", "ai"),
                 "/api/ask/change/dry": ask_route("change_dry"), "/api/ask/change/apply": ask_route("change_apply"),
                 "/api/ask/open-source": ask_route("open_source"),     # #943
-                "/api/profile": profile_route("save"), "/api/people": people_route("people"), "/api/people/undo": people_route("people_undo"), "/api/page-error": logs_route("page_error"),
+                "/api/profile": profile_route("save"), "/api/preferences": preferences_route("save"), "/api/people": people_route("people"), "/api/people/undo": people_route("people_undo"), "/api/page-error": logs_route("page_error"),
                 "/api/logging": logs_route("set_level"), "/api/logging/open-folder": logs_route("open_folder"),     # #110
                 "/api/open-mail": mail_route,     # row 1297
                 "/api/update/review": update_route("review"),
@@ -1948,7 +1995,7 @@ class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, server_address, handler=Handler, data_for=None, page_html=None, projects=None, change=None, undo=None,
-                 publisher=None, movement=None, use_cases=None, safety=None, brand_picture=None, profile=None, logs=None, sneak=None, activity=None, word_import=None, word_export=None, excel_import=None, project_save=None,
+                 publisher=None, movement=None, use_cases=None, safety=None, brand_picture=None, profile=None, preferences=None, logs=None, sneak=None, activity=None, word_import=None, word_export=None, excel_import=None, project_save=None,
                  draft_email=None, draft_email_sent=None, milestones=None, ask_folders=None, ask_instructions=None, ask_commands=None, projects_overview=None, app_settings=None, ask=None, ai=None, ai_connect=None, updater=None,
                  people=None, people_undo=None, people_list=None, section_image=None, section_body=None, past=None, as_at=None, publication_mark=None, demo=None, brands=None, setup=None, mail=None, notices=None):
         self.mail = mail                      # mail_open.MailOpen (row 1297); None: that route answers not found
@@ -1971,6 +2018,12 @@ class LocalServer(ThreadingHTTPServer):
         self.use_cases = use_cases            # use_cases(code) -> the project's use cases, or None (#163); None: no such route
         self.brand_picture = brand_picture or (lambda name, brand_id=None: None)     # (bytes, type) of a brand picture by name, or None (#98; page.brand_picture); None: 404
         self.notices = notices                # notices_file.Notices (row 1046): GET /api/notices reads the file set in Settings; None: that route answers 404
+        # preference_file.Preferences (row 1769): the browser preferences kept in the data folder. Not given: the profile seam gives the one for its own data folder
+        # (the launcher gives it the same folder, so it needs no line for this); with neither, that route answers not found and the page is given none.
+        make = getattr(profile, "kept_preferences", None) if preferences is None else None
+        if callable(make):
+            preferences = make()
+        self.preferences = preferences
         self.profile = profile                # profile_settings.Profile (#180): the name and email in Settings; None: those routes answer not found
         self.draft_email = draft_email        # #50: builds a Draft email for a request, read only; None until the launcher gives one
         self.draft_email_sent = draft_email_sent      # #50: records "I sent it" (ids, mode, day; no text); None until the launcher gives one
@@ -2021,7 +2074,7 @@ def wait_for_jobs(limit=JOB_WAIT_LIMIT, sleep=time.sleep):
 
 
 def serve(port=None, data_for=None, page_html=None, projects=None, out=None, err=None, change=None, undo=None,
-          publisher=None, movement=None, use_cases=None, safety=None, brand_picture=None, profile=None, logs=None, sneak=None, activity=None, word_import=None, word_export=None, excel_import=None, project_save=None,
+          publisher=None, movement=None, use_cases=None, safety=None, brand_picture=None, profile=None, preferences=None, logs=None, sneak=None, activity=None, word_import=None, word_export=None, excel_import=None, project_save=None,
           draft_email=None, draft_email_sent=None, milestones=None, ask_folders=None, ask_instructions=None, ask_commands=None, projects_overview=None, app_settings=None, ask=None, ai=None, ai_connect=None, updater=None,
           people=None, people_undo=None, people_list=None, section_image=None, section_body=None, past=None, as_at=None, publication_mark=None, demo=None, brands=None, setup=None, mail=None, notices=None):
     """Start the server on 127.0.0.1 (in the container, on its own addresses: see container_mode) and serve until stopped. A port in use is one plain line and exit code 1."""
@@ -2031,7 +2084,7 @@ def serve(port=None, data_for=None, page_html=None, projects=None, out=None, err
     port = port_setting() if port is None else port
     try:
         httpd = LocalServer((CONTAINER_BIND if container_mode() else HOST, port), SetupHandler if setup is not None else Handler, data_for=data_for, page_html=page_html, projects=projects, change=change, undo=undo,
-                            publisher=publisher, movement=movement, use_cases=use_cases, safety=safety, brand_picture=brand_picture, profile=profile, logs=logs, sneak=sneak, activity=activity,
+                            publisher=publisher, movement=movement, use_cases=use_cases, safety=safety, brand_picture=brand_picture, profile=profile, preferences=preferences, logs=logs, sneak=sneak, activity=activity,
                             word_import=word_import, word_export=word_export, excel_import=excel_import, project_save=project_save, draft_email=draft_email, draft_email_sent=draft_email_sent,
                             milestones=milestones, ask_folders=ask_folders, ask_instructions=ask_instructions, ask_commands=ask_commands, projects_overview=projects_overview, app_settings=app_settings, ask=ask, ai=ai, ai_connect=ai_connect, updater=updater,
                             people=people, people_undo=people_undo, people_list=people_list, section_image=section_image, section_body=section_body, past=past, as_at=as_at, publication_mark=publication_mark, demo=demo, brands=brands, setup=setup, notices=notices, mail=mail)

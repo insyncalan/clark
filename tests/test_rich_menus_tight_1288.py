@@ -16,7 +16,7 @@ from clark import page, theme  # noqa: E402
 from test_server import chrome  # noqa: E402,F401  (the runner tells a browser file by this import)
 
 NAME = "prototype-2.0"
-RULES = "\n".join((ROOT / "src" / "clark" / "themes" / NAME / f).read_text(encoding="utf-8") for f in ("rules.css", "rules-2.css"))      # the theme's rules in the order the page layers them; row 1288 is in rules-2.css
+RULES = "\n".join((ROOT / "src" / "clark" / "themes" / NAME / f).read_text(encoding="utf-8") for f in ("rules.css", "rules-1b.css", "rules-2.css"))      # the theme's rules in the order the page layers them; row 1288 is in rules-2.css
 SHELL = (ROOT / "src" / "clark" / "page" / "shell.css").read_text(encoding="utf-8")
 EDIT = (ROOT / "src" / "clark" / "page" / "src" / "edit" / "edit.css").read_text(encoding="utf-8")
 

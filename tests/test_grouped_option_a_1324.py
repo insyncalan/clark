@@ -24,7 +24,7 @@ import test_use_cases_list as ucl
 
 PAGE = SRC / "clark" / "page"
 SHELL = (PAGE / "shell.css").read_text(encoding="utf-8")
-RULES = (SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8")      # the Classic look; shell.css and edit.css hold none of it (Cards is unchanged)
+RULES = ((SRC / "clark" / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8") + (SRC / "clark" / "themes" / "prototype-2.0" / "rules-1b.css").read_text(encoding="utf-8"))      # the Classic look; shell.css and edit.css hold none of it (Cards is unchanged)
 TAB = (PAGE / "src" / "components" / "UseCasesTab.jsx").read_text(encoding="utf-8")
 LIST = (PAGE / "src" / "edit" / "UseCasesPage.jsx").read_text(encoding="utf-8")
 LONG = "Committed for the second quarter of the coming year once the supplier file format and the bank sign-off are agreed"
@@ -142,7 +142,11 @@ class App(ucl.Setup):
         self.click(p, "#ucl-group")
         p.until("!!document.querySelector('.ddmenu [role=menuitemradio]')", "the Group by menu")
         p.js(f"[...document.querySelectorAll('.ddmenu [role=menuitemradio]')].find(b => b.textContent.replace('✓', '').trim() === {json.dumps(word)}).click()")
-        p.until(f"document.querySelector('#ucl-group').getAttribute('aria-label') === {json.dumps('Group by: ' + word)}", f"grouped by {word}")
+        p.until("document.querySelectorAll('#usecases .ucl-group .grp-b').length > 0", f"grouped by {word}")
+        # the grouped word is still pinned (it was the button's aria-label before row 1203 part B): the Group by menu shows it checked
+        self.click(p, "#ucl-group")
+        p.until(f"[...document.querySelectorAll('.ddmenu [role=menuitemradio]')].some(b => b.textContent.replace('✓', '').trim() === {json.dumps(word)} && (b.getAttribute('aria-checked') === 'true' || b.textContent.includes('✓')))", f"{word} is the checked Group by choice")
+        p.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")      # row 1203 part B: the button's aria-label is the plain \"Group by\" now, the group heads are the proof
 
     def probe(self, p):
         return p.js(f"({PROBE})('ucl', '#usecases', 'tr.ucr[data-uc]', '.ucl-table.hdr')")

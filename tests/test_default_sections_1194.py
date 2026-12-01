@@ -4,6 +4,7 @@ The other half of the old AP13 test (a new report starts with Documents and link
 Run: python3 dev/run_tests.py test_default_sections_1194
 """
 import unittest
+from pathlib import Path
 
 from _demo import DemoStore, USER
 from clark import changes, order
@@ -25,6 +26,17 @@ class SavedDocsSection1194(unittest.TestCase):
         saved = [r for r in s.read("report_sections", "ABC") if r["type"] == "docs"]
         self.assertEqual([(r["type"], r["title"]) for r in saved], [("docs", "Our documents")])
         self.assertEqual(changes.BUILT_IN_TITLES["docs"], "Supporting documents", "the old section stays re-addable for saved reports")
+
+
+class BrdLine1194(unittest.TestCase):
+    def test_the_brd_has_fr_100a_next_to_fr_100(self):
+        """Row 1194 AP7: under 5.11 the line FR-100a comes right after FR-100, and FR-100 is unchanged."""
+        path = Path(__file__).resolve().parent.parent / "docs" / "BRD.md"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        at = [i for i, ln in enumerate(lines) if ln.startswith("- **FR-100:**")]
+        self.assertEqual(len(at), 1)
+        self.assertEqual(lines[at[0]], "- **FR-100:** Supporting documents is a list of links with a type and a date. Each can be shown, hidden or edited.")
+        self.assertTrue(lines[at[0] + 1].startswith("- **FR-100a:** A new report starts with a Documents section"), lines[at[0] + 1][:60])
 
 
 if __name__ == "__main__":

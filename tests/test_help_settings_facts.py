@@ -37,8 +37,13 @@ class TheSettingsTable(unittest.TestCase):
 
     def test_the_intro_lists_the_same_cards(self):
         intro = SECTION["b"][0][1]
-        listed = intro.split("): ")[1].split(", in the order")[0].replace(" and Quit", ", Quit").split(", ")
-        self.assertEqual(sorted(listed), sorted(chips()))
+        # row 838: the intro names the pages of the Classic menu (Views.jsx GROUPS_CLASSIC), not the cards
+        classic = re.search(r"const GROUPS_CLASSIC = \[(.*?)\n\];", VIEWS, re.S).group(1)
+        pages = re.findall(r'\["[a-z]+", "([^"]+)", \[', classic)
+        groups = re.findall(r'\n  \["([^"]+)", \[\["', classic)
+        self.assertEqual(len(pages), 11)
+        for name in groups + pages:
+            self.assertIn(name, intro)
 
     def test_the_data_row_names_the_buttons_of_the_card(self):
         card = (SRC / "logic" / "dataCard.js").read_text(encoding="utf-8")

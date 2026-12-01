@@ -487,9 +487,29 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .tpl-gal-add span { font-size: 13px; }
 .tpl-gal-empty { display: grid; place-items: center; gap: 4px; box-sizing: border-box; width: 100%; min-height: 200px; border: 2px dashed var(--grey-300); border-radius: 12px; background: none; color: var(--text-muted); font: inherit; cursor: pointer; }
 .tpl-gal-empty b { font-size: 28px; }
+/* Row 1233 AP7, AP8, AP10, AP12 (Edit only): the move dots, the bin, the focus dot and the toolbar. The dots and the bin show on hover, on focus inside the tile and on the selected tile. */
+.tpl-gal-move, .tpl-gal-bin { position: absolute; z-index: 2; display: grid; place-items: center; box-sizing: border-box; margin: 0; padding: 0; border: 0; color: rgb(255, 255, 255); font-size: 13px; line-height: 1; visibility: hidden; }
+.tpl-gal-move { top: 6px; left: 6px; width: 24px; height: 24px; border-radius: 6px; background: rgba(6, 47, 58, .75); cursor: grab; touch-action: none; }
+.tpl-gal-bin { top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 7px; background: rgba(6, 47, 58, .78); cursor: pointer; }
+.tpl-gal-bin:hover:not([disabled]) { background: rgb(190, 58, 43); }
+.tpl-gal-move:focus-visible, .tpl-gal-bin:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tpl-gal-tile:hover .tpl-gal-move, .tpl-gal-tile:hover .tpl-gal-bin, .tpl-gal-tile.sel .tpl-gal-move, .tpl-gal-tile.sel .tpl-gal-bin, .tpl-gal-tile:focus-within .tpl-gal-move, .tpl-gal-tile:focus-within .tpl-gal-bin { visibility: visible; }
+.tpl-gal-tile.dragging { opacity: .3; }
+.tpl-gal-tile.drop { outline: 2px dashed var(--brand-blue); outline-offset: 2px; }
+.tpl-gal-frame .fi-dot { box-sizing: border-box; width: 28px; height: 28px; margin: -14px 0 0 -14px; background: color-mix(in srgb, var(--brand-blue) 35%, transparent); box-shadow: 0 0 0 2px var(--brand-blue), var(--shadow); }
+.tpl-gal-bar { margin-bottom: var(--space-2); }
 .tpl-gal-add:hover:not([disabled]), .tpl-gal-empty:hover:not([disabled]), .tpl-gal-empty.over, .tpl-gal-tiles.over .tpl-gal-add { border-color: var(--brand-blue); color: var(--brand-blue); }
 .tpl-gal-warn { margin: 3px 0 0; color: var(--tone-red-text); font-size: 13px; }
 .tpl-gal-count { margin: 6px 0 0; font-size: 13px; }
+
+/* Row 1203 (Classic only): the ungrouped Use cases list is one tile (14px corners, 1px solid line, the mock-up's tile border written as rgb because no token has that value and the Row 1591 and 1592 scans refuse a hex); the Commitment column stays at 900 (rules.css hides it there); column heads are small capitals; the id is plain text. */
+.ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) { border: 1px solid rgb(217, 224, 239); border-radius: 14px; overflow: hidden; }
+@media (max-width: 900px) { .ucl-table th.c-cm, .ucl-table td.c-cm { display: table-cell; } .ucl-table col.c-cm { display: table-column; } }
+.ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) table.ucl-table thead th { text-transform: uppercase; letter-spacing: .08em; font-size: 14px; padding: 18px 16px; }
+.ucl-wrap > .wgroup:not(.ucl-group):has(+ .ucl-group) table.ucl-table thead th { text-transform: uppercase; letter-spacing: .08em; font-size: 14px; padding: 18px 16px; }   /* the grouped list's column header row: the same small capitals */
+#usecases .ucl-table .ucl-ref { border: 0; border-radius: 0; padding: 0; background: none; }
+#usecases .ucl-table .ucl-steps { background: none; }
+.ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) table.ucl-table thead th.c-eye .cols-btn { margin-right: -6px; }   /* the Columns icon stays at the right end of the header row with the 16px head padding */
 
 /* Row 1591 (Classic only; Cards keeps its own rule): in Edit the section title box fills the heading row (it was as wide as its text, about 65px), stays on one line, never breaks inside a word, and ends with an ellipsis until it is focused; focused, it scrolls so the whole text is reachable. */
 .sec-t:has(> .sec-title) { width: 100%; }   /* stays inline-block (rules.css .sec-t), so the section head's line box and height are the ones main has; a shrink-to-fit box would give the title's 100% only its own text width */
@@ -553,12 +573,45 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .rs-list { list-style: none; margin: 0; padding: 6px; overflow: auto; }
 .rs-list:empty { display: none; }
 .rs-row { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) 10px; min-height: 32px; padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text); }
-.rs-row:hover { background: var(--grey-100); }
+.rs-row:hover, .rs-row[data-active] { background: var(--grey-100); }
 .rs-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .rs-kind { flex: none; min-width: 96px; font-size: var(--size-caption); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-muted); }
 .rs-label { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .rs-none { margin: 0; padding: 14px var(--space-4); }
 
+/* Row 1419 (Classic only; Cards has no list): the ticked list under the working line. One line per stage, each shrinking with an ellipsis so nothing is clipped without a sign or scrolls sideways at 900; the state is a word, the mark beside it is extra. */
+.ask-stages { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; list-style: none; font-size: var(--size-caption); color: var(--text-muted); }
+.ask-stages li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-stages li[data-state="done"] { color: var(--text); }
+.ask-stage-mark { display: inline-block; min-width: 1em; }
+.ask-stage-state { font-style: italic; margin-inline-start: var(--space-2); }
+.ask-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) .ask-stages li[data-state="in progress"] .ask-stage-mark { animation: ask-stage-pulse 1s ease-in-out infinite; } }
+@keyframes ask-stage-pulse { 50% { opacity: 0.35; } }
+/* Row 1263 (Numbers card, approved mock-up numbers.html), Classic only: Cards keeps its Edit and its page as they were. */
+@media (max-width: 900px) { .slot-left .tpl-figs.n4, .slot-right .tpl-figs.n4, .slot-left .tpl-slots.n4, .slot-right .tpl-slots.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .slot-left .tpl-figs.n3, .slot-right .tpl-figs.n3, .slot-left .tpl-slots.n3, .slot-right .tpl-slots.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }      /* AP3: from 900 px the report is one column, so a half card is as wide as a full one and draws as one */
+.num-bar { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.num-bar-l { font-size: var(--size-caption); color: var(--text-muted); }
+/* The count control "Numbers 3 | 4" and each number's Typed | Live switch: 32 px high, 40 px wide at least, 14 px text, 600 when pressed, 8 px corners, 1 px edge. Drawn here alone (no .seg class, so the shared page style's aqua pill fill never reaches them: it is a picture behind the text). */
+.tpl-edit .num-seg { display: inline-flex; border: 1px solid var(--control-edge); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.tpl-edit .num-seg button { all: unset; box-sizing: border-box; display: grid; place-items: center; height: 32px; min-width: 40px; padding: 0 var(--space-3); font-size: var(--size-small); font-weight: 400; color: var(--text); cursor: pointer; }
+.tpl-edit .num-seg button + button { border-left: 1px solid var(--control-edge); }
+.tpl-edit .num-seg button:hover { background: var(--grey-50); }
+.tpl-edit .num-seg button[aria-pressed="true"] { background-color: var(--brand-navy); color: var(--white); font-weight: 600; }
+.tpl-edit .num-seg button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: -2px; }
+.tpl-edit .num-seg button[aria-pressed="true"]:focus-visible { outline-color: var(--white); outline-offset: -3px; }
+:root[data-theme=dark] .tpl-edit .num-seg button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--grey-500); }
+@media (prefers-color-scheme: dark) { :root[data-theme=auto] .tpl-edit .num-seg button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--grey-500); } }
+.tpl-edit .num-seg button:disabled { color: var(--text-muted); cursor: default; }
+.tpl-edit .num-seg button:disabled:hover { background: none; }
+.tpl-edit .num-source { align-self: flex-start; }
+/* Row 1472 (Classic only): a link in the update notes has the page link look and a visible keyboard ring. */
+.update-notes a { color: var(--link); text-decoration: underline; }
+.update-notes a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Row 1203 part B: Group by and Sort by are icon-only 34x32 buttons (the Work items Group by button's box; the #usecases id rules in rules.css and rules-1b.css would keep them 28 high and auto wide), and the Add use case button sits in the heading row on the h1's line, at its right, not in the tab line. */
+#usecases #ucl-group, #usecases #ucl-sort { width: 2.125rem; height: 2rem; min-width: 0; padding: 2px var(--space-2); gap: 0; }
+#usecases .head { align-items: center; }
+#usecases .head .ucl-tools { margin-bottom: 0; }
 /* Row 1592 (Classic only; Cards keeps its own rule in shell.css): a full width image section shows its heading (number and title) above the picture, in View and in the published file, like every other section. shell.css hides it for the Cards page; the section's own heading display is the one the shared .sec-head rule gives (flex), so no new size or token. The per-section heading switch (.no-head) still hides it in View. */
 .secs .sec[data-type="imagecap"] > .sec-head:has(~ .tpl-fullimg) { display: flex; }
 /* Row 1606 (Classic only; Cards untouched): a Tile-off section is clear, so the band-coloured strip the comfortable-density left slot paints beside it (rules.css item 1311) goes too. */

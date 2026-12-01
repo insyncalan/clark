@@ -70,7 +70,7 @@ def page_html():
             assert done.returncode == 0, done.stderr
             script = out.read_text(encoding="utf-8").replace("</script", "<\\/script")
         THEME = ROOT / "src" / "clark" / "themes" / "prototype-2.0"
-        css = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "clark" / "brand" / "tokens.css", PAGE / "shell.css", PAGE / "src" / "edit" / "edit.css", THEME / "rules.css", THEME / "rules-2.css") if p.is_file())
+        css = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "clark" / "brand" / "tokens.css", PAGE / "shell.css", PAGE / "src" / "edit" / "edit.css", THEME / "rules.css", THEME / "rules-1b.css", THEME / "rules-2.css") if p.is_file())
         _HTML["html"] = ('<!doctype html>\n<html lang="en-GB"><head><meta charset="utf-8"><title>t</title>'
                          f'<style id="theme">{css}</style></head>\n<body><script id="clark-boot" type="application/json">{{"token":"t"}}</script>'
                          f'<div id="root"></div>\n<script>{script}</script>\n</body></html>\n')
@@ -188,7 +188,7 @@ class Grid(Page):          # AP1, AP2
 
 
 class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
-    def test_tile_at_both_widths_radius_12_border_2_selected_is_accent(self):
+    def test_tile_radius_12_border_2_and_selected_is_accent(self):
         for page in (1400, 900):
             self.mount(many(3), page)
             self.assertEqual(self.style(".tpl-gal-tile:nth-child(1)", "borderTopLeftRadius", "borderTopWidth", "borderTopStyle", "borderTopColor"),
@@ -207,13 +207,13 @@ class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
             self.val(f"document.querySelector('.tpl-gal-tile:nth-child(3)').dispatchEvent(new KeyboardEvent('keydown', {{key: {json.dumps(key)}, bubbles: true}}))")
             self.until("document.querySelector('.tpl-gal-tile:nth-child(3).sel')", f"{key!r} selects")
 
-    def test_frame_radius_9_cover_and_the_blue_grey_ground(self):
+    def test_frame_radius_9_cover_and_background(self):
         for page in (1400, 900):
             self.mount(many(2), page)
             self.assertEqual(self.style(".tpl-gal-frame", "borderTopLeftRadius", "overflow", "backgroundColor"), ["9px", "hidden", "rgb(230, 235, 246)"])   # --grey-100 (the mock-up draws #E8EDF8, a hex the Classic guards refuse)
             self.assertEqual(self.style(".tpl-gal-frame img", "objectFit"), ["cover"])
 
-    def test_add_tile_is_dashed_and_gone_at_six(self):
+    def test_add_tile_is_dashed_with_min_height_120(self):
         for page, _ in WIDTHS:
             with self.subTest(page):
                 self.add_tile_at(page)
@@ -229,7 +229,27 @@ class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
         self.mount(many(6), page)
         self.assertEqual(self.count(".tpl-gal-add"), 0)
 
-    def test_the_empty_area_is_one_large_dashed_area_with_the_words(self):
+    def test_add_tile_plus_is_bold_and_hover_turns_border_and_text_to_the_accent(self):
+        """AP5 (regression pin: the code was already built): the "+" is bold; hovering the add tile turns its border and text accent."""
+        for page, _ in WIDTHS:
+            for dark in (False, True):
+                with self.subTest(f"{page} dark={dark}"):
+                    self.dark(dark)
+                    self.mount(many(3), page)
+                    self.assertEqual(self.style(".tpl-gal-add b", "fontWeight"), ["700"])
+                    before = self.style(".tpl-gal-add", "borderTopColor", "color")
+                    r = self.val("(function(){ const r = document.querySelector('.tpl-gal-add').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+                    self.cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": r[0], "y": r[1], "button": "none", "buttons": 0}, self.sid)
+                    accent = self.val("getComputedStyle(document.documentElement).getPropertyValue('--brand-blue')")
+                    self.until("document.querySelector('.tpl-gal-add').matches(':hover')", "the pointer is over the add tile")
+                    after = self.style(".tpl-gal-add", "borderTopColor", "color")
+                    self.assertNotEqual(after, before, "hover changes border and text")
+                    self.assertEqual(after[0], after[1], "border and text share one colour")
+                    self.assertEqual(self.val(f"(function(){{ const e = document.createElement('i'); e.style.color = {json.dumps(accent.strip())}; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }})()"), after[0], "and it is the accent")
+                    self.cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 2, "y": 2, "button": "none", "buttons": 0}, self.sid)
+            self.dark(False)
+
+    def test_empty_area_has_min_height_200_and_its_words(self):
         for page in (1400, 900):
             self.mount("", page)
             self.assertEqual(self.count(".tpl-gal-tile"), 0)
@@ -241,11 +261,12 @@ class Parts(Page):         # AP3, AP4, AP5, AP6, AP11
             self.assertEqual(self.style(".tpl-gal-empty b", "fontSize")[0], "28px")
             self.assertEqual(self.style(".tpl-gal-empty span", "fontSize")[0], self.style(".tpl-gal-empty", "fontSize")[0], "the words keep the inherited size")
 
-    def test_caption_13px_muted_margin_8_2_0_at_both_widths(self):
+    def test_caption_under_the_frame_13px_muted(self):
         for page in (1400, 900):
             self.mount(many(2, {"items": {"1": {"caption": "Fictional site visit"}}}), page)
             self.assertEqual(self.count(".tpl-gal-tcap"), 1, "only an image with a caption has one")
             self.assertEqual(self.text(".tpl-gal-tcap"), "Fictional site visit")
+            self.assertGreaterEqual(self.val("document.querySelector('.tpl-gal-tcap').getBoundingClientRect().top"), self.val("document.querySelector('.tpl-gal-frame').getBoundingClientRect().bottom"), "the caption sits under the frame")
             self.assertEqual(self.style(".tpl-gal-tcap", "fontSize", "color", "marginTop", "marginRight", "marginBottom", "marginLeft", "textAlign"),
                              ["13px", "rgb(71, 85, 119)", "8px", "2px", "0px", "2px", "start"])
 
@@ -372,7 +393,7 @@ class Adding(Page):        # the file picker, the drop, the refusals
 
 
 class Words(Page):         # the fields and the count line
-    def test_description_caption_then_the_count_line_last_and_no_300(self):
+    def test_count_note_has_no_300_dpi_and_the_fields_words(self):
         self.mount(many(3))
         kids = self.val("[...document.querySelector('.tpl-gal-edit').children].map(e => e.className || e.tagName)")
         self.assertLess(kids.index("tpl-gal-fields"), self.val("[...document.querySelector('.tpl-gal-edit').children].findIndex(e => e.hasAttribute('data-count'))"))
@@ -445,6 +466,288 @@ class ApprovedWords(Page):     # every approved string of the Edit page, charact
         self.until("(F.toast() || {}).text === 'Description saved.'", "said")
         self.assertEqual(self.toast_text(), "Description saved.")
         self.assertEqual(self.body()["items"]["1"]["alt"], "A fictional room")
+
+
+NAVY_75 = "rgba(6, 47, 58, 0.75)"
+NAVY_78 = "rgba(6, 47, 58, 0.78)"
+DESCRIBED = {"items": {"1": {"caption": "Fictional one", "alt": "First"}, "2": {"caption": "Fictional two", "alt": "Second"}, "3": {"caption": "Fictional three", "alt": "Third"}}}
+
+
+class Tools(Page):         # AP7, AP8, AP10, AP12, AP15 (the moves, the bins, the focus dot, the toolbar, the toast with Undo)
+    _down = False
+
+    def tearDown(self):
+        self.dark(False)
+        self._down = False
+        self.mouse("mouseMoved", 2, 2)
+
+    def mouse(self, kind, x, y):
+        self.cdp.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left" if self._down or kind == "mouseReleased" else "none",
+                                                   "buttons": 1 if self._down else 0, "clickCount": 0 if kind == "mouseMoved" else 1}, self.sid)
+
+    def centre(self, sel):
+        return self.val(f"(function(){{ const r = document.querySelector({json.dumps(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }})()")
+
+    def size(self, sel):
+        return self.val(f"(function(){{ const r = document.querySelector({json.dumps(sel)}).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }})()")
+
+    def inset(self, inner, outer):
+        """[top, left, right] of `inner` inside `outer`'s 2px border, rounded."""
+        got = self.val(f"(function(){{ const a = document.querySelector({json.dumps(inner)}).getBoundingClientRect(), b = document.querySelector({json.dumps(outer)}).getBoundingClientRect(); return [a.top - b.top - 2, a.left - b.left - 2, b.right - 2 - a.right]; }})()")
+        return [round(x) for x in got]
+
+    def drag(self, src, dst):
+        self.mouse("mouseMoved", *self.centre(src))
+        self._down = True
+        self.mouse("mousePressed", *self.centre(src))
+        x0, y0 = self.centre(src)
+        x1, y1 = self.centre(dst)
+        for k in range(1, 5):
+            self.mouse("mouseMoved", x0 + (x1 - x0) * k / 4, y0 + (y1 - y0) * k / 4)
+        self.mouse("mouseReleased", x1, y1)
+        self._down = False
+
+    def shown(self, sel):
+        return self.val(f"getComputedStyle(document.querySelector({json.dumps(sel)})).visibility") == "visible"
+
+    def toast_now(self):
+        return self.val("F.toast()")
+
+    def test_a_dragged_tile_is_30_percent_opaque_and_full_again_after_the_drop(self):
+        """AP3 (regression pin: the code was already built): while a tile is dragged its source stays at opacity .3."""
+        for page in (1400, 900):
+            with self.subTest(page):
+                self.mount(many(3, DESCRIBED), page)
+                self.assertEqual(self.style(".tpl-gal-tile:nth-child(1)", "opacity"), ["1"])
+                src, dst = ".tpl-gal-tile:nth-child(1) .tpl-gal-move", ".tpl-gal-tile:nth-child(3) .tpl-gal-frame"
+                self.mouse("mouseMoved", *self.centre(src))
+                self._down = True
+                self.mouse("mousePressed", *self.centre(src))
+                x0, y0 = self.centre(src)
+                x1, y1 = self.centre(dst)
+                for k in range(1, 3):
+                    self.mouse("mouseMoved", x0 + (x1 - x0) * k / 4, y0 + (y1 - y0) * k / 4)
+                self.until("document.querySelector('.tpl-gal-tile:nth-child(1)').classList.contains('dragging')", "the source tile is marked as dragged")
+                self.assertEqual(self.style(".tpl-gal-tile:nth-child(1)", "opacity"), ["0.3"])
+                self.assertEqual(self.style(".tpl-gal-tile:nth-child(2)", "opacity"), ["1"], "the others stay solid")
+                self.mouse("mouseMoved", x1, y1)
+                self.mouse("mouseReleased", x1, y1)
+                self._down = False
+                self.until("document.querySelectorAll('.tpl-gal-tile.dragging').length === 0", "the drop ends the drag")
+                self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-tile')].map(e => getComputedStyle(e).opacity).join()"), "1,1,1")
+
+    def test_move_dots_24_by_24_on_hover_or_selected_only_and_a_drag_is_one_undo_step(self):
+        for page in (1400, 900):
+            for dark in (False, True):
+                with self.subTest(f"{page} dark={dark}"):
+                    self.dark(dark)
+                    self.mount(many(3, DESCRIBED), page)
+                    self.mouse("mouseMoved", 2, 2)
+                    for n in (1, 2, 3):
+                        dots = f".tpl-gal-tile:nth-child({n}) .tpl-gal-move"
+                        self.assertEqual(self.count(dots), 1)
+                        self.assertEqual(self.size(dots), [24, 24])
+                        self.assertEqual(self.style(dots, "borderTopLeftRadius", "color", "fontSize", "backgroundColor"), ["6px", "rgb(255, 255, 255)", "13px", NAVY_75])
+                        self.assertEqual(self.val(f"document.querySelector({json.dumps(dots)}).title"), "Drag to move")
+                        self.assertEqual(self.val(f"document.querySelector({json.dumps(dots)}).getAttribute('aria-label')"), f"Move image {n}")
+                        self.assertEqual(self.inset(dots, f".tpl-gal-tile:nth-child({n})")[:2], [6, 6], "6px from the top and left")
+                    self.assertTrue(self.shown(".tpl-gal-tile:nth-child(1) .tpl-gal-move"), "the selected tile shows its dots")
+                    self.assertFalse(self.shown(".tpl-gal-tile:nth-child(2) .tpl-gal-move"), "a tile not hovered and not selected hides them")
+                    self.mouse("mouseMoved", *self.centre(".tpl-gal-tile:nth-child(2) .tpl-gal-frame"))
+                    self.until("getComputedStyle(document.querySelector('.tpl-gal-tile:nth-child(2) .tpl-gal-move')).visibility === 'visible'", "hover shows the dots")
+                    self.assertFalse(self.shown(".tpl-gal-tile:nth-child(3) .tpl-gal-move"))
+                    self.mouse("mouseMoved", 2, 2)
+                    # a drag: image 1 to the third place; its caption and description go with it, in one step
+                    self.mount(many(3, DESCRIBED), page)
+                    self.drag(".tpl-gal-tile:nth-child(1) .tpl-gal-move", ".tpl-gal-tile:nth-child(3) .tpl-gal-frame")
+                    self.until("F.server.calls.length >= 1", "the move was sent")
+                    self.until("[...document.querySelectorAll('.tpl-gal-tile')].map(e => e.dataset.slot).join() === '2,3,1'", "the tiles are in the new order")
+                    self.assertEqual(len(self.calls()), 1, "one step")
+                    self.assertIn(self.calls()[0]["path"], ("/api/change", "/api/section-body"))
+                    sent = self.body()
+                    self.assertEqual(sent["v"], 2)
+                    self.assertEqual(sent["order"][:3], ["2", "3", "1"])
+                    self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-tcap')].map(e => e.textContent)"), ["Fictional two", "Fictional three", "Fictional one"], "the captions went with their images")
+                    self.assertEqual(sent["items"], DESCRIBED["items"], "the words stay with their slot")
+                    self.assertEqual(self.toast_text(), "Image moved.")
+                    self.assertTrue(self.toast_now()["undo"], "one Undo")
+
+    def test_the_bin_on_an_image_removes_it_in_one_undo_step(self):
+        for page in (1400, 900):
+            for dark in (False, True):
+                with self.subTest(f"{page} dark={dark}"):
+                    self.dark(dark)
+                    self.mount(many(3, DESCRIBED), page)
+                    self.mouse("mouseMoved", 2, 2)
+                    for n in (1, 2, 3):
+                        bin_ = f".tpl-gal-tile:nth-child({n}) .tpl-gal-bin"
+                        self.assertEqual(self.count(bin_), 1)
+                        self.assertEqual(self.size(bin_), [26, 26])
+                        self.assertEqual(self.style(bin_, "borderTopLeftRadius", "backgroundColor"), ["7px", NAVY_78])
+                        self.assertEqual(self.val(f"document.querySelector({json.dumps(bin_)}).title"), "Remove this image")
+                        self.assertEqual(self.val(f"document.querySelector({json.dumps(bin_)}).getAttribute('aria-label')"), f"Remove image {n}")
+                        top, _, right = self.inset(bin_, f".tpl-gal-tile:nth-child({n})")
+                        self.assertEqual([top, right], [6, 6], "6px from the top and right")
+                    self.assertTrue(self.shown(".tpl-gal-tile:nth-child(1) .tpl-gal-bin"))
+                    self.assertFalse(self.shown(".tpl-gal-tile:nth-child(2) .tpl-gal-bin"))
+                    self.mouse("mouseMoved", *self.centre(".tpl-gal-tile:nth-child(2) .tpl-gal-frame"))
+                    self.until("getComputedStyle(document.querySelector('.tpl-gal-tile:nth-child(2) .tpl-gal-bin')).visibility === 'visible'", "hover shows the bin")
+                    self.mouse("mouseMoved", *self.centre(".tpl-gal-tile:nth-child(2) .tpl-gal-bin"))
+                    self.until("getComputedStyle(document.querySelector('.tpl-gal-tile:nth-child(2) .tpl-gal-bin')).backgroundColor === 'rgb(190, 58, 43)'", "the bin goes red under the pointer")
+                    self.val("document.querySelector('.tpl-gal-tile:nth-child(2) .tpl-gal-bin').click()")
+                    self.until("document.querySelectorAll('.tpl-gal-tile').length === 2", "the image is gone")
+                    self.assertEqual([(c["path"], c["slot"], c["bytes"]) for c in self.calls()], [("/api/section-image", "2", 0)], "one step: the image taken out of its slot")
+                    self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-tile')].map(e => e.dataset.slot)"), ["1", "3"])
+                    self.assertEqual(self.toast_text(), "Image removed.")
+                    self.assertTrue(self.toast_now()["undo"], "the toast offers Undo")
+
+    def test_undo_after_a_move_puts_the_image_back_in_its_slot(self):
+        self.mount(many(3, DESCRIBED), 1400)
+        order = "[...document.querySelectorAll('.tpl-gal-tile')].map(e => e.dataset.slot).join()"
+        caps = "[...document.querySelectorAll('.tpl-gal-tcap')].map(e => e.textContent)"
+        self.assertEqual(self.val(order), "1,2,3")
+        was, saved = self.val(caps), self.body()
+        self.drag(".tpl-gal-tile:nth-child(1) .tpl-gal-move", ".tpl-gal-tile:nth-child(3) .tpl-gal-frame")
+        self.until(f"{order} === '2,3,1'", "the tiles are in the new order")
+        self.assertTrue(self.toast_now()["undo"])
+        self.val("F.undo()")
+        self.until(f"{order} === '1,2,3'", "Undo put the first image back in its slot")
+        self.assertEqual(self.val(caps), was, "the captions are back with their images")
+        self.assertEqual(self.body(), saved, "the saved section is as it was before the move")
+        self.assertEqual(self.calls()[-1]["path"], "/api/undo")
+
+    def test_undo_after_a_remove_brings_the_image_back_with_its_description(self):
+        self.mount(many(3, DESCRIBED), 1400)
+        tiles = "[...document.querySelectorAll('.tpl-gal-tile')].map(e => e.dataset.slot).join()"
+        was = self.body()
+        self.val("document.querySelector('.tpl-gal-tile:nth-child(2) .tpl-gal-bin').click()")
+        self.until("document.querySelectorAll('.tpl-gal-tile').length === 2", "the image is gone")
+        self.assertTrue(self.toast_now()["undo"])
+        self.val("F.undo()")
+        self.until(f"{tiles} === '1,2,3'", "Undo brought the image back into its slot")
+        self.assertEqual(self.body(), was, "the picture and its description are as they were")
+        self.assertEqual(self.body()["items"], DESCRIBED["items"])
+        self.assertEqual(self.calls()[-1]["path"], "/api/undo")
+
+    def test_toolbar_bin_and_delete_key_remove_the_image_and_delete_in_a_box_does_nothing(self):
+        press = "new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})"
+        for page in (1400, 900):
+            with self.subTest(page):
+                self.mount(many(3, DESCRIBED), page)
+                self.val("document.querySelector('.tpl-gal-tile:nth-child(2)').click()")
+                self.until("document.querySelector('.tpl-gal-tile:nth-child(2).sel')", "selected")
+                self.val("document.querySelector('.tpl-gal-bar [data-act=remove]').click()")
+                self.until("document.querySelectorAll('.tpl-gal-tile').length === 2", "the toolbar bin removed it")
+                self.assertEqual([(c["path"], c["slot"]) for c in self.calls()], [("/api/section-image", "2")])
+                self.assertTrue(self.toast_now()["undo"])
+                # the Delete key: the selected image, with the focus on its tile
+                self.mount(many(3, DESCRIBED), page)
+                self.val("document.querySelector('.tpl-gal-tile:nth-child(3)').click()")
+                self.until("document.querySelector('.tpl-gal-tile:nth-child(3).sel')", "selected")
+                self.val(f"(function(){{ const t = document.querySelector('.tpl-gal-tile:nth-child(3)'); t.focus(); t.dispatchEvent({press}); return 1; }})()")
+                self.until("document.querySelectorAll('.tpl-gal-tile').length === 2", "Delete removed the selected image")
+                self.assertEqual([(c["path"], c["slot"]) for c in self.calls()], [("/api/section-image", "3")])
+                # typing in a box: nothing
+                self.mount(many(3, DESCRIBED), page)
+                self.val("document.querySelector('.tpl-gal-fields .rt-view').click()")
+                self.until("document.querySelector('.tpl-gal-fields [contenteditable=true]')", "the caption box is an editor")
+                self.val(f"(function(){{ const e = document.querySelector('.tpl-gal-fields [contenteditable=true]'); e.focus(); e.dispatchEvent({press}); return 1; }})()")
+                self.val(f"(function(){{ const i = document.querySelector('.tpl-gal-fields input[type=text]'); i.focus(); i.dispatchEvent({press}); return 1; }})()")
+                self.cdp.js("new Promise(r => setTimeout(r, 400))", self.sid)
+                self.assertEqual(self.count(".tpl-gal-tile"), 3)
+                self.assertEqual(self.calls(), [], "Delete in a box sends nothing")
+
+    def test_the_selected_tile_shows_its_own_focus_dot_and_a_shape_change_keeps_it(self):
+        for page in (1400, 900):
+            for dark in (False, True):
+                with self.subTest(f"{page} dark={dark}"):
+                    self.dark(dark)
+                    self.mount(many(3, {"items": {"2": {"fx": 200, "fy": 800}}}), page)
+                    dot = "[data-focus-dot]"
+                    self.assertEqual(self.count(dot), 1, "one dot, on the selected tile only")
+                    self.assertEqual(self.count(".tpl-gal-tile.sel [data-focus-dot]"), 1)
+                    self.assertEqual(self.size(dot), [28, 28])
+                    self.assertEqual(self.style(dot, "borderTopLeftRadius")[0], "50%")
+
+                    def at(n):
+                        return self.val(f"(function(){{ const f = document.querySelector('.tpl-gal-tile:nth-child({n}) .tpl-gal-frame').getBoundingClientRect(), d = document.querySelector('[data-focus-dot]').getBoundingClientRect(); return [Math.round(((d.left + d.width / 2 - f.left) / f.width) * 1000), Math.round(((d.top + d.height / 2 - f.top) / f.height) * 1000)]; }})()")
+                    for got, want in zip(at(1), (500, 500)):
+                        self.assertAlmostEqual(got, want, delta=3)
+                    self.val("document.querySelector('.tpl-gal-tile:nth-child(2)').click()")
+                    self.until("document.querySelector('.tpl-gal-tile:nth-child(2) [data-focus-dot]')", "the dot moved to the selected tile")
+                    self.assertEqual(self.count(dot), 1)
+                    for got, want in zip(at(2), (200, 800)):
+                        self.assertAlmostEqual(got, want, delta=3)
+                    # its own: a key on image 2's dot changes image 2 only
+                    self.val("(function(){ const d = document.querySelector('[data-focus-dot]'); d.focus(); d.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); return 1; })()")
+                    self.until("F.server.calls.length >= 1", "the focus was saved")
+                    sent = self.body()
+                    self.assertEqual(sent["items"]["2"], {"fx": 250, "fy": 800})
+                    self.assertNotIn("1", sent["items"], "image 1 keeps its own (default) point")
+                    self.assertEqual(sent["v"], 2)
+                    self.assertEqual(len(self.calls()), 1, "one step")
+                    # a change of shape keeps each image's point
+                    self.val("document.querySelector('.tpl-gal-bar [data-act=shape-square]').click()")
+                    self.until("F.body('ABC-S-1').shape === 'square'", "the shape was saved")
+                    self.assertEqual(self.body()["items"]["2"], {"fx": 250, "fy": 800}, "the shape change kept the focus point")
+                    self.until("document.querySelector('.tpl-gal-tiles.s11')", "drawn square")
+                    for got, want in zip(at(2), (250, 800)):
+                        self.assertAlmostEqual(got, want, delta=3)
+
+    def test_toolbar_groups_and_icon_names(self):
+        groups = [["Columns", [["cols-2", "Two across"], ["cols-3", "Three across"]]],
+                  ["Shape of every image", [["shape-4:3", "All 4:3"], ["shape-square", "All square"], ["shape-16:9", "All 16:9"], ["shape-whole", "Whole images"]]],
+                  ["Selected image", [["crop", "Crop"], ["reset", "Reset"], ["replace", "Replace the selected image"], ["remove", "Remove the selected image"]]]]
+        icons = {"cols-2": "two", "cols-3": "three", "shape-4:3": "4:3", "shape-square": "square", "shape-16:9": "16:9", "shape-whole": "whole", "crop": "crop", "reset": "reset", "replace": "replace", "remove": "remove"}
+        for page in (1400, 900):
+            for dark in (False, True):
+                with self.subTest(f"{page} dark={dark}"):
+                    self.dark(dark)
+                    self.mount(many(3), page)
+                    self.assertEqual(self.val("document.querySelector('.tpl-gal-bar').getAttribute('role')"), "toolbar")
+                    got = self.val("[...document.querySelectorAll('.tpl-gal-bar [role=group]')].map(g => [g.getAttribute('aria-label'), [...g.querySelectorAll('button')].map(b => [b.dataset.act, b.getAttribute('aria-label'), b.querySelector('svg').dataset.icon])])")
+                    self.assertEqual([[g, [[a, n] for a, n, _ in bs]] for g, bs in got], groups)
+                    for _, bs in got:
+                        for act, name, icon in bs:
+                            self.assertEqual(icon, icons[act], f"{name}: the icon name")
+                    self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-bar > button')].map(b => [b.dataset.act, b.getAttribute('aria-label'), b.querySelector('svg').dataset.icon])"), [["add-bar", ADD, "add"]], "the plus, after the groups")
+                    self.assertEqual(self.val("document.querySelector('.tpl-gal-bar').lastElementChild.dataset.act"), "add-bar", "at the right")
+                    self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-bar button')].every(b => { const r = b.getBoundingClientRect(); return Math.round(r.width) === 32 && Math.round(r.height) === 30; })"), True, "32 x 30 buttons")
+                    self.assertEqual(self.val("[...document.querySelectorAll('.tpl-gal-bar [data-act^=cols], .tpl-gal-bar [data-act^=shape]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.act)"), ["cols-3", "shape-4:3"], "the defaults are pressed")
+                    self.assertFalse(self.val("document.documentElement.scrollWidth > document.documentElement.clientWidth"), "no sideways scroll")
+            self.dark(False)
+            self.mount(many(6), page)
+            self.assertEqual(self.count(".tpl-gal-bar [data-act=add-bar]"), 0, "the plus is gone at six")
+            self.mount(many(3), page)
+            self.val("document.querySelector('.tpl-gal-bar [data-act=cols-2]').click()")
+            self.until("F.body('ABC-S-1').columns === 2", "two across was saved")
+            self.until("document.querySelector('.tpl-gal-tiles.c2')", "drawn two across")
+            self.val("document.querySelector('.tpl-gal-bar [data-act=\"shape-16:9\"]').click()")
+            self.until("F.body('ABC-S-1').shape === '16:9'", "the shape was saved")
+
+    def test_toast_5_seconds_with_undo(self):
+        for page in (1400, 900):
+            with self.subTest(page):
+                self.mount(many(3, DESCRIBED), page)
+                self.drag(".tpl-gal-tile:nth-child(1) .tpl-gal-move", ".tpl-gal-tile:nth-child(2) .tpl-gal-frame")
+                self.until("(F.toast() || {}).text === 'Image moved.'", "a move says so")
+                self.assertEqual(self.toast_now()["kind"], "done")
+                self.assertTrue(self.toast_now()["undo"], "the move offers Undo")
+                self.mount(many(2), page)
+                self.val("add(1)", True)
+                self.until("(F.toast() || {}).text === 'Image added.'", "an add says so")
+                self.assertTrue(self.toast_now()["undo"], "the add offers Undo")
+                self.mount(many(3), page)
+                self.val("document.querySelector('.tpl-gal-tile:nth-child(2) .tpl-gal-bin').click()")
+                self.until("(F.toast() || {}).text === 'Image removed.'", "a remove says so")
+                t0 = self.cdp.js("performance.now()", self.sid)
+                self.assertTrue(self.toast_now()["undo"], "the remove offers Undo")
+                self.cdp.js("new Promise(r => setTimeout(r, 3500))", self.sid)
+                self.assertIsNotNone(self.toast_text(), "still there at 3.5 s")
+                self.until("F.toast() === null", "it goes", 8)
+                took = (self.cdp.js("performance.now()", self.sid) - t0) / 1000
+                self.assertGreater(took, 4.5)
+                self.assertLess(took, 5.6)
 
 
 if __name__ == "__main__":

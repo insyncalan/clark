@@ -104,6 +104,12 @@ if mode == "fail":
     sys.exit(1)
 if mode == "empty":
     sys.exit(0)
+if mode == "stream":                               # row 1744: one event per line, with a gap after each, so the run is still going while the lines arrive
+    for line in rd("stream").splitlines():
+        sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+        time.sleep(float(rd("gap", "0.3")))
+    sys.exit(int(rd("streamcode", "0") or "0"))
 if mode == "litter":
     for folder in (".", tmp):
         with open(os.path.join(folder, "left-behind.txt"), "w", encoding="utf-8") as f:
@@ -193,8 +199,77 @@ class Arguments(Fake):
     def test_the_command_line_is_exactly_the_fixed_flags(self):
         self.assertEqual(ac.arguments("/x/claude"), [
             "/x/claude", "--print", "--safe-mode", "--disable-slash-commands", "--tools", "", "--strict-mcp-config",
-            "--setting-sources", "", "--no-session-persistence", "--max-turns", "1", "--output-format", "json",
+            "--setting-sources", "", "--no-session-persistence", "--max-turns", "1", "--output-format", "stream-json", "--verbose",
             "--system-prompt", ask.RULES])
+
+    # ----- row 1744: the steps of a run, passed on as the command writes them (the events have the shape of the Mac run's, claude 2.1.319) -----
+    STREAM_READ = [
+        {"type": "system", "subtype": "init", "tools": ["Read"], "model": "m"},
+        {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/x"}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "apple"}]}},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "banana apple cherry"}]}},
+        {"type": "result", "subtype": "success", "is_error": False, "result": "banana apple cherry", "usage": {"input_tokens": 3, "output_tokens": 4}},
+    ]
+    STREAM_TEXT = [STREAM_READ[0], STREAM_READ[1], STREAM_READ[4], STREAM_READ[5]]
+
+    def stream_run(self, events, gap=0.3, code=0):
+        self.mode("stream")
+        self.put("stream", "\n".join(e if isinstance(e, str) else json.dumps(e) for e in events))
+        self.put("gap", str(gap))
+        self.put("streamcode", str(code))
+        got = []
+        req = replace(self.request(), on_step=lambda step: got.append((step, time.monotonic())))
+        out = self.provider.ask(req)
+        return out, got, time.monotonic()
+
+    def test_a_run_reports_steps_as_they_come(self):
+        out, got, ended = self.stream_run(self.STREAM_READ)
+        self.assertEqual(out, "banana apple cherry")
+        self.assertEqual([g[0] for g in got], [("init", ""), ("tool", "Read"), ("text", ""), ("result", "")])
+        self.assertTrue(all(t < ended - 0.1 for _s, t in got[:3]), "the first steps came only when the run was over")
+        self.assertGreater(got[1][1] - got[0][1], 0.2)           # each step came as its own line was written, not all at the end
+
+    def test_a_text_only_run_reports_init_text_and_result(self):
+        out, got, _ended = self.stream_run(self.STREAM_TEXT, gap=0.05)
+        self.assertEqual(out, "banana apple cherry")
+        self.assertEqual([g[0] for g in got], [("init", ""), ("text", ""), ("result", "")])
+        self.assertEqual(self.provider.last_tokens, 7)
+
+    def test_a_run_without_a_result_or_with_an_error_fails_as_before_and_still_reports_what_it_saw(self):
+        for events, code in ((self.STREAM_READ[:5], 0), (["not json", "{broken", *self.STREAM_READ[:2]], 0),
+                             ([*self.STREAM_READ[:4], {"type": "result", "subtype": "error_during_execution", "is_error": True, "result": "x"}], 0),
+                             (self.STREAM_READ, 1)):
+            out, got, _ended = self.stream_run(events, gap=0.01, code=code)
+            self.assertIsInstance(out, ask.Failure)
+            self.assertEqual(out.message, ac.NO_ANSWER)
+            self.assertTrue(all(g[0][0] in ("init", "tool", "text", "result") for g in got))
+
+    def test_a_two_mib_line_without_a_newline_is_cut_and_the_next_line_still_reports(self):
+        # the cut rule: when the unfinished line (no newline yet) is over MAX_LINE (1 MiB) it is dropped whole; what follows of it up to its newline is a
+        # fragment that is no JSON object and is skipped; the next line is read normally
+        got = []
+        reader = ac.StepReader(got.append)
+        big, chunk = b"x" * (2 << 20), 65536
+        for i in range(0, len(big), chunk):
+            reader.feed(big[i:i + chunk])
+            self.assertLessEqual(len(reader.buf), ac.StepReader.MAX_LINE + chunk)       # never grows without bound
+        reader.feed(b"\n" + json.dumps(self.STREAM_READ[2]).encode() + b"\n")
+        self.assertEqual(got, [("tool", "Read")])
+        self.assertEqual(reader.buf, b"")
+        events = [self.STREAM_READ[0], "x" * (2 << 20), *self.STREAM_READ[2:]]          # the same through a real run: one 2 MiB line without a newline of its own
+        self.provider = self.make(max_out=4 << 20)                                      # the usual output limit would end this run as too long, as it always did
+        out, steps, _ended = self.stream_run(events, gap=0.01)
+        self.assertEqual(out, "banana apple cherry")
+        self.assertEqual([g[0] for g in steps], [("init", ""), ("tool", "Read"), ("text", ""), ("result", "")])
+
+    def test_a_step_hook_that_raises_never_changes_the_answer(self):
+        self.mode("stream")
+        self.put("stream", "\n".join(json.dumps(e) for e in self.STREAM_TEXT))
+        self.put("gap", "0.01")
+        def boom(_step):
+            raise RuntimeError("x")
+        self.assertEqual(self.provider.ask(replace(self.request(), on_step=boom)), "banana apple cherry")
 
     def test_there_is_no_cost_cap_flag_on_the_command_line_and_none_is_required(self):
         for model in (None, "opus"):
@@ -204,7 +279,7 @@ class Arguments(Fake):
 
     def test_every_flag_the_run_uses_is_checked_in_the_help_except_the_documented_unlisted_one(self):
         used = {a for a in ac.arguments("/x/claude", model="opus")[1:] if a.startswith("--") and a != ask.RULES}
-        self.assertEqual(used, set(ac.NEEDED_FLAGS) | {"--max-turns", ac.MODEL_FLAG})
+        self.assertEqual(used, set(ac.NEEDED_FLAGS) | {"--max-turns", "--verbose", ac.MODEL_FLAG})      # row 1744: --verbose goes with stream-json
         self.assertNotIn("--model", ac.NEEDED_FLAGS, "#54, on purpose: only a run that asks for a model needs it")
         self.assertNotIn("--model", ac.NEVER_FLAGS)
         self.assertNotIn("--model", ac.arguments("/x/claude"), "no model chosen: the command's own is used")
@@ -524,14 +599,16 @@ class NativeProgram(Fake):
         self.assertEqual(self.found(link, roots=(str(self.d),)), (None, ac.NOT_NATIVE))
         self.assertEqual(self.found(link, roots=(str(outside),)), (target, None))
 
-    def test_the_first_place_that_holds_anything_decides(self):
+    def test_a_refused_or_broken_entry_is_passed_over_for_a_later_good_one(self):   # row 1626 (was: the first place decides)
         good = self.program()
-        self.assertEqual(ac.find_command((str(self.cmd), str(good)), roots=(str(self.d),)), (None, ac.NOT_NATIVE),
-                         "a refused command is never passed over for another one")
+        self.assertEqual(ac.find_command((str(self.cmd), str(good)), roots=(str(self.d),)), (good, None),
+                         "a refused command is passed over for a later good one")
+        self.assertEqual(ac.find_command((str(self.cmd),), roots=(str(self.d),)), (None, ac.NOT_NATIVE), "all refused: still refused")
         self.assertEqual(ac.find_command((str(self.d / "none"), str(good)), roots=(str(self.d),)), (good, None))
         broken = self.d / "broken"
         broken.symlink_to(self.d / "gone")
-        self.assertEqual(ac.find_command((str(broken), str(good)), roots=(str(self.d),)), (None, ac.NOT_NATIVE))
+        self.assertEqual(ac.find_command((str(broken), str(good)), roots=(str(self.d),)), (good, None))
+        self.assertEqual(ac.find_command((str(broken),), roots=(str(self.d),)), (None, ac.NOT_NATIVE))
 
     def test_a_folder_further_up_that_others_can_change_is_refused_unless_it_is_sticky(self):
         up = self.d / "up"

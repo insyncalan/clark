@@ -15,7 +15,7 @@ function measure(el) {
   el.style.setProperty("--sx", String(on.offsetWidth / v.offsetWidth));
 }
 
-export function Toggle({ pill }) {      // pill: the Dashboard's, drawn at the left of the report bar (#665); otherwise the top bar's
+export function Toggle({ pill, icons }) {      // icons: row 1445 (Classic): the pill is an eye and a pencil with no word as text (the words stay as aria-label and title); Cards keeps its words      // pill: the Dashboard's, drawn at the left of the report bar (#665); otherwise the top bar's
   const box = useRef(null), watch = useRef({ el: null, ro: null });
   useLayoutEffect(() => {       // on each render, and again when the pill or its buttons change size (a resize, a late font) or the fonts load
     if (!pill) return;
@@ -38,8 +38,8 @@ export function Toggle({ pill }) {      // pill: the Dashboard's, drawn at the l
   const editing = mode.value === "edit";
   return (
     <span class={pill ? "modes seg glide" : "modes"} ref={box} role="group" aria-label="View or Edit">
-      <button type="button" class="mode" data-mode="view" title={singleKeys.value ? "View (V)" : "View"} aria-keyshortcuts={singleKeys.value ? "V" : undefined} aria-pressed={editing ? "false" : "true"} onClick={() => { mode.value = "view"; }}>View</button>
-      <button type="button" class="mode" data-mode="edit" title={singleKeys.value ? "Edit (E)" : "Edit"} aria-keyshortcuts={singleKeys.value ? "E" : undefined} aria-pressed={editing ? "true" : "false"} onClick={() => { mode.value = "edit"; }}>{pill ? <svg class="tb-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3z" /></svg> : null}Edit</button>
+      <button type="button" class="mode" data-mode="view" title={singleKeys.value ? "View (V)" : "View"} aria-keyshortcuts={singleKeys.value ? "V" : undefined} aria-pressed={editing ? "false" : "true"} aria-label={icons ? "View" : undefined} onClick={() => { mode.value = "view"; }}>{icons ? <svg class="tb-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" /><circle cx="10" cy="10" r="2.4" /></svg> : "View"}</button>
+      <button type="button" class="mode" data-mode="edit" title={singleKeys.value ? "Edit (E)" : "Edit"} aria-keyshortcuts={singleKeys.value ? "E" : undefined} aria-pressed={editing ? "true" : "false"} aria-label={icons ? "Edit" : undefined} onClick={() => { mode.value = "edit"; }}>{pill || icons ? <svg class="tb-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3z" /></svg> : null}{icons ? null : "Edit"}</button>
     </span>
   );
 }

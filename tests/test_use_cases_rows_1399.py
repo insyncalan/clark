@@ -1,6 +1,6 @@
 """Row 1399 (Use cases rows audit, Classic only): computed styles at 1400 and 900, light and dark.
 Run: python3 dev/run_tests.py test_use_cases_rows_1399
-Spec: cell padding 6px 12px, hover F3F5FB (dark keeps the Theme grey), title weight 500, reference as a chip (1px 8794B3, radius 4, padding 2px 8px, 13px 500),
+Spec: cell padding 6px 12px, hover F3F5FB (dark keeps the Theme grey), title weight 500, reference as plain text since Row 1203 AP7 (was a chip),
 no progress bar under the next steps, view tabs 15px with padding 6px 8px. In a grouped card the cells are 6px 4px (ticket 1399 row 1)."""
 import unittest
 
@@ -35,10 +35,7 @@ class Rows:
                     self.assertEqual(g["pad"], ["6px", "12px", "6px", "12px"], "cell padding")
                     self.assertGreaterEqual(g["minH"], 40, "min-height 40 (the fixture rows hold two lines, so this one is natural height)")
                     self.assertEqual(g["title"], "500", "title weight")
-                    ring = "rgb(135, 148, 179)" if mode == "light" else None
-                    self.assertEqual(g["chip"][:2] + g["chip"][3:], ["1px", "solid", "4px", "2px", "8px", "13px", "500", "inline-block"], "reference chip")
-                    if ring:
-                        self.assertEqual(g["chip"][2], ring, "chip ring 8794B3")
+                    self.assertEqual((g["chip"][0], g["chip"][4], g["chip"][5]), ("0px", "0px", "0px"), "Row 1203 AP7: the reference is plain text, no box (no border, no padding)")
                     self.assertEqual(g["prg"], "none", "no progress bar")
                     self.assertEqual(g["tab"], ["15px", "6px", "8px", "6px", "8px"], "view tabs")
                     r = p.js("(() => { const b = document.querySelectorAll('#usecases tbody tr[data-uc]')[1].getBoundingClientRect(); return [b.left + 20, b.top + b.height / 2]; })()")

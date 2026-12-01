@@ -94,6 +94,15 @@ class Starters(unittest.TestCase):
         self.assertEqual(got[2][1], "Text with image")
         self.assertEqual(got[3][1], "Text and Image Side by Side")
 
+    def test_the_text_with_image_part_starts_empty_so_the_page_shows_the_sample_picture(self):
+        """#1251 (mock-up: 'sample image on the image template'): the Blank starter's image part is an empty picture section ({"v":2}, no pictures), the state that draws the
+        sample picture in Edit (test_sample_slot_1251 pins the drawing). Regression pin: passes on main."""
+        got = run("(() => { const s = T.startSections('blank')[1]; return [s.type, s.body]; })()")
+        self.assertEqual(got[0], "textimage")
+        body = json.loads(got[1])
+        self.assertEqual(body, {"v": 2})
+        self.assertNotIn("pictures", body)
+
     def test_hand_added_sections_never_gantt_or_work_items(self):
         self.assertEqual(run("T.HAND_NEVER"), ["gantt", "gantttable", "workitems"])
         types = run("T.handTemplates().map((t) => t.type)")

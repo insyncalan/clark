@@ -38,8 +38,9 @@ class SourcePins(unittest.TestCase):
 
     def test_e_add_control_only_when_editing_and_glance_gets_clean(self):
         jsx = read("components", "Section.jsx")
-        self.assertIn('editing && section.type === "usecases" && tools.ucEdit ? <tools.ucEdit.Configure section={section} /> : null', jsx)
-        self.assertIn('<Glance tools={tools} clean={clean} />', jsx)
+        self.assertIn('editing && tpl && tpl.Configure ? <tpl.Configure section={section} tools={tools} /> : null', jsx)
+        self.assertIn('<LegacySection section={section} tools={tools} clean={clean} />', jsx)      # row 1189: Section hands the old glance to LegacySection with clean
+        self.assertIn('<Glance tools={tools} clean={clean} />', read("components", "LegacySection.jsx"))
 
 
 class PublishedSections(unittest.TestCase):

@@ -8,14 +8,16 @@ output. clark never sees, keeps or sends a key: the command holds its own sign-i
 
 The safety steps, each one tested in tests/test_ask_claude.py with a fake command:
 - MAC ONLY: on any other system nothing is started and one fixed sentence (`MAC_ONLY`) is the status.
-- FOUND IN FIXED PLACES ONLY (`PLACES`): an absolute path, never the PATH of whatever started clark, never a shell. The first place
-  that holds anything decides; a later place is never tried after a refused one.
+- FOUND IN FIXED PLACES ONLY (`PLACES`): an absolute path, never the PATH of whatever started clark, never a shell. The places are
+  tried in order: a broken or refused entry is passed over (with a short reason code, and never run) and the next place is tried;
+  the first one that passes every check is the command.
 - A NATIVE PROGRAM ONLY (`native_problem`): the place is followed to the file it names, and that file must be a Mac program (a
   Mach-O file, never a script such as an npm or nvm shim, which would need a PATH the run does not give), a plain file owned by
   this user, writable by nobody else, in a folder writable by nobody else, inside the person's home folder or Homebrew's folders.
   The run starts that exact file, so the file checked is the file run.
 - FAILS CLOSED ON VERSION AND FLAGS: `claude --version` must read as a version and `claude --help` must list every flag in
-  `NEEDED_FLAGS`; otherwise nothing is sent and the status says to update the command. Kept per file (path, size, time, inode).
+  `NEEDED_FLAGS`; otherwise nothing is sent and the status says to update the command. Remembered for each file (path, size, time,
+  inode), one entry per file; a check that ran out of time is not remembered.
 - FAILS CLOSED ON THE SIGN-IN (`login_problem`): before every question, `claude auth status` must report a Claude sign-in
   (`authMethod` "claude.ai"). An API key, an API key script, a token or another provider is refused, so a question can never move
   to paid use by accident; not signed in, or an answer that can't be read, sends nothing.
@@ -23,8 +25,8 @@ The safety steps, each one tested in tests/test_ask_claude.py with a fake comman
   (no settings file is read: the smoke test found that `--safe-mode` alone still ran the person's `apiKeyHelper`, a script that
   supplies an API key), `--disable-slash-commands`, `--tools ""` (no tool at all), `--strict-mcp-config` (no MCP server),
   `--no-session-persistence` (nothing saved under ~/.claude), `--system-prompt` with the fixed rules (the default prompt, which
-  carries the folder, the platform and the date, is replaced), `--max-turns 1`, a pinned `--output-format json`
-  (one result object, read strictly), with no per-question cost cap (row 1293: the person has a plan). Never `--bare` (it would allow an API key only and never the sign-in),
+  carries the folder, the platform and the date, is replaced), `--max-turns 1`, a pinned `--output-format stream-json` with `--verbose`
+  (one event per line, steps passed on as each is read, the answer the one `result` event, read strictly), with no per-question cost cap (row 1293: the person has a plan). Never `--bare` (it would allow an API key only and never the sign-in),
   never `--add-dir`, never a model except one of `MODELS` (a fixed list of the command's aliases), never a file argument. `--max-turns` is documented for print mode but some versions leave it
   out of `--help`, so it is in `UNLISTED_FLAGS`: sent, not looked for (with no tools there is one answer either way).
 - SCRUBBED ENVIRONMENT (`child_env`): an allow-list built from nothing: HOME, USER and LOGNAME from the system's own record of
@@ -70,7 +72,7 @@ MODELS = ("opus", "sonnet", "haiku", "fable")      # #54: the only --model value
 MODEL_NAMES = {"opus": "Opus", "sonnet": "Sonnet", "haiku": "Haiku", "fable": "Fable"}
 UNLISTED_FLAGS = ("--max-turns",)                 # documented for print mode, missing from some versions' --help: sent, not checked
 NEVER_FLAGS = ("--bare", "--add-dir", "--mcp-config", "--settings", "--dangerously-skip-permissions", "--resume", "--continue",
-               "--verbose", "--append-system-prompt", "--plugin-dir", "--agents")
+               "--append-system-prompt", "--plugin-dir", "--agents")
 SAFE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 KEEP_ENV = ("HOME", "USER", "LOGNAME", "LANG")      # what the sign-in and the text need; everything else is left out
 # Set in the child, never copied from clark's. The first three are the ones the design read named (no telemetry, no self-update,
@@ -168,7 +170,7 @@ def arguments(path, canary="", system=None, model=None, person=""):
         raise ValueError("model")
     pick = ["--model", model] if model else []
     return [str(path), "--print", "--safe-mode", "--disable-slash-commands", "--tools", "", "--strict-mcp-config",
-            "--setting-sources", "", "--no-session-persistence", "--max-turns", "1", "--output-format", "json",
+            "--setting-sources", "", "--no-session-persistence", "--max-turns", "1", "--output-format", "stream-json", "--verbose",
             *pick, "--system-prompt", ask.system_prompt(canary, system, person)]
 
 
@@ -204,10 +206,7 @@ def connector_arguments(base, call):
         if a == "--safe-mode":
             continue
         keep.append(ask_connector_args.LOADER if (a == "" and args[i - 1] == "--tools") else a)
-    args = ["stream-json" if a == "json" and keep[i - 1] == "--output-format" else a for i, a in enumerate(keep)]
-    args = [CONNECTOR_TURNS if a == "1" and args[i - 1] == "--max-turns" else a for i, a in enumerate(args)]
-    at = args.index("--output-format")
-    return args[:at + 2] + ["--verbose"] + args[at + 2:]
+    return [CONNECTOR_TURNS if a == "1" and keep[i - 1] == "--max-turns" else a for i, a in enumerate(keep)]       # row 1744: the plain run already streams (stream-json, --verbose)
 
 
 def roots_for(home=None):
@@ -295,13 +294,16 @@ def missing_case(name="claude"):
 
 
 def find_command(places=PLACES, roots=None):
-    """(the resolved absolute Path of the command, None), or (None, plain reason). The first place that holds anything decides."""
+    """(the resolved absolute Path of the command, None), or (None, plain reason). The first place that passes the native checks
+    is answered; a broken or refused entry before it is passed over, and when none passes the plain reason is the first refusal's."""
     path, why, _code = find_checked(places, roots)
     return path, why
 
 
-def find_checked(places=PLACES, roots=None):
-    """find_command with a third item: the short code of the check that failed (None when it was found)."""
+def candidates(places=PLACES, roots=None):
+    """Row 1626: every place that holds anything, in order, as (place, real, code): `real` the resolved Path when it passes the native
+    checks, else None and the short code of the check it failed ("dangling_link" for a link to nothing, else native_reason's).
+    Nothing is run here; the caller passes over a refused entry and goes on to the next place."""
     roots = roots_for() if roots is None else tuple(roots)
     for place in _expand(places):
         p = Path(place)
@@ -310,11 +312,27 @@ def find_checked(places=PLACES, roots=None):
         try:
             real = p.resolve(strict=True)
         except (OSError, RuntimeError):
-            return None, NOT_NATIVE, "unreadable"
+            yield place, None, "dangling_link"
+            continue
         if native_problem(real, roots):
-            return None, NOT_NATIVE, native_reason(real, roots) or "owner"
-        return real, None, None
-    return None, NOT_INSTALLED, "not_found"
+            yield place, None, native_reason(real, roots) or "owner"
+        else:
+            yield place, real, None
+
+
+def find_checked(places=PLACES, roots=None, passed=None, skip=()):
+    """find_command with a third item: the short code of the check that failed (None when it was found). Row 1626: a refused or
+    broken entry is passed over (added to the list `passed` as (place, code), when one is given) and the next place is tried; a
+    path in `skip` is passed over too. When none passes, the first refusal is the answer."""
+    first = None
+    for place, real, code in candidates(places, roots):
+        if real is None:
+            if passed is not None and (place, code) not in passed:
+                passed.append((place, code))
+            first = first or code
+        elif real not in skip:
+            return real, None, None
+    return (None, NOT_NATIVE, first) if first else (None, NOT_INSTALLED, "not_found")
 
 
 def listed_flags(text):
@@ -415,9 +433,82 @@ def model_unavailable(out):
     return False
 
 
-def run(args, data, env, limit, max_out, stop=None):
+def run(args, data, env, limit, max_out, stop=None, on_data=None):
     """One run of the command (platform.run_stoppable: its own group, its own folders, the environment exactly `env`)."""
-    return platform.run_stoppable(args, data, env, limit, max_out, stop=stop, prefix="clark-ask-", tmp_names=TMP_NAMES)
+    return platform.run_stoppable(args, data, env, limit, max_out, stop=stop, prefix="clark-ask-", tmp_names=TMP_NAMES, on_data=on_data)
+
+
+def step_of(event):
+    """Row 1744: the steps one stream event stands for, as (kind, tool name) pairs: ("init", ""), ("tool", the tool's name), ("text", "") or ("result", "").
+    Only the event's type and the type and tool name of its message.content blocks are read; nothing of what the model or a tool wrote is kept."""
+    if not isinstance(event, dict):
+        return []
+    kind = event.get("type")
+    if kind == "system" and event.get("subtype") == "init":
+        return [("init", "")]
+    if kind == "result":
+        return [("result", "")]
+    if kind != "assistant" or not isinstance(event.get("message"), dict) or not isinstance(event["message"].get("content"), list):
+        return []
+    steps = []
+    for block in event["message"]["content"]:
+        if isinstance(block, dict) and block.get("type") == "tool_use" and isinstance(block.get("name"), str):
+            steps.append(("tool", block["name"][:100]))
+        elif isinstance(block, dict) and block.get("type") == "text":
+            steps.append(("text", ""))
+    return steps
+
+
+class StepReader:
+    """Row 1744: gets the command's output in chunks while it runs, cuts it into lines and passes each line's steps to `callback` at once.
+    A line that is not one JSON object is skipped; a callback that raises is dropped, the run goes on."""
+    MAX_LINE = 1 << 20
+
+    def __init__(self, callback):
+        self.callback, self.buf = callback, b""
+
+    def feed(self, chunk):
+        self.buf += chunk
+        *lines, self.buf = self.buf.split(b"\n")
+        if len(self.buf) > self.MAX_LINE:
+            self.buf = b""
+        for line in lines:
+            self.line(line)
+
+    def line(self, raw):
+        try:
+            event = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            return
+        for s in step_of(event):
+            if self.callback is None:
+                return
+            try:
+                self.callback(s)
+            except Exception:
+                self.callback = None
+
+    def end(self):
+        rest, self.buf = self.buf, b""
+        if rest.strip():
+            self.line(rest)
+
+
+def result_of(out):
+    """The command's one `result` event, as the one JSON object read_answer reads, or `out` unchanged when no line of it is one (then it is read as it always was)."""
+    found = []
+    try:
+        lines = out.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        return out
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            found.append(event)
+    return json.dumps(found[0]).encode("utf-8") if len(found) == 1 else out        # none or two: not one result, so it is read (and refused) as it always was
 
 
 @dataclass(frozen=True)
@@ -468,7 +559,7 @@ class ClaudeCommand(ask.Provider):
     """The Claude command as an ask.Provider. `places`, `roots`, `env`, `limit` and `max_out` are seams for the tests (a fake
     command); clark itself uses the defaults."""
     provider = PROVIDER
-    models = MODELS                            # what `model` may be; a command for another provider has its own list
+    models: tuple[str, ...] = MODELS                            # what `model` may be; a command for another provider has its own list
     command_name = "claude"
     not_found_words = NOT_FOUND_WORDS
 
@@ -481,14 +572,26 @@ class ClaudeCommand(ask.Provider):
         self.guard = threading.Lock()          # #284: a run is registered, and Stop looks at it and ends it, only under this
         self.owner = None                      # who asked for the run now going (ask.Request.owner), set and cleared under the guard
         self.model_listed = False              # #54: whether the checked command's --help lists MODEL_FLAG
-        self.checked = {}                      # (path, size, mtime, inode, device) -> the version and flag check, once per file
+        self.checked = {}                      # (path, size, mtime, inode, device) -> (passed, flag_code, model_listed): the version and flag check, once per file
         self.timed_out = False                 # row 1492: the version or flag check ran out of time (it says "took too long", not "update it")
+        self.passed_over = []                  # row 1626: (place, code) of each place the last search passed over
+        self.path_only = False                 # row 1626: the command is on the person's PATH only: reported, never run
+        self.flag_code = None                  # row 1626: why the last version or flag check failed
         self.failed = None                     # the short code of the check that last failed (see command and login_problem), None when none did
         self.connector_runner = None           # row 1306: the discovery command's seam for tests (None: the real one)
         self.last_used = ""                    # row 1306: the Used line of the last connector run (names only), "" when none was used
-        self.last_line = None                  # row 1306: the whole UsedLine of the last run that had a connector On and found, None otherwise
+        self.mine = threading.local()          # row 1458: the Used line is kept per thread (a question runs on one thread), never shared between two asks
+        self.last_line = None                  # row 1306: the whole UsedLine of the last run that had a connector On and found, None otherwise (this thread's: see last_line below)
         self.last_tokens = None                # row 1294: the tokens the command reported for the last answered question, None when none were
         self.passed = None                     # (path, when) of the last sign-in check status() passed, used once by ask()
+
+    @property
+    def last_line(self):
+        return getattr(self.mine, "line", None)      # row 1458: the line of the run this thread made last
+
+    @last_line.setter
+    def last_line(self, value):
+        self.mine.line = value
 
     # ----- the checks -----
     def command(self):
@@ -500,32 +603,58 @@ class ClaudeCommand(ask.Provider):
         if platform.system() != platform.MAC:           # the fixed places, the process handling and the sign-in are the Mac's
             self.failed = "container" if platform.container_mode() else "not_mac_os"
             return None, MAC_ONLY
-        path, why, code = find_checked(self.places, self.roots)
-        if path is None:
-            self.failed = code
-            return None, (self.not_found_words[missing_case(self.command_name)] if why == NOT_INSTALLED else why)
-        try:
-            st = path.stat()
-            key = (str(path), st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
-        except OSError:
-            self.failed = "not_found"
-            return None, NOT_INSTALLED
-        if key not in self.checked:
-            self.checked = {key: self._flags_ok(path)}
-        good = self.checked[key]
-        if not good:
-            if self.timed_out:
-                self.checked = {}                  # a check that ran out of time is not a verdict: Check again runs it again
-            self.failed = "slow" if self.timed_out else "version_flags"
-        return (path, None) if good else (None, CANT_USE)
+        self.passed_over, self.path_only, skip, bad = [], False, [], None
+        while True:
+            path, why, code = find_checked(self.places, self.roots, self.passed_over, skip)
+            if path is None or path in skip:
+                break
+            try:
+                st = path.stat()
+                key = (str(path), st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev)
+            except OSError:
+                self.passed_over.append((str(path), "unreadable"))     # the file went after a good resolve: not a link to nothing
+                skip.append(path)
+                continue
+            if key not in self.checked:
+                self.flag_code = None
+                ok = self._flags_ok(path)
+                if ok:
+                    self.flag_code = None
+                if self.timed_out:                 # a check that ran out of time is not a verdict: the next call runs it again
+                    self.checked.pop(key, None)
+                else:
+                    for old in [k for k in self.checked if k[0] == key[0]]:
+                        del self.checked[old]      # the same file, changed: only its own old memory goes
+                    self.checked[key] = (ok, self.flag_code, self.model_listed)
+            else:
+                ok, self.flag_code, self.model_listed = self.checked[key]
+                self.timed_out = False
+            if ok:
+                self.failed = None
+                return path, None
+            self.passed_over.append((str(path), self.flag_code or "version_flags"))
+            bad = "slow" if self.timed_out else (bad or "version_flags")
+            skip.append(path)
+        if bad:
+            self.failed = bad
+            return None, CANT_USE
+        if path is None and code != "not_found":
+            self.failed = "unreadable" if code == "dangling_link" else code     # the log (ai_connect.log_check) knows no dangling_link: the old code
+            return None, why
+        self.failed = code or "not_found"
+        case = missing_case(self.command_name)         # looked up once
+        self.path_only = case == "elsewhere"
+        return None, self.not_found_words[case] if why == NOT_INSTALLED else why
 
     def _flags_ok(self, path):
         status, out, _code = run([str(path), "--version"], b"", self.env, self.check_limit, 4096)
         self.timed_out = status == "slow"
+        self.flag_code = "slow" if self.timed_out else "version"
         if status != "ok" or not VERSION.match(out):
             return False
         status, out, _code = run([str(path), "--help"], b"", self.env, self.check_limit, MAX_HELP)
         self.timed_out = status == "slow"
+        self.flag_code = "slow" if self.timed_out else "flags_missing"
         if status != "ok":
             return False
         listed = listed_flags(out.decode("utf-8", "replace"))
@@ -577,7 +706,7 @@ class ClaudeCommand(ask.Provider):
         return {"connected": path is not None, "why": words}
 
     # ----- one question -----
-    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person=""):
+    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person="", on_step=None):
         """Send `text` to the command at `path` (already checked) and read its answer: the reply text, or an ask.Failure.
         A usage limit gives a `LimitReached` (never a switch to another model: the caller offers, the person chooses)."""
         args = arguments(path, canary, system, model, person)
@@ -586,10 +715,14 @@ class ClaudeCommand(ask.Provider):
         if screened:
             args = connector_arguments(args, call)
             text = CONNECTOR_NOTE + "\n\n" + text
-        status, out, _code = run(args, text.encode("utf-8"), self.env, self.limit, self.max_out, stop=self.stop_event)
+        reader = StepReader(on_step) if on_step is not None else None
+        status, out, _code = run(args, text.encode("utf-8"), self.env, self.limit, self.max_out, stop=self.stop_event, on_data=reader.feed if reader else None)
+        if reader is not None and status in ("ok", "failed"):
+            reader.end()
         self.last_used = ""
         self.last_line = None
         self.last_tokens = None
+        raw = out                                  # row 1744: limit_reached and model_unavailable read the whole stream, before any reduction to the result line
         if screened and status == "ok":
             names = part_of()
             good, line, result = ask_connector_stream.inspect(out, {names[c] for c in connectors if c in names})
@@ -601,9 +734,11 @@ class ClaudeCommand(ask.Provider):
                 problem = ask_connector_stream.init_problem(out)
                 return ask.Failure(CONNECTOR_EXTRA_TOOLS if problem == "extra" else CONNECTOR_UNAVAILABLE if problem else CONNECTOR_REFUSED)
             out = result
-        if status in ("ok", "failed") and limit_reached(out):
+        elif status == "ok":
+            out = result_of(out)                   # row 1744: the plain run streams too; its answer is the result event, read as before
+        if status in ("ok", "failed") and limit_reached(out if screened else raw):          # screened: out is already the result by design
             return limit_failure(model)
-        if status in ("ok", "failed") and model is not None and model_unavailable(out):
+        if status in ("ok", "failed") and model is not None and model_unavailable(out if screened else raw):
             return ask.Failure(MODEL_UNAVAILABLE)
         if status == "stopped":
             return ask.Failure(ask.STOPPED)
@@ -648,7 +783,7 @@ class ClaudeCommand(ask.Provider):
                     return ask.Failure(MODEL_NOT_OFFERED)  # nothing is sent, and a question with no model is unaffected
                 model = None
             return self.answer(path, self.envelope(request.text), request.canary, system, model, tuple(getattr(request, "connectors", ())),
-                               getattr(request, "person", ""))
+                               getattr(request, "person", ""), getattr(request, "on_step", None))
         finally:
             with self.guard:
                 self.owner = None

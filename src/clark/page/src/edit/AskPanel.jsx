@@ -9,6 +9,7 @@ import { stopRestore } from "../router.js";
 import { askProvider } from "./askState.js";
 import { draft, panelOpen, panelState, panelDocker, panelDisconnected, panelModel, panelStanding, panelWidth, panelFocus, turns, pending, chatEpoch, handed, answersReady, queue, queueHeld, queueDrop, QUEUE_MAX, subject, setQueue, closePanel, newChat, setWidth, resetWidth, clampWidth, widthRange, drawQuip, quipDelay } from "./askPanelState.js";
 import * as W from "./askWords.js";
+import * as P from "./askProgress.js";
 import { copyAnswer, hasActions, questionBefore, recallStep } from "./askActions.js";
 import { classicTheme } from "../components/Contents.jsx";
 import { pills, asking } from "./askPills.js";
@@ -54,6 +55,15 @@ function readOf(r) {
 // Row 1292: a citation or a Used chip opens that item or milestone in its peek, which sits left of the panel (the panel stays open).
 const cited = (t) => (classicTheme() ? sourcesOf(t.items) : []);       // row 1292: sources are Classic only; their CSS is the Classic theme's, so Cards draws none
 const openCite = (id) => openPeek(id, kindOf(id) === "milestone" ? "milestone" : "item");
+
+async function get(path) {
+  try {
+    const r = await zoneFetch(path, { headers: { "X-Clark-Token": token() }, cache: "no-store" });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  } catch (e) {
+    return { status: 0, body: null };
+  }
+}
 
 async function post(path, body) {
   try {
@@ -114,6 +124,8 @@ export function AskPanel() {
   };
   const recalled = useRef(0);                  // row 1292: how many earlier questions Up-arrow has brought back since the box was last typed in
   const [secs, setSecs] = useState(0);
+  const [runId, setRunId] = useState("");              // row 1419: the run id the server made for the question that is out (Classic only); "" when none
+  const [prog, setProg] = useState({ done: [], at: 0 });      // what the server says is done, and when the page last saw that change
   const [quip, setQuip] = useState("");
   const [said, setSaid] = useState("");            // row 1220: what a screen reader is told when a message is queued or removed
   const waiting = queue.value, held = queueHeld.value, dropping = queueDrop.value;
@@ -181,6 +193,16 @@ export function AskPanel() {
     return () => clearTimeout(t);
   }, [busy]);
 
+  useEffect(() => {      // row 1419: while a question is out, ask the server which of clark's own stages are done; no poll once it has ended or Stop was pressed
+    if (!busy || !runId) { setProg({ done: [], at: 0 }); return undefined; }
+    setProg({ done: [], at: nowMs() });
+    const stop = P.watch(async () => {
+      const r = await get("/api/ask/progress?run=" + encodeURIComponent(runId));
+      return r.status === 200 && r.body && r.body.ok === true && Array.isArray(r.body.done) ? r.body.done : null;
+    }, (done) => setProg((was) => (was.done.length === done.length ? was : { done, at: nowMs() })));
+    return () => stop();
+  }, [busy, runId]);
+
   if (!open && !leaving) return null;
 
   // #1292 S14: files come from the paperclip, a drop on the panel or a paste; what cannot be taken says why in plain words.
@@ -247,8 +269,13 @@ export function AskPanel() {
     const about = subject.value;                     // row 1292: the chip's subject goes ahead of the question; the chat shows only the person's words
     const body = { project: project.value, question: about ? W.ABOUT_LEAD(about.kind, about.id, about.name) + q : q, earlier };
     if (att && att.length) body.files = await F.encodeFiles(att);
+    if (classicTheme()) {                            // row 1419: the server makes the run id and gives it back at once; the question goes with it. No id (a failed start): the question is asked as before, with no list
+      const started = await post("/api/ask/start", {});
+      if (started.status === 200 && started.body && started.body.ok === true && typeof started.body.run === "string" && epoch === chatEpoch.value && !stopped.current) { body.run = started.body.run; setRunId(started.body.run); }
+    }
     const r = await post("/api/ask", body);
     pending.value = false;
+    setRunId("");                                      // row 1419: the list is gone the moment the POST returns, whether it answered or failed
     setNote("");                                     // the Stopping line is over once the turn (answer or stopped line) is here
     if (epoch !== chatEpoch.value) return;           // row 1119: the page was left meanwhile; the answer belongs to a chat that is gone
     const b = r.body;
@@ -363,6 +390,7 @@ export function AskPanel() {
 
   async function stop() {
     stopped.current = true;
+    setRunId("");                                      // row 1419: Stop ends the list at once
     setNote(W.STOPPING_LINE);
     await post("/api/ask/stop", {});
   }
@@ -491,10 +519,23 @@ export function AskPanel() {
         ))}
       </div>
       {busy ? (
+        <>
         <p class="ask-work" id="ask-work">
           <span class="ask-dots" aria-hidden="true"><i /><i /><i /></span>
           {classic ? <span class="ask-quip ask-step" id="ask-step" aria-hidden="true">{W.workingLine(askProvider.value, secs)}</span> : <span class="ask-quip" id="ask-quip" aria-hidden="true">{quip}</span>}
         </p>
+        {classic && runId ? (() => {
+          const rows = P.view(prog.done, nowMs() - prog.at, askProvider.value);
+          return (
+            <>
+              <ol class="ask-stages" id="ask-stages">
+                {rows.map((s) => <li key={s.id} data-stage={s.id} data-state={s.state}><span class="ask-stage-mark" aria-hidden="true">{s.state === W.STATE_DONE ? W.TICK : s.state === W.STATE_WORKING ? W.MOVING : ""}</span> <span class="ask-stage-name">{s.name}</span> <span class="ask-stage-dot" aria-hidden="true">·</span> <span class="ask-stage-state">{s.state}</span></li>)}
+              </ol>
+              <span class="ask-sr" role="status" aria-live="polite">{P.announce(rows)}</span>
+            </>
+          );
+        })() : null}
+        </>
       ) : (state === "ready" || state === "off") && !text.trim() ? (
         <div class="ask-pills" id="ask-pills" role="group" aria-label={W.PILLS_LABEL}>
           {(subject.value && !helpOpen.value ? (W.PILLS_ABOUT[subject.value.kind] || []) : pills(view.value, list, helpOpen.value, stateOf(rows.value, filterCtx().today))).map((q) => <button type="button" key={q} disabled={state === "off"} aria-disabled={state === "off" ? "true" : undefined} onClick={() => send(null, asking(q, list))}>{q}</button>)}
@@ -572,7 +613,7 @@ export function AskPanel() {
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing) send(e);
           }} />
         <div class="ask-actions">
-          {filesOk ? <input ref={picker} type="file" id="ask-file-input" multiple hidden accept=".txt,.md,.csv" tabindex="-1" onChange={(e) => { addFiles(Array.from(e.currentTarget.files)); e.currentTarget.value = ""; }} /> : null}
+          {filesOk ? <input ref={picker} type="file" id="ask-file-input" multiple hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.xlsm,.pptx" tabindex="-1" onChange={(e) => { addFiles(Array.from(e.currentTarget.files)); e.currentTarget.value = ""; }} /> : null}
           {filesOk ?
           <button type="button" class="pkp-btn" id="ask-attach" title={F.ATTACH_LABEL} aria-label={F.ATTACH_LABEL} disabled={state !== "ready"} onClick={() => picker.current && picker.current.click()}><Icon name="paperclip" /></button> : null}
           {busy ? (

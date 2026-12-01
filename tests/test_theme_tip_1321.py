@@ -32,7 +32,7 @@ HOVER = """(() => { const e = document.elementFromPoint(%d, %d).closest('[data-t
 
 class Source(unittest.TestCase):
     def test_block_is_before_row_1393_and_has_no_colour_literal(self):
-        t = RULES.read_text(encoding="utf-8")
+        t = RULES.read_text(encoding="utf-8") + RULES.with_name("rules-1b.css").read_text(encoding="utf-8")
         self.assertLess(t.index("/* Row 1321"), t.index("/* Row 1393"))
         b = t[t.index("/* Row 1321"):t.index("/* Row 1393")]
         rules = re.sub(r"/\*.*?\*/", "", b, flags=re.S)

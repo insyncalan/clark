@@ -760,7 +760,7 @@ def _moved(cell, stored):
 
 # ── Reading the workbook ──────────────────────────────────────────────────────
 
-_SCHEMA_INFO = {}
+_SCHEMA_INFO: dict[str, dict[str, tuple]] = {}
 
 
 def _table_info(store, table):
@@ -1308,7 +1308,7 @@ def _gantt_sheet(self, ws):
         self.stage(kind="new", table=GANTT, sheet=sheet, row=rn, after=new, fp=fp, typed=rid)
 
 
-_Reader.gantt_sheet = _gantt_sheet
+setattr(_Reader, "gantt_sheet", _gantt_sheet)
 
 
 # item 1390: the two Milestones columns an older export wrote (State set by you; the mock-up calls them State chosen and Chosen by you):

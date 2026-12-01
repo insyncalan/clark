@@ -146,9 +146,8 @@ class SettingsChips(unittest.TestCase):
         self.assertIn('<nav class="set-bar"', views)
         self.assertIn('aria-current={page[0] === slug ? "page" : undefined}', views)
         self.assertIn('NEEDS_PROJECT = ["ClientFolder", "ReviewDays", "GanttSetting"]', views)
-        self.assertIn("Publishing, Freshness and Gantt need an open project.", self.TEXT)
         # the Help words still name the cards, which are the same cards; they are rewritten for the menu in a later stage of row 1024
-        self.assertIn("Profile, Publishing, Personal, Freshness, Gantt, Logs and diagnostics, Projects, Data, Backups, Version and updates, Brands, Theme, People, Asking and Quit, in the order the cards are drawn.", self.TEXT)
+        self.assertIn("Settings shows one page at a time. The menu down the left lists the pages in four groups: You (Profile, Look), All projects (Projects overview, Backups), Project settings (Reports and pages, Brand and publishing, People, ask clark, Data) and Help and about (Version and updates, Logs and diagnostics).", self.TEXT)
 
     def test_published_reports_is_no_longer_a_settings_card(self):      # row 1087: it is a page of its own, reached from the profile circle
         views = code("components", "Views.jsx")
@@ -205,7 +204,7 @@ class SlashInHelp(unittest.TestCase):
         store = code("help", "helpStore.js")
         self.assertIn('e.key === "/" && helpOpen.value && singleKeys.value', store)       # only while the switch is on
         line = flat(SECS["using-help"])
-        self.assertIn("[[?]] opens Help from any page. In Help, [[/]] goes to the search box, unless the letter keys are turned off in Settings › Personal › Keys.", line)
+        self.assertIn("[[?]] opens Help from any page. In Help, [[/]] goes to the search box, unless the letter keys are turned off in Settings › Look.", line)
         self.assertNotIn("Single-key", line)       # the switch's own name stays in the V and E key rows only (test_single_keys)
         every = flat(RAW)
         self.assertNotIn("In Help, it goes to the search box instead", every)

@@ -2,6 +2,8 @@ import { zoneFetch } from "../api.js";
 // The page's one way to ask for an AI suggestion (#72). Two clients with the same methods: the STUB (canned replies, no network, for
 // tests) and realAiClient below (one fetch to the server's route, a stop signal, one fixed error line for any failure):
 //   status()                     -> "ready" | "off" | "not_signed_in" | "busy"   (the card does not ask unless it is "ready")
+//   live(request, signal)        -> Promise of {answer, count}: the slash editor's test on the picked work items (read only; the server sends back no change);
+//                                   rejects with the server's own line when it gives one
 //   suggest(request, signal)     -> Promise of {html, notes: [string], changes: [{op: "same"|"del"|"add", text}]}; rejects on a
 //                                   failure, and with an AbortError when the signal stops it
 // request is {option, place, text, instruction}: the chosen text, the option and Ask…'s one line, and nothing else.
@@ -36,6 +38,11 @@ export function stubAiClient(opts = {}) {
     calls: [],
     status: () => opts.state || "ready",
     release() { if (open) open(); },
+    live(request) {
+      client.calls.push(request);
+      if (opts.fail) return Promise.reject(new Error("canned failure"));
+      return Promise.resolve({ answer: opts.answer || "", count: (request.items || []).length + (request.sections || []).length });
+    },
     suggest(request, signal) {
       client.calls.push(request);
       return new Promise((resolve, reject) => {
@@ -86,6 +93,28 @@ export function realAiClient({ token, fetchFn } = {}) {
         else { state = "off"; words = ""; }
       } catch (e) { state = "off"; words = ""; gone = false; }
       return state;
+    },
+    // The live test (row 1425, AP1 and AP2): POST /api/ai/live with {project, text, items}. A run that was stopped or did not answer is a 200 with ok:false and
+    // the server's own line, which is kept; any other failure is the fixed line. The reply's `changes` is never read: a live run is read only.
+    async live(request, signal) {
+      const stopped = () => Object.assign(new Error("stopped"), { name: "AbortError" });
+      if (signal && signal.aborted) throw stopped();
+      const ctl = new AbortController();
+      const onAbort = () => { ctl.abort(); send("POST", "/api/ai/stop", {}).catch(() => {}); };
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      try {
+        const r = await send("POST", "/api/ai/live", { project: request.project, text: request.text, items: request.items, ...(request.sections && request.sections.length ? { sections: request.sections } : {}) }, ctl.signal);
+        const b = await r.json().catch(() => null);
+        if (signal && signal.aborted) throw stopped();
+        if (r.status === 200 && b && b.ok === true && typeof b.answer === "string" && Number.isInteger(b.count)) return { answer: b.answer, count: b.count };
+        if (b && (b.code === "off" || b.code === "not_signed_in")) state = b.code;
+        throw new Error(b && b.ok === false && typeof b.message === "string" && b.message ? b.message : AI_FAILED_LINE);
+      } catch (e) {
+        if (e && e.name === "AbortError") throw stopped();
+        throw e instanceof Error && e.message ? e : new Error(AI_FAILED_LINE);
+      } finally {
+        if (signal) signal.removeEventListener("abort", onAbort);
+      }
     },
     async suggest(request, signal) {
       const stopped = () => Object.assign(new Error("stopped"), { name: "AbortError" });

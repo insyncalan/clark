@@ -41,7 +41,7 @@ class GlanceFromTemplate(unittest.TestCase):
 
     def test_view_word_excel_and_the_published_file_all_draw_the_type(self):
         self.assertIn("glance", publish.BUILT_IN_SECTIONS)
-        self.assertIn('section.type === "glance" ? <Glance', (PAGE / "components" / "Section.jsx").read_text(encoding="utf-8"))
+        self.assertIn('section.type === "glance" ? <Glance', (PAGE / "components" / "LegacySection.jsx").read_text(encoding="utf-8"))      # row 1189: an old saved glance section is drawn by the legacy module
         self.assertIn('t == "glance"', (SRC / "clark" / "docx_build.py").read_text(encoding="utf-8"))
         self.assertIn('kind == "glance"', (SRC / "clark" / "excel_cover.py").read_text(encoding="utf-8"))
         self.assertTrue(excel_cover)

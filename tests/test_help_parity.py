@@ -141,7 +141,8 @@ class WhatIsShownIsOnThePage(unittest.TestCase):
 
     def on_page(self, label):
         label = re.sub(r"[‘’]", "'", label)
-        return bool(re.search(r"(?<![\w])" + re.escape(label) + r"(?![\w])", self.CORPUS)) or label in COMPUTED
+        slash = re.fullmatch(r"/(\w+)", label) and label[1:] in re.findall(r'\{ name: "(\w+)"', read("page", "src", "edit", "askSlash.js"))      # row 838: the ask box draws "/" + the command's name
+        return bool(re.search(r"(?<![\w])" + re.escape(label) + r"(?![\w])", self.CORPUS)) or label in COMPUTED or bool(slash)
 
     def missing(self, entries):
         return sorted({f"{e['id']}: {x}" for e in entries for x in self.labels_of(e) if not self.on_page(x)})
@@ -177,7 +178,7 @@ class ReportSectionsHasNoNeedsFromYou(unittest.TestCase):
         self.assertIn("Not shown on this page yet.", section)
         for t in ("raid", "actions", "decisions", "needs"):
             self.assertNotRegex(section, rf'section\.type === "{t}"')
-        self.assertIn('section.type === "docs"', section)       # Supporting documents are drawn now
+        self.assertIn('section.type === "docs"', read("page", "src", "components", "LegacySection.jsx"))       # a saved old Supporting documents section is still drawn (row 1189: by the legacy file)
 
     def test_help_has_no_needs_entry_and_no_task_for_it(self):
         ids = {x["id"] for x in SHOWN["howto"]["tasks"]} | {x["id"] for x in SHOWN["reference"]["sections"]}
