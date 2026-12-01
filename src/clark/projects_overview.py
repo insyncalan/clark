@@ -12,6 +12,7 @@ newest backup of this computer (backups are not per project), as whole days; non
 Answer: (200, {ok, projects: [{code, name, asking, brand, brand_override, folders, review_days, review_override, client_folder, last_backup_days,
 attention: [code, ...]}], attention_count, default_brand, default_review_days}) or (status, {ok: False, code, message}). `attention_count` is the number
 of projects with at least one thing to look at. The page words everything; this module sends codes and numbers.
+The Asking cell shows the computer-wide switch; a project's own ask_off is written by the bulk bar and is not shown there (by design until a ruling).
 """
 import re
 import threading
