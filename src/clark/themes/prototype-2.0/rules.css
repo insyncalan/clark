@@ -303,7 +303,7 @@ html:has(.top-hdr) :is(.hdr-project, .hdr-project > span) { white-space: nowrap;
 .ucl-wrap { margin-top: 14px; }
 .ucl-table.hdr { margin-top: 0; }
 .ucl-table .c-where { width: 27%; }
-.ucl-table .c-status { width: 112px; }
+.ucl-table .c-status { width: 112px; min-width: 112px; }
 .ucl-table .c-owner { width: 190px; }
 .ucl-table .c-steps { width: 150px; }
 .ucl-table .c-ms { width: 170px; }
@@ -341,7 +341,7 @@ html:has(.top-hdr) :is(.hdr-project, .hdr-project > span) { white-space: nowrap;
   .ucl-table .c-ms, .ucl-table .c-cm, .ucl-table .c-rel, .ucl-table .c-dash { display: none; }
   .ucl-table .own .on { display: none; }
   .ucl-table .c-where { width: 25%; }
-  .ucl-table.items .c-status { width: 96px; }      /* slice B: .items makes these as strong as the shared 900px rules (76, 130), which came later and won */
+  .ucl-table.items .c-status { width: 112px; min-width: 112px; }      /* slice B: .items makes these as strong as the shared 900px rules (76, 130), which came later and won */
   .ucl-table.items .c-owner { width: 88px; white-space: nowrap; }
   .ucl-table .c-steps { width: 124px; }
 }
