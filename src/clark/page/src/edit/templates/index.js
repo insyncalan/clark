@@ -24,6 +24,7 @@ import { Edit as glancetemplate } from "./GlanceTemplate.jsx";
 import { Edit as gantt } from "./GanttSection.jsx";
 import { Edit as gantttable } from "./GanttTableSection.jsx";
 import { Edit as usecases } from "./UseCasesTemplate.jsx";
+import { Edit as milestones } from "./MilestonesTemplate.jsx";
 
 const EDITS = { textimage, headline, figures4, figures3, gallery, table, doclinks, linkcard, raid3, raid4, workitems, callout, imagecap, quote, contacts, checklist, keydates, onedoc, reportheadline, glancetemplate };
 export const TEMPLATE_EDITS = Object.freeze(Object.fromEntries(TEMPLATE_TYPES.map((t) => [t, EDITS[t]])));
@@ -33,7 +34,7 @@ const PENDING = { gantt, gantttable };
 export const PENDING_EDITS = Object.freeze(Object.fromEntries(PENDING_TYPES.map((t) => [t, PENDING[t]])));
 
 // Row 1189: the Edit parts of the built-in section types that are library templates (templates/index.js BUILT_IN_PARTS).
-export const BUILT_IN_EDITS = Object.freeze({ usecases });
+export const BUILT_IN_EDITS = Object.freeze({ usecases, milestones });
 
 // The Edit part for a section type, or null when it is not a template.
 export function templateEdit(type) {
