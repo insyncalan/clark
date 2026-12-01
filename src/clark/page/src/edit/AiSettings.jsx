@@ -7,7 +7,7 @@ import { token } from "../stores/report.js";
 import { realAiClient } from "./aiClient.js";
 import { askProvider } from "./askState.js";
 import { classicTheme } from "../components/Contents.jsx";
-import { aiCancelSend, aiConnectRead, aiConnectSend, aiDisconnectSend, aiModelSend, aiProgressRead, aiSizeSend, aiTestSend, aiVerifySend, words } from "./publishApi.js";
+import { aiCancelSend, aiConnectRead, aiConnectSend, aiDisconnectSend, aiModelSend, aiPlaceSend, aiProgressRead, aiSizeSend, aiTestSend, aiVerifySend, words } from "./publishApi.js";
 
 export const AI_CHECKING_LINE = "Checking whether AI suggestions are on…";
 export const AI_LATER_LINE = "AI suggestions come in a later version.";      // the status route answered 404: no AI service in this version
@@ -153,6 +153,9 @@ function ConnectCard() {
   return (
     <>
     <p class="muted" data-ai-intro>{conn.intro}</p>
+    {classic && Array.isArray(conn.places) && conn.places.length > 1 ? (
+      <p class="ready-picker"><label>Claude used by ask clark <select data-ready-picker value={conn.chosen || conn.places[0].pattern} onChange={async (e) => { await aiPlaceSend({ action: "choose", pattern: e.currentTarget.value }); const r = await aiConnectRead(); if (r.status === 200 && readable(r.body)) setConn(r.body); }}>{conn.places.map((p) => <option key={p.pattern} value={p.pattern}>{p.label}</option>)}</select></label></p>
+    ) : null}
     {conn.profile_line ? <p class="muted" data-ai-profile>{conn.profile_line}</p> : null}
     <div class="ai-provs">
       {TILES.map(([id, name, line]) => {
