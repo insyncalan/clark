@@ -17,7 +17,9 @@ from test_ai_connect_verify_1492 import Probe
 from test_page import DATA, navigate
 from test_server import Running, chrome, wait
 
-from clark import ai_connect, ask_claude as ac, page, settings, theme
+from unittest import mock
+
+from clark import ai_connect, ask_claude as ac, page, platform, settings, theme
 
 WIDTHS = (1400, 900)
 TEXT_FLOOR = 4.5        # WCAG 1.4.3
@@ -50,6 +52,9 @@ READ = """((sel) => {
 
 class Picker(unittest.TestCase):
     def setUp(self):
+        for patch in (mock.patch.object(platform, "system", return_value=platform.MAC), mock.patch.object(platform, "container_mode", return_value=False)):
+            patch.start()          # the places search only runs on a Mac outside a container (ask_claude.py:604), so the test pins both
+            self.addCleanup(patch.stop)
         old = os.umask(0o022)
         self.addCleanup(os.umask, old)
         self.d = Path(os.path.realpath(tempfile.mkdtemp(prefix="clark-test-")))
