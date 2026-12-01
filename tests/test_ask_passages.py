@@ -233,7 +233,7 @@ class ASecretAcrossAChunk(Folders):
 
 class TheBudget(Folders):
     def test_the_budget_holds_and_the_rest_is_counted(self):
-        for i in range(30):
+        for i in range(150):
             self.put(self.box, f"f{i:02d}.txt", ("word%d shared " % i) * 600)         # about 3,500 characters each; every one shares a word with the question, so what is left out is left out for size (row 1366: a passage that merely does not match is not counted)
         got = self.run_it("shared word5")
         self.assertLessEqual(sum(len(p.text) for p in got.passages), ask.BUDGET)

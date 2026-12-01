@@ -14,6 +14,7 @@ from test_ask_route import Base, CODE
 
 
 class FileRoom(Base):
+    ROWS = 700          # about two actions of this size share one passage (300 actions made 157 passages), so this is over ask.MAX_PASSAGES passages and the limit binds
     def fill(self, n):
         store = st.open_store(self.db, onedrive_roots=[])
         try:
@@ -24,7 +25,7 @@ class FileRoom(Base):
             store.close()
 
     def test_a_project_at_the_passage_limit_plus_a_file_is_not_refused(self):
-        self.fill(300)
+        self.fill(self.ROWS)
         seen, p1, p2 = self.spy()
         with mock.patch.object(ask_service, "PROJECT_SHARE", 600000), p1, p2:      # a share wide enough that the passage limit, not the characters, is what stops the project
             status, got = self.question("What is open?", files=[f("note.txt", b"ZQ-FILE-ROOM the vendor moved")])
@@ -103,7 +104,7 @@ class FileRoom(Base):
         self.assertNotIn("ZQ-PLAIN2", self.provider.sent[-1])        # the last folder passage, not the file, was the one left out
 
     def test_without_a_file_the_project_still_takes_the_whole_limit(self):
-        self.fill(300)
+        self.fill(self.ROWS)
         store = st.open_store(self.db, onedrive_roots=[])
         try:
             self.assertEqual(len(ask_data.project_data(store, CODE, "open", ask.BUDGET).passages), ask.MAX_PASSAGES)

@@ -25,7 +25,7 @@ BUDGET = 1_200_000          # characters of passages in one request: 300,000 tok
 MAX_QUESTION = 4000
 MAX_EARLIER_TURNS = 10
 MAX_TURN = 4000
-MAX_PASSAGES = 60
+MAX_PASSAGES = 300
 MAX_PASSAGE = ask_words.ROW_CUT_AT          # one passage is a paragraph or two (about 1,200 characters in the plan); this is the hard ceiling
 MAX_LABEL = 200
 REQUEST_OVERHEAD = 30000       # characters kept free beside the passages: the question, earlier turns, standing instructions and the provider's own prompt
@@ -291,8 +291,7 @@ def build_request(question, passages, earlier=(), today="", partial=(), instruct
     standing = _standing(instructions)
     dropped = 0
     while True:                     # a long chat gives up its oldest turns first, so a narrow question isn't refused for them
-        body, ids, hidden = _assemble(question, turns[dropped:], chosen, head, standing)
-        if len(body) <= max_request:
+        if _size(question, turns[dropped:], chosen, head, standing) <= max_request:      # row 1865: only the length is measured while dropping; the text and hidden counts are built once, below
             break
         if dropped < len(turns):
             dropped += 1
@@ -304,6 +303,7 @@ def build_request(question, passages, earlier=(), today="", partial=(), instruct
             left_out += 1
         else:
             raise AskRefused(TOO_MUCH)
+    body, ids, hidden = _assemble(question, turns[dropped:], chosen, head, standing)
     return Request(text=body, question=question, passages=tuple(ids), hidden=hidden, dropped_turns=dropped + gone, left_out_secret=secret_out, kept=tuple(kept), left_out=left_out)
 
 
@@ -342,8 +342,8 @@ def choose(chosen, question, budget=BUDGET, limit=MAX_PASSAGES):
     return sorted(keep), len(chosen) - len(keep)
 
 
-def _assemble(question, turns, chosen, head=(), standing=()):
-    """The request text, the (id, label) pairs and the hidden counts, for these turns and passages."""
+def _layout(question, turns, chosen, head=(), standing=()):
+    """The lines of the request text (joined with a line break) and the (id, label) pairs, for these turns and passages."""
     fence = _fence([question] + [t for _r, t in turns] + [t for _l, t in chosen] + [l for l, _t in chosen] + [t for _h, t in standing])
     parts = list(head) + ([""] if head else [])
     for heading, text in standing:       # the person's own wishes, above the question, the one for all projects first (row 1294)
@@ -354,12 +354,26 @@ def _assemble(question, turns, chosen, head=(), standing=()):
         for role, text in turns:
             parts += [role.upper(), fence, text, fence]
     parts += ["", "PASSAGES" if chosen else "PASSAGES: none were found for this question"]
-    ids, hidden = [], {"question": edit_ai.hidden_count(question)}
+    ids = []
     for i, (label, text) in enumerate(chosen, 1):
         pid = f"P{i}"
         ids.append((pid, label))
-        hidden[pid] = edit_ai.hidden_count(text)
         parts += [f"{pid} from {label}", fence, text, fence]
+    return parts, ids
+
+
+def _size(question, turns, chosen, head=(), standing=()):
+    """len() of the request text `_assemble` gives for the same arguments, without joining it or counting its hidden characters (row 1865)."""
+    parts, _ids = _layout(question, turns, chosen, head, standing)
+    return sum(map(len, parts)) + len(parts) - 1
+
+
+def _assemble(question, turns, chosen, head=(), standing=()):
+    """The request text, the (id, label) pairs and the hidden counts, for these turns and passages."""
+    parts, ids = _layout(question, turns, chosen, head, standing)
+    hidden = {"question": edit_ai.hidden_count(question)}
+    for (pid, _label), (_l, text) in zip(ids, chosen):
+        hidden[pid] = edit_ai.hidden_count(text)
     return "\n".join(parts), ids, hidden
 
 
