@@ -18,13 +18,14 @@ import logging
 import threading
 import time
 
-from clark import ai_codex, ai_providers, ask, ask_claude, ask_words, platform, settings
+from clark import ai_codex, ai_providers, ask, ask_claude, ask_words, platform, readiness, settings
 
 LOG = logging.getLogger("clark.ai_connect")
 CLAUDE, CHATGPT = ask_claude.PROVIDER, ai_codex.PROVIDER
 RECOMMENDED = {CLAUDE: "sonnet", CHATGPT: ai_codex.RECOMMENDED}     # the owner, 04-11-2026: the default for Claude is always Sonnet; ChatGPT's is the one that compares with it
 SMALLER = ("haiku", *ai_codex.SMALLER)              # ask first; the others are simply offered
 LABELS = {**{m: f"Claude {ask_claude.MODEL_NAMES[m]}" for m in ask_claude.MODELS}, **ai_codex.MODEL_NAMES}
+RUNS_AT = ("first_start", "start", "upgrade", "check_again", "stopped_working", "doctor", "docker_diagnose")     # row 1626: where the readiness check runs; not on the published page, not in a quick-look window, not while asking is off
 OFF_WORDS = "Nothing is connected in Settings. Connect Claude or ChatGPT there to use this."
 CARD_INTRO = ("Connect Claude or ChatGPT for ask clark: the passages it sends leave this computer, go to the one you choose and count against that plan. "
               "No password or key is kept.")
@@ -135,6 +136,8 @@ class AiConnect:
         self.running = {}                    # provider name -> the Event a Cancel sets
         self.steps = {}                      # provider name -> the step a running check is on
         self.checked = {}                    # provider name -> {"seconds", "at"}: the last check that was answered, since clark started; never saved
+        self.lines = {}                      # row 1626: provider name -> the 5 lines of the last check's report
+        self.reports = {}                    # row 1626: provider name -> the copy text of the last check's report, since clark started; never saved
 
     def provider_of(self, model):
         return next((name for name, p in self.providers.items() if model in p.models()), None)
@@ -167,7 +170,7 @@ class AiConnect:
                 self.checked.pop(name, None)           # row 1492: signed out, so its last check no longer stands (signing in again reads "not checked yet")
             done = self.checked.get(name) if connected else None
             tiles[name] = {"connected": connected, "signed_in": st["connected"], "why": "" if st["connected"] else st["why"],
-                           "checked": done is not None, "checked_line": CHECKED.format(label=provider.label, **done) if done else ""}
+                           "checked": done is not None, "checked_line": CHECKED.format(label=provider.label, **done) if done else "", "report": self.reports.get(name, "")}
             if connected:
                 models += [{"id": m, "label": LABELS[m], "provider": name, "recommended": m == RECOMMENDED[name]} for m in provider.models()]
         tokens = settings.ask_size(self.data_dir)
@@ -342,16 +345,22 @@ class AiConnect:
         if callable(command):
             self.step(name, "command")
             path, _why = command()
+            out["passed_over"] = list(getattr(provider.command, "passed_over", []) or [])
             if path is None:
                 out["fail"] = self.reason(name, provider, {"why": _why})
                 return
+            out["found"] = str(path)
+        else:
+            out["found"] = provider.label                 # a provider with no command to find (a fake): nothing to name
         if event.is_set() or out.get("abandoned"):
             return
         self.step(name, "signin")
         st = ask.answer_status(provider)                 # one status check
         if not st["connected"]:
             out["fail"] = self.reason(name, provider, st)
+            out["sign"] = (False, out["fail"][1])
             return
+        out["sign"] = (True, "")
         if event.is_set() or out.get("abandoned"):
             return
         self.step(name, "ask")
@@ -360,8 +369,10 @@ class AiConnect:
         out["seconds"] = round(time.monotonic() - started, 1)
         if isinstance(got, ask.Reply):
             out["answered"] = True
+            out["request"] = (True, f"{provider.label} answered in {out['seconds']} seconds.")
         else:
             out["fail"] = self.refusal(name, provider, got, event)
+            out["request"] = (False, out["fail"][1])
 
     def verify(self, body, limit=None):
         """POST /api/providers/verify {provider}: Connected is shown only after ONE real small request was answered with the sign-in (AP1). Turning a provider on is saved only
@@ -404,12 +415,30 @@ class AiConnect:
             code, words = out["fail"]
         else:
             code = None
+        lines = readiness.build(provider.label, out.get("found"), out.get("passed_over", []), out.get("sign", (False, words if code else "")), out.get("request"), not platform.container_mode())
+        self.lines[name] = lines
+        self.reports[name] = readiness.copy_text(lines)
         if code is not None:
             LOG.info("ai: %s checked, %s", name, code)
-            return fail(409, code, words)
+            status, body = fail(409, code, words)
+            return status, {**body, "report": self.reports[name]}
         self.checked[name] = {"seconds": out["seconds"], "at": time.strftime("%H:%M")}
         LOG.info("ai: %s checked, answered", name)
         return self._turn_on(name)
+
+    def start_check(self, where, asking_on=True):
+        """Row 1626: the readiness check of the provider asking uses, with its one small request, at `where` (RUNS_AT). The 5 lines of its report, or None when it does not
+        run here (another place, asking off, nothing on). In Docker no check runs and the one Mac-only line shows."""
+        if where not in RUNS_AT or not asking_on:
+            return None
+        if platform.container_mode():
+            return [readiness.Line(readiness.TITLES[4], False, platform.needs_mac_words())]
+        picked = self.pick()
+        name = next((n for n, p in self.providers.items() if picked is not None and p is picked[0]), None)
+        if name is None:
+            return None
+        self.verify({"provider": name})
+        return self.lines.get(name)
 
     def _save(self, changes, message, what):
         try:
