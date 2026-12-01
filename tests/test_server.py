@@ -1973,6 +1973,21 @@ class SetupCallsAskAgain(unittest.TestCase):
         self.assertEqual({json.loads(c)["id"] for c in state["copies"]}, {1})
         self.assertEqual(len(set(state["copies"])), 1, "the same message each time")
 
+    def test_a_silent_setup_call_is_sent_again_and_answered(self):
+        """Kept under its old name (row 1766): the first send is silent, the third copy is answered, the answer is the call's result with the same id."""
+        p, state, patches = self.chrome_side(on_copy={3: [{"id": 1, "result": {"ok": 3}}]})
+        self.assertEqual(self.call(p, patches), {"ok": 3})
+        self.assertEqual(p.n, 1, "the same id, not a new call")
+
+    def test_a_silent_setup_call_is_sent_again_at_most_twice(self):
+        """Kept under its old name (row 1766): SETUP_RESENDS is 2, so the call goes out 3 times in all (the first send and 2 more) and a fourth copy is never written."""
+        p, state, patches = self.chrome_side()
+        self.assertEqual(p.SETUP_RESENDS, 2)
+        with self.assertRaises(RuntimeError):
+            self.call(p, patches)
+        self.assertEqual(len(state["copies"]), 3)
+        self.assertEqual(len({c for c in state["copies"]}), 1, "the same message each time")
+
     def test_a_silent_setup_call_still_fails_after_the_resends(self):
         p, state, patches = self.chrome_side()
         with self.assertRaises(RuntimeError) as cm:
