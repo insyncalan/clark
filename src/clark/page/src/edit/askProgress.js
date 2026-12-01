@@ -30,8 +30,8 @@ export function announce(rows) {
 }
 
 /** Polls `read()` (a promise of the server's list, or null) every `every` ms and hands each answer to `onList`; `stop()` ends it for good, so an answer that
- *  arrives after the stop is dropped. `timers` is a seam for tests. */
-export function watch(read, onList, every = POLL_MS, timers = { setInterval, clearInterval }) {
+ *  arrives after the stop is dropped. `timers` is a seam for tests; its defaults are wrapped, because a native timer called as a method of a plain object throws "Illegal invocation" in a browser. */
+export function watch(read, onList, every = POLL_MS, timers = { setInterval: (...a) => setInterval(...a), clearInterval: (...a) => clearInterval(...a) }) {
   let ended = false;
   const id = timers.setInterval(async () => {
     if (ended) return;

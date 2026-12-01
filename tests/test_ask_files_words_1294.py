@@ -31,6 +31,20 @@ class FilesWords(unittest.TestCase):
         not_yet = set(re.search(r"NOT_YET = re\.compile\(r\"[^(]*\(([^)]*)\)", srv).group(1).replace("e?", "e").split("|"))
         self.assertFalse(accepted & not_yet)
 
+    def test_the_files_line_names_the_types_really_read(self):
+        line = re.search(r'FILES_LINE = "([^"]*)"', (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")).group(1)
+        srv = (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8")
+        read = set()
+        for const in ("TEXT_KINDS", "PDF_KIND", "WORD_KIND", "EXCEL_KIND", "PPTX_KIND"):
+            read |= set(re.search(const + r' = re\.compile\(r"\\\.\(?([a-z|?]+)\)?\$"', srv).group(1).split("|"))
+        words = {"txt": "text", "md": "Markdown", "csv": "CSV", "pdf": "PDF", "docx": "Word", "xlsx": "Excel", "xlsm": "Excel", "pptx": "PowerPoint"}
+        self.assertEqual(set(words), read, "the line's words cover exactly the types the server reads")
+        for ext, word in words.items():
+            self.assertIn(word, line, f".{ext} is read by the server, so the line names {word}")
+        self.assertIn(".xlsx and .xlsm", line)
+        for other in ("Pictures", "picture", "image", "PNG", "JPEG"):
+            self.assertNotIn(other, line, "AP2 words are not approved: no picture type in the line")
+
     def test_approved_words(self):
         fs = (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")
         self.assertIn('"Off for all projects."', fs)
