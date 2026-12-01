@@ -2,7 +2,7 @@
 right after the file is chosen (before any preview) and nothing is written.
 Run: python3 dev/run_tests.py test_import_unknown_project_1299
 
-NOT LIVE IN THE APP: excel_route.py passes no ticked, so the "not ticked" refusal below is only reached by a caller that passes ticked (these tests); wiring the tick list into the check is a follow-up row (AP26 ticked wire-up, number to be given by Jarvis).
+NOT LIVE IN THE APP: excel_route.py passes no ticked, so the "not ticked" refusal below is only reached by a caller that passes ticked (these tests); wiring the tick list into the check is a follow-up row (AP26 ticked wire-up, number to be added when it is filed).
 
 Choices the body does not fix: read_workbook takes ticked=<codes> and raises Invalid with the lines joined by a newline; the Project code header is "Project code"."""
 import shutil
