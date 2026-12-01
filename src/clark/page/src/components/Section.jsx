@@ -20,7 +20,6 @@ import { isChanged, WORD } from "../stores/changed.js";
 import { classicTheme } from "./Contents.jsx";
 import { anchorId } from "../logic/minimap.js";
 import { LegacySection, isLegacy } from "./LegacySection.jsx";
-import { MsBlock } from "./MsBlock.jsx";
 import { emptyBody } from "../logic/emptyBody.js";
 import { Tracker } from "./Tracker.jsx";
 import { sectionShows, notShownTag } from "../templates/notes.js";
@@ -28,12 +27,6 @@ import { sectionShows, notShownTag } from "../templates/notes.js";
 // View's text for a text or current section: cleaned HTML in the prose style, or one plain line when there is nothing to read.
 function ViewText({ html }) {
   return emptyBody(html) ? <p class="quiet">Nothing recorded.</p> : <div class="sec-body prose" data-view-text dangerouslySetInnerHTML={{ __html: html }} />;
-}
-
-// A template's Edit part, from the tools (edit/templates/); the quiet line if the tools have none for it.
-function TemplateEdit({ section, tools, slot }) {
-  const Edit = tools.templateEdit ? tools.templateEdit(section.type) : null;
-  return Edit ? <Edit section={section} tools={tools} slot={slot} /> : <p class="quiet">Not shown on this page yet.</p>;
 }
 
 export function Section({ section, index, count, slot, anchor, tools, clean, pick }) {      // row 1287: `pick` is the Edit cell picker, given in View on the page clark serves (never to a published file)
@@ -49,6 +42,7 @@ export function Section({ section, index, count, slot, anchor, tools, clean, pic
   const sweep = classic && changed;
   const title = editing ? <tools.Title section={section} /> : section.title;
   const tpl = templateFor(section.type);
+  const Edit = editing && tpl && tools.templateEdit ? tools.templateEdit(section.type) : null;      // a template whose Edit part is its View part (Milestones) keeps its instance across the switch: no remount, so nothing moves
   const shows = sectionShows(section);      // item 1272: a section can show without its tile or its heading
   return (
     <article class={`sec slot-${slot}${shows.tile ? "" : " no-tile"}${shows.heading ? "" : " no-head"}${hidden ? " is-hidden" : ""}${changed && !classic ? " is-changed" : ""}${sweep ? " sec-sweep" : ""}${mark}${from}`}
@@ -61,10 +55,9 @@ export function Section({ section, index, count, slot, anchor, tools, clean, pic
         {editing && notShownTag(shows) ? <span class="tag hid" data-not-shown>{notShownTag(shows)}</span> : null}
         {editing && hidden ? <span class="tag hid">Left out of the published page</span> : null}
         {editing && tpl && tpl.Configure ? <tpl.Configure section={section} tools={tools} /> : null}
-        {editing && section.type === "milestones" && tools.ucEdit ? <tools.ucEdit.Configure section={section} /> : null}
       </header>
-      {isLegacy(section) ? <LegacySection section={section} tools={tools} clean={clean} /> : section.type === "milestones" ? <MsBlock place={`sec-${section.id}`} tools={tools} section={section} />
-        : tpl ? (editing ? <TemplateEdit section={section} tools={tools} slot={slot} /> : <tpl.view section={section} data={data.value} clean={clean} pick={pick} />)
+      {isLegacy(section) ? <LegacySection section={section} tools={tools} clean={clean} />
+        : tpl ? (editing ? (Edit ? <Edit section={section} tools={tools} slot={slot} /> : <p class="quiet">Not shown on this page yet.</p>) : <tpl.view section={section} data={data.value} clean={clean} pick={pick} tools={tools} />)
         : section.type === "tracker" ? (editing ? <tools.TrackerEdit section={section} slot={slot} /> : <Tracker section={section} slot={slot} />)
         : editing && section.type === "text" && tools.richOn("body")
         ? <tools.RichField field="body" id={section.id} value={section.body} label={`${section.title} text`} empty={tools.richHint(section)} prompts={tools.richPrompts(section)} />
