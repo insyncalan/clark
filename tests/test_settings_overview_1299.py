@@ -31,6 +31,7 @@ class Intro(Base):
                 self.open_settings(p, w)
                 p.until("!!document.querySelector('#projects-overview .ov-table')", "the overview drew")
                 self.assertEqual(p.js("document.querySelector('#projects-overview > p.muted').textContent.trim()"), want)
+                self.assertIn("Tick rows to change several at once.", p.js("document.querySelector('#projects-overview').textContent"))
 
 
 
