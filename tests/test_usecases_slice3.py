@@ -37,7 +37,7 @@ class UseCasesSlice3(unittest.TestCase):
         self.assertEqual(len(default_usecases()), 1)
 
     def test_the_card_and_the_default_make_the_same_section(self):
-        card = run('T.BUILT_INS.find(x => x.type === "usecases")')
+        card = run('T.TEMPLATES.find(x => x.type === "usecases")')
         start = default_usecases()[0]
         self.assertEqual((card["type"], card["title"]), (start["type"], start["title"]))
         self.assertEqual(changes.BUILT_IN_TITLES["usecases"], start["title"], "the store re-adds it with the default's own title")
