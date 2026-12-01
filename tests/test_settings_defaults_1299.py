@@ -13,7 +13,7 @@ from test_settings_head import address
 
 REFUSED = "Choose a whole number of days from 1 to 365. Nothing was changed."
 LAID = "!!document.querySelector('.set-win .set-nav .set-chip[aria-current]') && !!document.querySelector('.set-win .set-cards').children.length"
-ROW = "document.querySelector('.set-win #review-days')"
+ROW = "document.querySelector('.set-win #defaults-review-days')"
 
 
 class DefaultsReviewDays(Base):

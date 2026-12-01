@@ -15,8 +15,8 @@ const REAL = { list: listBackups, preview: previewBackup, restore: restoreBackup
 // because saving makes the folder when it isn't there). An empty box turns it off. The server decides; a refusal is shown under the box
 // and the box keeps what was typed. The OneDrive folders it found are offered as one-press choices that fill the box.
 // `row` (row 1115, Essentials): the box alone, for a setting row that brings the name and the help line; its ids then start with "ess-" so the page never holds one twice.
-export function CopyFolder({ list, api, saved, row }) {
-  const ix = row ? "ess-safety" : "safety";
+export function CopyFolder({ list, api, saved, row, idBase }) {
+  const ix = idBase || (row ? "ess-safety" : "safety");   // idBase: a second page that draws the row too (Defaults) gives its own start, so no id repeats when Settings search shows all pages (row 1299)
   const [typed, setTyped] = useState(list.copy_folder || "");
   const [said, setSaid] = useState(null);                    // null, or {kind: "success" | "error", text}
   const [busy, setBusy] = useState(false);

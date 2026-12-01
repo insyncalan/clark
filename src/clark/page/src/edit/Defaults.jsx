@@ -14,6 +14,7 @@ import { defaultOf } from "./settingsDefaults.js";
 export const GROUP = "Defaults for new and existing projects";
 export const GROUP_TWO = "When something differs";
 export const BACKUP_HELP = "One place for every project's backups";
+export const NOT_STORED = "Not stored yet: this changes with the next build.";
 export const NOT_SAVED = "This default is shown here and cannot be changed from this page yet.";
 
 /** "Used by N of M projects; K override it": N follow the default, K override it ("Used by 1 of 1 project", "1 overrides it", "none override it"). */
@@ -61,23 +62,23 @@ export function Defaults() {
     <>
     <section class="frame setting" id="defaults" aria-labelledby="defaults-one-h">
       <h2 id="defaults-one-h" tabIndex={-1}>{GROUP}</h2>
-      <SettingRow id="defaults-brand" name="Brand" help={line("brand")}>
+      <SettingRow name="Brand" help={line("brand")}>
         <span id="defaults-brand" data-default-brand>{brand}</span>
       </SettingRow>
-      <SettingRow id="review-days" name="Not reviewed after (days)" helpId="review-days-line" data-review-days
-        help={<>A whole number from 1 to 365. {line("review")}</>}
+      <SettingRow id="defaults-review-days" name="Not reviewed after (days)" helpId="defaults-review-days-line" data-review-days
+        help={<>A whole number from 1 to 365. {line("review")} <span class="muted">{NOT_STORED}</span></>}
         bad={<p class={said === REFUSED ? "fld-bad" : "muted"} role={said === REFUSED ? "alert" : "status"} data-review-days-bad={said === REFUSED ? "" : undefined}>{said}</p>}>
-        <input id="review-days" class="defaults-days" type="text" inputMode="numeric" value={shown} aria-describedby="review-days-line" aria-invalid={said === REFUSED ? "true" : undefined}
+        <input id="defaults-review-days" class="defaults-days" type="text" inputMode="numeric" value={shown} aria-describedby="defaults-review-days-line" aria-invalid={said === REFUSED ? "true" : undefined}
           onInput={(e) => setTyped(e.currentTarget.value)} onBlur={(e) => check(e.currentTarget)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); check(e.currentTarget); } else if (e.key === "Escape") { setTyped(null); setSaid(""); } }} />
       </SettingRow>
-      <SettingRow id="ess-safety-copy-box" name="Copy my backups to" help={BACKUP_HELP} helpId="defaults-copy-line" data-setting-row>
-        <CopyFolder key={backups ? "read" : "waiting"} list={backups || {}} api={{ setCopyFolder }} saved={(folder) => setBackups((l) => ({ ...(l || {}), copy_folder: folder, copy_warning: null }))} row />
+      <SettingRow id="defaults-safety-copy-box" name="Copy my backups to" help={BACKUP_HELP} helpId="defaults-copy-line" data-setting-row>
+        <CopyFolder idBase="defaults-safety" key={backups ? "read" : "waiting"} list={backups || {}} api={{ setCopyFolder }} saved={(folder) => setBackups((l) => ({ ...(l || {}), copy_folder: folder, copy_warning: null }))} row />
       </SettingRow>
     </section>
     <section class="frame setting" id="defaults-differs" aria-labelledby="defaults-two-h">
       <h2 id="defaults-two-h" tabIndex={-1}>{GROUP_TWO}</h2>
-      <SettingRow id="defaults-overrides" name="Show overrides in the Projects overview" helpId="defaults-overrides-line" help="The amber override tag next to a value">
+      <SettingRow id="defaults-overrides" name="Show overrides in the Projects overview" helpId="defaults-overrides-line" help={<>The amber override tag next to a value <span class="muted">{NOT_STORED}</span></>}>
         <button type="button" id="defaults-overrides" class="switch" role="switch" aria-checked={overrides ? "true" : "false"} aria-describedby="defaults-overrides-line" onClick={() => setOverrides(!overrides)} />
       </SettingRow>
     </section>

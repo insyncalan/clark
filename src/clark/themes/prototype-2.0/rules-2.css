@@ -516,6 +516,7 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 #usecases .ucl-table .ucl-steps { background: none; }
 .ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) table.ucl-table thead th.c-eye .cols-btn { margin-right: -6px; }   /* the Columns icon stays at the right end of the header row with the 16px head padding */
 
+.set-used-by { display: block; margin-top: var(--space-1); color: var(--text-muted); font-size: var(--size-small); }
 /* Row 1591 (Classic only; Cards keeps its own rule): in Edit the section title box fills the heading row (it was as wide as its text, about 65px), stays on one line, never breaks inside a word, and ends with an ellipsis until it is focused; focused, it scrolls so the whole text is reachable. */
 .sec-t:has(> .sec-title) { width: 100%; }   /* stays inline-block (rules.css .sec-t), so the section head's line box and height are the ones main has; a shrink-to-fit box would give the title's 100% only its own text width */
 .sec-t > .sec-title { vertical-align: top; box-sizing: border-box; width: 100%; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
@@ -630,7 +631,6 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 .set-win .set-cards .set-row { min-height: 2.875rem; box-sizing: border-box; }
 /* Row 1299 AP19, AP20, AP21 (the Defaults page, Classic only): the Not reviewed after box is 70 pixels wide at the 16 pixel root (the mock-up's inp(...,70), FINAL-settings-A7.html:82), the Used by line is a small muted line under the help. The Defaults tile's fill is --set-tile-defaults in tokens.css. */
 .set-win .set-cards .set-row-ctl input.defaults-days { width: 4.375rem; flex: none; }
-.set-used-by { display: block; margin-top: var(--space-1); color: var(--text-muted); font-size: var(--size-small); }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
 .fline-tail .vicons .seg.lsw button[aria-pressed="true"]:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
 @media (max-width: 900px) { .vtabs { flex-wrap: wrap; overflow-x: visible; } }
