@@ -32,7 +32,7 @@ import threading
 import time
 from pathlib import Path
 
-from clark import ask, ask_data, ask_exclude, ask_extract, ask_passages, ask_picture, ask_vision_mac, docx_read, eml_read, msg_read, pdf_reader, platform, reach, secret_screen
+from clark import ask, ask_data, ask_exclude, ask_extract, ask_passages, ask_picture, ask_vision_mac, doc_read, docx_read, eml_read, msg_read, pdf_reader, platform, reach, secret_screen
 
 MAX_RESULTS = ask.MAX_PASSAGES
 MAX_PARTS_PER_FILE = 5000
@@ -44,7 +44,7 @@ PPTX_TYPES = (".pptx",)
 HTML_TYPES = (".html", ".htm")
 PICTURE_TYPES = ask_picture.PICTURE_TYPES
 ask_vision_mac.register()          # the Mac's own text recognition for pictures; nothing is registered on another system
-INDEXED_TYPES = ask_passages.TEXT_TYPES + ask_passages.WORD_TYPES + ask_passages.PDF_TYPES + ask_passages.EML_TYPES + ask_passages.MSG_TYPES + EXCEL_TYPES + PPTX_TYPES + HTML_TYPES
+INDEXED_TYPES = ask_passages.TEXT_TYPES + ask_passages.WORD_TYPES + ask_passages.PDF_TYPES + ask_passages.EML_TYPES + ask_passages.MSG_TYPES + ask_passages.DOC_TYPES + EXCEL_TYPES + PPTX_TYPES + HTML_TYPES
 TRACKED_TYPES = INDEXED_TYPES + PICTURE_TYPES          # the files that have a row in the index (a picture too, read or left out)
 MAX_PPTX_BYTES = 50 * 1024 * 1024
 MAX_EXCEL_BYTES = 25 * 1024 * 1024
@@ -428,7 +428,7 @@ def _read_one(db, path, label, low, st, usable, data_dir, home):
     is_pdf, is_excel, is_word = low.endswith(ask_passages.PDF_TYPES), low.endswith(EXCEL_TYPES), low.endswith(ask_passages.WORD_TYPES)
     is_pptx, is_html = low.endswith(PPTX_TYPES), low.endswith(HTML_TYPES)
     is_picture = low.endswith(PICTURE_TYPES)
-    is_mail, has_attachment = low.endswith(ask_passages.EML_TYPES + ask_passages.MSG_TYPES), False
+    is_mail, has_attachment = low.endswith(ask_passages.EML_TYPES + ask_passages.MSG_TYPES + ask_passages.DOC_TYPES), False
     pic = ask_picture.reader() if is_picture else None
     if is_picture and pic is not None and secret_screen.name_looks_like_secret(label):
         db.execute("INSERT INTO files VALUES(?,?,?,?)", (label, st.st_size, st.st_mtime_ns, "safety"))      # a secret-named picture is never read: no copy, no reader
@@ -454,7 +454,7 @@ def _read_one(db, path, label, low, st, usable, data_dir, home):
         elif is_excel:
             groups = _excel_groups(raw, truncated)
         elif is_mail:
-            got = (msg_read if low.endswith(ask_passages.MSG_TYPES) else eml_read).read(raw, truncated)
+            got = (msg_read if low.endswith(ask_passages.MSG_TYPES) else doc_read if low.endswith(ask_passages.DOC_TYPES) else eml_read).read(raw, truncated)
             groups, has_attachment = [(None, got.lines)], got.attachments
         elif is_pptx or is_html:
             groups = (ask_extract.pptx_groups if is_pptx else ask_extract.html_groups)(raw, truncated)
