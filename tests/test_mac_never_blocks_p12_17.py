@@ -47,6 +47,7 @@ def gate_passes(**env):
             "WANT_SMOKE": "", "ADVISORY": "", "CUT": "", "WANT_PY39": "1", "WANT_MACOS": "", "EVENT": "workflow_dispatch"}
     ran = "success" if env.get("EVENT") == "pull_request" else "skipped"
     base.update({"NAMED": ran, "COMPILE39": ran})
+    base["MANIFEST"] = "success" if env.get("EVENT") in ("pull_request", "merge_group") else "skipped"      # the core manifest check gates Tests passed on a pull request and in the queue (as tests/test_workflow.py)
     base.update(env)
     return subprocess.run(["bash", "-e", "-c", script], env=base, capture_output=True, text=True, timeout=60).returncode == 0
 
