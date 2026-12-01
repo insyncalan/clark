@@ -1,7 +1,7 @@
 """#112: the new publish scans take time in proportion to the input (split from test_publish_scan_gaps.py so each file stays under the per-file limit on a hosted Mac).
 
 Run: python3 dev/run_tests.py test_publish_scan_linear
-Each scan is timed in CPU seconds on 30,000 and on 120,000 repeats of a hostile fragment (best of 3 each); the growth must stay near linear.
+Each scan is timed in CPU seconds on 30,000 and on 120,000 repeats of a hostile fragment (best of 3 each, median of 3 ratios: one noisy timing cannot fail it, #1903); the growth must stay near linear.
 """
 import unittest
 
@@ -22,7 +22,7 @@ class Linear(unittest.TestCase):
                            ("srcset commas", lambda n: '<img srcset="' + "," * n + '">'), ("srcset words", lambda n: '<img srcset="' + "a " * n + '">'),
                            ("style attrs", lambda n: '<a style="' * n), ("ampersands", lambda n: '<a href="' + "&" * n + '">'),
                            ("image-set", lambda n: "<style>" + "image-set(" * n + "</style>")):
-            assert_growth(self, lambda size, make=make: publish.outside_addresses(make(size)), 30000, name)
+            assert_growth(self, lambda size, make=make: publish.outside_addresses(make(size)), 30000, name, repeats=3)
 
 
 if __name__ == "__main__":
