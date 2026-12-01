@@ -2,14 +2,21 @@
 it is saved, shown again after a reload, and empty is fine. Chrome is required: these tests fail, never skip, without it.
 Run: python3 dev/run_tests.py test_essentials_alias_1876"""
 import json
+import threading
 import unittest
 
 import test_settings_head
 from test_server import chrome, wait
 from _new_page import reload_to_new_page
+from clark import changes, page, profile_settings, server as sv
+from test_publish_route import EMPTY_BRANDING, USER
 
 TYPE = """(() => { const b = document.getElementById('ess-alias'); b.focus(); b.value = %s; b.dispatchEvent(new Event('input', {bubbles: true}));
   b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); })()"""
+BLUR = """(() => { const b = document.getElementById('%s'); b.focus(); b.value = %s; b.dispatchEvent(new Event('input', {bubbles: true}));
+  b.dispatchEvent(new FocusEvent('blur')); })()"""      # headless Chrome's page has no focus, so a real blur never fires and is dispatched (as test_about_you does)
+SETTLED = "!!document.querySelector('#ess-alias-bad') === %s"
+LOOKS = ((1400, "light"), (1400, "dark"), (900, "light"), (900, "dark"))
 DRAWN = "!!document.querySelector('#ess-alias') && !!document.querySelector('#essentials')"
 
 
@@ -28,14 +35,20 @@ class EssentialsAlias(test_settings_head.Head):
         p.until(DRAWN, "Essentials drew its Alias row")
         return p
 
-    def test_the_alias_row_is_right_under_your_name(self):
+    def test_the_alias_box_is_under_your_name(self):
         with chrome() as cdp:
-            p = self.opened(cdp)
-            labels = p.js("[...document.querySelectorAll('#essentials .set-row .set-row-text label')].map(l => l.textContent)")
-            self.assertEqual(labels[:2], ["Your name", "Alias"])
-            self.assertEqual(p.js("document.getElementById('ess-alias').maxLength"), -1, "the limit is checked by clark, which says why")
+            p = self.page(cdp)
+            for w, mode in LOOKS:
+                self.open_settings(p, w, mode, page="profile")
+                p.until(DRAWN, "Essentials drew its Alias row")
+                labels = p.js("[...document.querySelectorAll('#essentials .set-row .set-row-text label')].map(l => l.textContent)")
+                self.assertEqual(labels[:2], ["Your name", "Alias"], f"{w} {mode}")
+                self.assertEqual(p.js("document.getElementById('ess-alias').maxLength"), -1, "the limit is checked by clark, which says why")
+                below = p.js("(() => { const n = document.getElementById('ess-name').getBoundingClientRect(), a = document.getElementById('ess-alias').getBoundingClientRect(); "
+                             "return [a.top >= n.bottom - 1, a.width > 0, a.left >= 0, a.right <= window.innerWidth]; })()")
+                self.assertEqual(below, [True, True, True, True], f"the Alias box is below the name box and inside the page at {w} {mode}")
 
-    def test_a_value_is_saved_and_the_same_value_is_shown_after_a_reload(self):
+    def test_many_names_comma_separated_are_saved_and_shown_again(self):
         value = "Pat, PX, Patty"
         with chrome() as cdp:
             p = self.opened(cdp)
@@ -57,7 +70,7 @@ class EssentialsAlias(test_settings_head.Head):
             p.until(DRAWN, "Essentials drew again")
             self.assertEqual(p.js("document.getElementById('ess-alias').value"), "")
 
-    def test_a_hundred_characters_are_kept_and_a_hundred_and_one_are_refused(self):
+    def test_100_characters_save_and_101_are_refused(self):
         with chrome() as cdp:
             p = self.opened(cdp)
             p.js(TYPE % json.dumps("A" * 100))
@@ -67,6 +80,113 @@ class EssentialsAlias(test_settings_head.Head):
             self.assertEqual(p.js("document.getElementById('ess-alias-bad').textContent"), "Your Alias is too long. Use 100 characters or fewer. Nothing was saved.")
             self.assertEqual(self.saved().get("profile_alias"), "A" * 100, "nothing was written")
             self.assertEqual(p.js("document.getElementById('ess-alias').value"), "B" * 101, "what was typed stays in the box")
+            # characters, not bytes: 100 of mixed one-, three- and four-byte characters save, 101 are refused
+            many = ("é日😀" * 34)[:100]
+            self.assertEqual(len(many), 100)
+            p.js(TYPE % json.dumps(many))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == many), "100 multibyte characters saved")
+            p.until(SETTLED % "false", "the refusal went away")
+            p.js(TYPE % json.dumps(many + "日"))
+            p.until(SETTLED % "true", "101 multibyte characters are refused")
+            self.assertEqual(p.js("document.getElementById('ess-alias-bad').textContent"), "Your Alias is too long. Use 100 characters or fewer. Nothing was saved.")
+            self.assertEqual(self.saved().get("profile_alias"), many, "nothing was written")
+
+    def test_the_alias_saves_on_blur_or_enter_and_a_refusal_stands(self):
+        with chrome() as cdp:
+            p = self.opened(cdp)
+            p.js(TYPE % json.dumps("Pat, PX"))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Pat, PX"), "Enter saved")
+            p.js(BLUR % ("ess-alias", json.dumps("Patty")))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Patty"), "a blur saved")
+            p.js(BLUR % ("ess-alias", json.dumps("C" * 101)))
+            p.until(SETTLED % "true", "a blur with 101 characters is refused")
+            self.assertEqual(p.js("document.getElementById('ess-alias-bad').textContent"), "Your Alias is too long. Use 100 characters or fewer. Nothing was saved.")
+            self.assertEqual(self.saved().get("profile_alias"), "Patty", "the refused text was not written")
+            p.js("new Promise(r => setTimeout(r, 400))")
+            self.assertTrue(p.js("!!document.getElementById('ess-alias-bad')"), "the refusal stands: nothing took it away")
+            self.assertEqual(p.js("document.getElementById('ess-alias').getAttribute('aria-invalid')"), "true")
+            self.assertEqual(p.js("document.getElementById('ess-alias').value"), "C" * 101, "what was typed stays in the box")
+            self.assertEqual(self.saved().get("profile_alias"), "Patty")
+
+    def test_essentials_and_about_you_show_the_same_alias(self):
+        with chrome() as cdp:
+            p = self.opened(cdp)
+            self.assertTrue(p.js("!!document.getElementById('about-alias')"), "About you is on the same page")
+            p.js(TYPE % json.dumps("Pat, PX"))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Pat, PX"))
+            self.assertEqual(p.js("document.getElementById('ess-alias').value"), "Pat, PX")
+            reload_to_new_page(p.js, "!!document.querySelector('#profile-btn')", "the page again (not the one being left)")
+            p.until(DRAWN + " && !!document.getElementById('about-alias')", "both drew again")
+            p.until("document.getElementById('about-alias').value === 'Pat, PX'", "an Alias saved in Essentials shows in About you")
+            p.js(BLUR % ("about-alias", json.dumps("Patty")))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Patty"), "saved from About you")
+            p.until("document.getElementById('ess-alias').value === 'Patty'", "an Alias saved in About you shows in Essentials")
+            reload_to_new_page(p.js, "!!document.querySelector('#profile-btn')", "the page again (not the one being left)")
+            p.until(DRAWN + " && !!document.getElementById('about-alias')", "both drew again")
+            p.until("document.getElementById('about-alias').value === 'Patty' && document.getElementById('ess-alias').value === 'Patty'", "one value in both after a reload")
+
+    def test_the_alias_survives_a_restart(self):
+        with chrome() as cdp:
+            p = self.opened(cdp)
+            p.js(TYPE % json.dumps("Pat, PX"))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Pat, PX"))
+            self.restart_server()
+            p = self.page(cdp)
+            self.open_settings(p, 1400, "light", page="profile")
+            p.until(DRAWN, "Essentials drew on the restarted server")
+            p.until("document.getElementById('ess-alias').value === 'Pat, PX'", "the same Alias after a server restart")
+            p.until("document.getElementById('about-alias').value === 'Pat, PX'", "and in About you")
+
+    def restart_server(self):
+        """Stop the test server and start a new one (new Profile object, new port) over the same data folder, as a restart of clark does."""
+        rig = self.rig
+        old = rig.httpd
+        old.shutdown()
+        old.server_close()
+        rig.httpd = sv.LocalServer((sv.HOST, 0), data_for=rig.store.data_for, page_html=lambda: page.page_html(EMPTY_BRANDING),
+                                   projects=lambda archived=False: [{"code": "PUB", "name": "Harbour Bridge Programme"}], publisher=rig.publisher,
+                                   change=changes.make_change(rig.db, [], USER), undo=changes.make_undo(rig.db, [], USER),
+                                   profile=profile_settings.Profile(rig.data_dir))
+        rig.httpd.handle_error = lambda *a: None
+        threading.Thread(target=rig.httpd.serve_forever, daemon=True).start()
+
+    def test_saving_the_alias_leaves_name_and_email_alone(self):
+        (self.rig.data_dir / "settings.json").write_text(json.dumps({"profile_name": "Sam Essential", "profile_email": "sam@example.test"}), encoding="utf-8")
+        with chrome() as cdp:
+            p = self.opened(cdp)
+            p.until("document.getElementById('ess-name').value === 'Sam Essential'", "the name was read")
+            p.js(TYPE % json.dumps("Pat, PX"))
+            self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Pat, PX"))
+            self.assertEqual((self.saved().get("profile_name"), self.saved().get("profile_email")), ("Sam Essential", "sam@example.test"), "the Alias save left name and email alone")
+            self.assertEqual(p.js("[document.getElementById('about-name').value, document.getElementById('about-email').value]"), ["Sam Essential", "sam@example.test"])
+            # the other way: a name saved leaves the Alias and the email alone
+            p.js("""(() => { const b = document.getElementById('ess-name'); b.focus(); b.value = 'Sam Changed'; b.dispatchEvent(new Event('input', {bubbles: true}));
+              b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); })()""")
+            self.assertTrue(wait(lambda: self.saved().get("profile_name") == "Sam Changed"), "the name saved")
+            self.assertEqual((self.saved().get("profile_alias"), self.saved().get("profile_email")), ("Pat, PX", "sam@example.test"), "the name save left Alias and email alone")
+            self.assertEqual(p.js("document.getElementById('ess-alias').value"), "Pat, PX")
+
+    def test_the_alias_row_has_no_overflow_at_900_and_1400(self):
+        with chrome() as cdp:
+            p = self.page(cdp)
+            for w, mode in LOOKS:
+                self.open_settings(p, w, mode, page="profile")
+                p.until(DRAWN, "Essentials drew its Alias row")
+                p.js(TYPE % json.dumps("D" * 101))
+                p.until(SETTLED % "true", "the refusal shows")
+                p.settled("the refusal finished drawing")
+                look = p.js("""(() => { const e = document.documentElement, bad = document.getElementById('ess-alias-bad'), box = document.getElementById('ess-alias'),
+                  row = box.closest('.set-row'), r = bad.getBoundingClientRect(), b = box.getBoundingClientRect();
+                  return {page: e.scrollWidth <= window.innerWidth, row: row.scrollWidth <= row.clientWidth, line: bad.scrollWidth <= bad.clientWidth,
+                    inside: r.left >= 0 && r.right <= window.innerWidth && b.left >= 0 && b.right <= window.innerWidth && r.width > 0 && r.height > 0,
+                    whole: bad.textContent, shown: getComputedStyle(bad).overflow + '/' + getComputedStyle(bad).textOverflow}; })()""")
+                where = f"at {w} {mode}: {look}"
+                self.assertTrue(look["page"], "the page does not scroll sideways " + where)
+                self.assertTrue(look["row"], "the Alias row does not scroll sideways " + where)
+                self.assertTrue(look["line"], "the refusal line is not cut off " + where)
+                self.assertTrue(look["inside"], "the refusal line and box are inside the window " + where)
+                self.assertEqual(look["whole"], "Your Alias is too long. Use 100 characters or fewer. Nothing was saved.", where)
+                self.assertNotIn("ellipsis", look["shown"], where)
 
 
 if __name__ == "__main__":

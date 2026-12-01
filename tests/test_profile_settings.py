@@ -114,7 +114,7 @@ class Alias(Folder):
         self.assertEqual(settings.set_profile(self.dir, "Jane Roe", "jane@example.test"), {"name": "Jane Roe", "email": "jane@example.test", "alias": "JD"})
         self.assertEqual(settings.profile(self.dir)["alias"], "JD")
 
-    def test_sixty_characters_are_kept_and_sixty_one_are_refused_in_the_names_style(self):
+    def test_one_hundred_characters_are_kept_and_one_hundred_and_one_are_refused_in_the_names_style(self):
         self.assertEqual(settings.set_profile(self.dir, "", "", "A" * 100)["alias"], "A" * 100)
         before = self.disk()
         with self.assertRaises(ValueError) as caught:
