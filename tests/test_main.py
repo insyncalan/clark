@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -91,11 +92,23 @@ class Process:
 
     def finish(self):
         """Wait for it to end on its own: (exit code, stdout lines, stderr lines)."""
+        started = time.monotonic()
         try:
             code = self.proc.wait(timeout=WAIT)
         except subprocess.TimeoutExpired:
+            waited = time.monotonic() - started
+            poll = self.proc.poll()
             self.kill()
-            raise AssertionError("it did not stop")
+            self.err_thread.join(2)
+            while True:                                  # what the child printed that no one has read yet
+                try:
+                    line = self.lines.get_nowait()
+                except queue.Empty:
+                    break
+                if line is not None:
+                    self.seen.append(line)
+            raise AssertionError(f"it did not stop after {waited:.1f} s of {WAIT} s; poll() was {poll}; "
+                                 f"last output {self.seen[-3:]}; last errors {self.errors[-3:]}")
         self.err_thread.join(5)
         while True:
             line = self.lines.get(timeout=5)
@@ -153,6 +166,36 @@ def get(port, path, host=None, headers=None):
 
 def port_of(line):
     return int(re.search(r"http://127\.0\.0\.1:(\d+)/", line).group(1))
+
+
+class AStopThatDoesNotHappenSaysWhatItSaw(unittest.TestCase):
+    """The failure of a process that does not stop on Ctrl+C carries the facts: seconds waited, poll result, last output."""
+
+    STUBBORN = ("import signal, sys, time; signal.signal(signal.SIGINT, signal.SIG_IGN); "
+                "print('one', flush=True); print('two', flush=True); print('last words', flush=True); time.sleep(60)")
+
+    def test_the_message_names_the_seconds_waited_the_poll_result_and_the_last_output(self):
+        with mock.patch.object(sys.modules[__name__], "WAIT", 2), mock.patch.object(sys.modules[__name__], "AS_THE_MAC", self.STUBBORN):
+            p = Process()
+        try:
+            self.assertEqual(p.lines.get(timeout=10), "one")           # the child is up and has said something
+            p.seen.append("one")
+            for expected in ("two", "last words"):
+                line = p.lines.get(timeout=10)
+                self.assertEqual(line, expected)
+                p.seen.append(line)
+            with mock.patch.object(sys.modules[__name__], "WAIT", 2):
+                with self.assertRaises(AssertionError) as caught:
+                    p.stop()
+            message = str(caught.exception)
+            self.assertIn("did not stop", message)
+            self.assertRegex(message, r"after 2\.\d s")                  # the seconds waited, measured
+            self.assertIn("poll() was None", message)
+            self.assertIn("last words", message)
+            self.assertIn("one", message)
+        finally:
+            p.close()
+        self.assertIsNotNone(p.proc.poll())                              # no child left behind
 
 
 class TempFolder(unittest.TestCase):
