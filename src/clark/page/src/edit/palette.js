@@ -88,12 +88,12 @@ export function sendKey(nav) {
   return /^(mac|iphone|ipad|ipod)/i.test(where) ? "Cmd+Enter" : "Ctrl+Enter";
 }
 
-/** S11: the "Ask ... in ask clark" row for the typed words (none when nothing is typed). Classic only: the row carries the send-key hint (Cards: none, as before row 1350). Enter or a click opens the panel with the words in its box; Ctrl or Cmd + Enter sends them (handOver). */
+/** S11: the "Ask ... in ask clark" row for the typed words (none when nothing is typed). Row 1630, Classic only: its text is "Ask clark about ..." and the page draws its kind as an AI badge (Cards keeps "Ask ... in ask clark" and the plain kind word). Classic only: the row carries the send-key hint (Cards: none, as before row 1350). Enter or a click opens the panel with the words in its box; Ctrl or Cmd + Enter sends them (handOver). */
 export function askRow(query) {
   const q = String(query == null ? "" : query).trim();
   if (!q) return null;
   const shown = q.length > ASK_SHOWN ? q.slice(0, ASK_SHOWN - 1).trimEnd() + "…" : q;
-  return { id: "ask-row", kind: PANEL_TITLE, label: `Ask “${shown}” in ${PANEL_TITLE}`, more: classicTheme() ? sendKey() : "", disabled: "", question: q, first: /\?$/.test(q) || QUESTION_WORDS.test(q) || (classicTheme() && CLASSIC_WORDS.test(q)), run: () => handOver(q, false) };
+  return { id: "ask-row", kind: PANEL_TITLE, label: classicTheme() ? `Ask clark about ${shown}` : `Ask “${shown}” in ${PANEL_TITLE}`, more: classicTheme() ? sendKey() : "", disabled: "", question: q, first: /\?$/.test(q) || QUESTION_WORDS.test(q) || (classicTheme() && CLASSIC_WORDS.test(q)), run: () => handOver(q, false) };
 }
 
 /** The results for `query`, in the order they are shown: pages, actions, projects, commands, then (when words are typed) the data right after the pages. */
