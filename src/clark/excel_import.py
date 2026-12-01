@@ -1338,18 +1338,22 @@ def check_project_codes(store, wb, to_read, project, ticked):
     """Row 1299 AP26: the project codes the file names, checked right after it is chosen and before any preview. One refusal line per
     name (a name once): clark has no such project; or it has, but it is not ticked (`ticked` None: no tick list, so nothing is unticked).
     Raises Invalid with the lines joined by a newline; nothing is written."""
-    names = []
+    names, formulas = [], []
     for ws, _ in to_read:
         col = project_code_column(next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ()))
         if col is None:
             continue
-        for row in ws.iter_rows(min_row=2, values_only=True):
-            code = _code_of(row[col] if col < len(row) else None)
+        for rn, row in enumerate(ws.iter_rows(min_row=2), start=2):
+            cell = row[col] if col < len(row) else None
+            if cell is not None and cell.data_type == "f":        # a formula is never read (see the top of this file): say so, do not take it as an empty cell
+                formulas.append(f"Nothing was imported. {ws.title}, row {rn}: the Project code is a formula, which is not read. Type the code as text.")
+                continue
+            code = _code_of(cell.value if cell is not None else None)
             if code and code not in names:
                 names.append(code)
     unknown = [n for n in names if store.read("projects", ref=n) is None]
     unticked = [] if ticked is None else [n for n in names if n not in unknown and n != project and n not in ticked]
-    lines = [f"Nothing was imported. clark has no project called {n}." for n in unknown] + [f"Nothing was imported. {n} is not ticked." for n in unticked]
+    lines = formulas + [f"Nothing was imported. clark has no project called {n}." for n in unknown] + [f"Nothing was imported. {n} is not ticked." for n in unticked]
     if lines:
         raise Invalid("\n".join(lines))
 

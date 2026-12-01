@@ -58,6 +58,18 @@ class Refusals(unittest.TestCase):
         self.code_rows("XYZ")
         self.assertEqual(self.refusal(("ABC",)), ["Nothing was imported. XYZ is not ticked."])
 
+    def test_a_formula_in_the_project_code_cell_is_refused_not_read_as_empty(self):
+        self.code_rows("XYZ")
+        wb = load_workbook(str(self.path))
+        ws = wb["Actions"]
+        col = [c.column for c in ws[1] if c.value == "Project code"][0]
+        ws.cell(ws.max_row, col).value = '="X"&"YZ"'
+        wb.save(str(self.path))
+        lines = self.refusal(("ABC", "XYZ"))
+        self.assertEqual(len(lines), 1)
+        self.assertIn("the Project code is a formula, which is not read", lines[0])
+        self.assertTrue(lines[0].startswith("Nothing was imported. Actions, row "))
+
 
 if __name__ == "__main__":
     unittest.main()
