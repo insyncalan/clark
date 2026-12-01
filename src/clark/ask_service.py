@@ -58,6 +58,9 @@ FIELDS = {"project", "question", "earlier", "files", "run"}
 RUN_ID = re.compile(r"[0-9a-f]{16}")
 STAGES = ("passages", "folders", "sending", "checking")      # row 1419: clark's own four stages, in order; nothing for a step inside the model
 MAX_RUNS = 50
+STEP_KINDS = ("init", "tool", "text", "result")      # row 1745: the kinds of step the provider reports
+MAX_TOOL_NAME = 40
+MAX_STEPS = 60
 DRY_FIELDS = {"project", "reply"}
 UNREADY = ("busy", "no_data")      # row 1293 line 10: a dry run refused for these saved nothing and read nothing, so the reply may be tried again
 PDF_START = b"%PDF-"      # #943: what a PDF file begins with
@@ -89,12 +92,15 @@ class Progress:
     def __init__(self):
         self.lock = threading.Lock()
         self.runs = {}                               # run id -> [{"stage": id, "count": n}] (the count only when there is one)
+        self.steps = {}                              # row 1745: run id -> [{"kind": k, "tool": name}], what the provider reports; a kind and a capped tool name, never text
 
     def start(self):
         run = secrets.token_hex(8)
         with self.lock:
             while len(self.runs) >= MAX_RUNS:        # a start that never got its question (no stage yet) goes first, the oldest of those; a run with a stage done is live
-                del self.runs[next((r for r, done in self.runs.items() if not done), next(iter(self.runs)))]
+                gone = next((r for r, done in self.runs.items() if not done), next(iter(self.runs)))
+                del self.runs[gone]
+                self.steps.pop(gone, None)
             self.runs[run] = []
         return run
 
@@ -108,9 +114,29 @@ class Progress:
             got = self.runs.get(run)
             return None if got is None else [dict(d) for d in got]
 
+    def got_step(self, run, kind, tool=""):
+        """Row 1745: one step the provider reported. Only a known kind and (for a tool) its name cut to MAX_TOOL_NAME are kept; a step
+        the same as the one before is not added again; at most MAX_STEPS are kept (the newest)."""
+        if kind not in STEP_KINDS or (kind == "tool" and not (isinstance(tool, str) and tool)):
+            return
+        name = tool[:MAX_TOOL_NAME] if kind == "tool" else ""
+        with self.lock:
+            if run not in self.runs:
+                return
+            got = self.steps.setdefault(run, [])
+            one = {"kind": kind, "tool": name}
+            if not got or got[-1] != one:
+                got.append(one)
+                del got[:-MAX_STEPS]                 # full: the oldest goes, the newest stays
+
+    def read_steps(self, run):
+        with self.lock:
+            return None if run not in self.runs else [dict(d) for d in self.steps.get(run, [])]
+
     def end(self, run):
         with self.lock:
             self.runs.pop(run, None)
+            self.steps.pop(run, None)
 
 
 class Run:
@@ -287,7 +313,7 @@ class AskService:
         got = self.progress.read(run) if isinstance(run, str) and RUN_ID.fullmatch(run) else None
         if got is None:
             return 404, None                         # the route says not found in its own words; nothing else goes with it
-        return 200, {"ok": True, "run": run, "done": got}
+        return 200, {"ok": True, "run": run, "done": got, "steps": self.progress.read_steps(run)}
 
     # ----- POST /api/ask/stop -----
     def stop(self, body=None):
@@ -338,11 +364,13 @@ class AskService:
             return 400, self.fail("bad_request")
         code, question, earlier = got
         mark = (lambda stage, count=None: None)
+        step = None                                  # row 1745: handed to the provider; it passes each step it reads as (kind, tool name)
         if "run" in body:                            # row 1419: the id the start request gave; one that is not such an id is a bad request
             rid = body["run"]
             if not (isinstance(rid, str) and RUN_ID.fullmatch(rid)):
                 return 400, self.fail("bad_request")
             mark = lambda stage, count=None: self.progress.done(rid, stage, count)      # noqa: E731
+            step = lambda one: self.progress.got_step(rid, *one)      # noqa: E731
         if not isinstance(code, str) or not PROJECT_CODE.fullmatch(code):
             return 400, self.fail("bad_project_code")
         if platform.container_mode():                # Row 1293: refused before anything is read or sent
@@ -414,7 +442,7 @@ class AskService:
         if cancel.is_set():                          # a Stop that came before the record went in: the request goes out cancelled, so the provider never starts it
             run.cancel.set()
         try:
-            reply = ask.ask_provider(self.provider, replace(request, owner=self.owner, connectors=on_connectors, person=settings.profile(self.data_dir)["name"], cancel=run.cancel), codes=(code,), exists=lambda ref: ref in facts,
+            reply = ask.ask_provider(self.provider, replace(request, owner=self.owner, on_step=step, connectors=on_connectors, person=settings.profile(self.data_dir)["name"], cancel=run.cancel), codes=(code,), exists=lambda ref: ref in facts,
                                      facts=lambda ref: facts.get(ref))
         finally:
             with self.using_lock:

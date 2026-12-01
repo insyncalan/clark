@@ -125,6 +125,7 @@ export function AskPanel() {
   const recalled = useRef(0);                  // row 1292: how many earlier questions Up-arrow has brought back since the box was last typed in
   const [secs, setSecs] = useState(0);
   const [runId, setRunId] = useState("");              // row 1419: the run id the server made for the question that is out (Classic only); "" when none
+  const [steps, setSteps] = useState([]);      // row 1745: the steps the server says the provider has reported for the question that is out
   const [prog, setProg] = useState({ done: [], at: 0 });      // what the server says is done, and when the page last saw that change
   const [quip, setQuip] = useState("");
   const [said, setSaid] = useState("");            // row 1220: what a screen reader is told when a message is queued or removed
@@ -194,12 +195,17 @@ export function AskPanel() {
   }, [busy]);
 
   useEffect(() => {      // row 1419: while a question is out, ask the server which of clark's own stages are done; no poll once it has ended or Stop was pressed
-    if (!busy || !runId) { setProg({ done: [], at: 0 }); return undefined; }
+    if (!busy || !runId) { setProg({ done: [], at: 0 }); setSteps([]); return undefined; }
     setProg({ done: [], at: nowMs() });
-    const stop = P.watch(async () => {
+    setSteps([]);      // a new run id: none of the last question's steps
+    let live = true;
+    const watching = P.watch(async () => {
       const r = await get("/api/ask/progress?run=" + encodeURIComponent(runId));
-      return r.status === 200 && r.body && r.body.ok === true && Array.isArray(r.body.done) ? r.body.done : null;
+      const ok = r.status === 200 && r.body && r.body.ok === true;
+      if (ok && live && Array.isArray(r.body.steps)) setSteps((was) => (JSON.stringify(was) === JSON.stringify(r.body.steps) ? was : r.body.steps));      // row 1745: only what the server reported
+      return ok && Array.isArray(r.body.done) ? r.body.done : null;
     }, (done) => setProg((was) => (was.done.length === done.length ? was : { done, at: nowMs() })));
+    const stop = () => { live = false; watching(); };
     return () => stop();
   }, [busy, runId]);
 
@@ -532,9 +538,15 @@ export function AskPanel() {
                 {rows.map((s) => <li key={s.id} data-stage={s.id} data-state={s.state}><span class="ask-stage-mark" aria-hidden="true">{s.state === W.STATE_DONE ? W.TICK : s.state === W.STATE_WORKING ? W.MOVING : ""}</span> <span class="ask-stage-name">{s.name}</span> <span class="ask-stage-dot" aria-hidden="true">·</span> <span class="ask-stage-state">{s.state}</span></li>)}
               </ol>
               <span class="ask-sr" role="status" aria-live="polite">{P.announce(rows)}</span>
+              {steps.length ? (
+                <ol class="ask-steps" id="ask-steps">
+                  {P.stepRows(steps, false).map((x) => <li key={x.id} data-state={x.state}><span class="ask-stage-mark" aria-hidden="true">{x.state === W.STATE_DONE ? W.TICK : W.MOVING}</span> <span class="ask-stage-name">{x.name}</span></li>)}
+                </ol>
+              ) : null}
             </>
           );
         })() : null}
+        {classic ? <p class="ask-streamnote" id="ask-streamnote">{W.NOT_STREAMED}</p> : null}
         </>
       ) : (state === "ready" || state === "off") && !text.trim() ? (
         <div class="ask-pills" id="ask-pills" role="group" aria-label={W.PILLS_LABEL}>
