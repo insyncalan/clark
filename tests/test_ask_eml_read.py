@@ -6,6 +6,8 @@ Run: python3 dev/run_tests.py test_ask_eml_read
 import base64
 import re
 import sqlite3
+import sys
+import time
 import unittest
 from dataclasses import replace
 from email.message import EmailMessage
@@ -351,6 +353,163 @@ class Hostile(Eml):
         for got in self.both():
             self.assertEqual((got.other, got.safety), (1, 0))
             self.assertEqual([p.file for p in got.passages], ["saved/good.eml"])
+
+
+def raw_mail(*headers, body="zqmailbody the plan is on track"):
+    head = "".join(f"{h}\r\n" for h in headers)
+    return (f"{head}\r\n{body}\r\n").encode()
+
+
+BAD_DATES = {"year": "Mon, 1 Jan 99999999999999999999 00:00:00 +0000",
+             "zone": "Mon, 1 Jan 2026 00:00:00 +99999999999999999999",
+             "day": "Mon, 99999999999999999999 Jan 2026 00:00:00 +0000"}
+INNER = "zzinnerword"
+MESSAGE_TYPES = ("message/global", "message/news", "message/external-body", "message/partial", "message/delivery-status", "message/disposition-notification")
+
+
+def with_part(kind):
+    """A text body and a part of the given type holding an inner subject and body (made-up)."""
+    return (b"From: a@example.test\r\nSubject: s\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=B\r\n\r\n"
+            b"--B\r\nContent-Type: text/plain\r\n\r\nzqmailbody the outer text\r\n"
+            b"--B\r\nContent-Type: " + kind.encode() + b"\r\n\r\nSubject: " + INNER.encode() + b" subject\r\n\r\n" + INNER.encode() + b" body\r\n--B--\r\n")
+
+
+class DateOverflow(Eml):
+    def bad(self, form="year"):
+        return raw_mail("From: a@example.test", "Subject: s", "Date: " + BAD_DATES[form])
+
+    def test_an_oversized_date_counts_as_type_on_both_paths(self):
+        for form in BAD_DATES:
+            with self.subTest(form=form):
+                for f in self.box.glob("*"):
+                    f.unlink()
+                self.put("x.eml", self.bad(form), binary=True)
+                direct = self.direct()
+                self.assertEqual((direct.other, direct.safety, direct.passages), (1, 0, ()))
+                got = self.indexed()
+                self.assertEqual((got.other, got.safety, got.passages), (1, 0, ()))
+                self.assertEqual(self.type_count(), 1)
+
+    def test_the_files_beside_it_are_read_and_the_index_finishes(self):
+        self.put("bad.eml", self.bad(), binary=True)
+        self.put("good.eml", mail(), binary=True)
+        self.put("c.txt", "zqmailbody a text file")
+        for got in self.both():
+            self.assertEqual({p.file for p in got.passages}, {"saved/good.eml", "saved/c.txt"})
+            self.assertEqual((got.other, got.safety), (1, 0))
+        self.assertEqual(self.type_count(), 1)
+        self.assertTrue(ask_index.current(self.data, "P1", [self.box]))
+
+    def test_a_question_on_that_folder_is_answered(self):
+        import tempfile, shutil
+        from pathlib import Path
+        import test_ask_route as tr
+        from clark import reach, store as st
+
+        class Route(tr.Base):
+            def runTest(self):
+                pass
+        route = Route()
+        route.setUp()
+        self.addCleanup(route.doCleanups)
+        mine = Path(tempfile.mkdtemp(prefix="clark-mine-"))
+        self.addCleanup(shutil.rmtree, mine, True)
+        (mine / "plan.txt").write_text("ZQ-MINE the cutover is booked", encoding="utf-8")
+        (mine / "bad.eml").write_bytes(self.bad())
+        store = st.open_store(route.db, onedrive_roots=[])
+        with store.step("dashboard", "tester", place="menu") as s:
+            s.create("source_folders", {"project": tr.CODE, "path": str(mine.resolve()), "sort_order": 1})
+        store.close()
+        with mock.patch.object(reach.platform, "system", return_value=reach.platform.MAC):
+            status, got = route.question("What is the cutover plan?")
+            self.assertEqual((status, got["ok"]), (200, True), got)
+            self.assertNotEqual(got.get("code"), "folders_unreadable")
+            self.assertEqual(len(route.provider.sent), 1)
+            data = route.d / "idx"
+            data.mkdir()
+            indexer = ask_index.Indexer(data)
+            self.addCleanup(indexer.shutdown)
+            route.service.data_dir = data
+            route.service.indexer = indexer
+            indexer.start(tr.CODE, [str(mine.resolve())])
+            self.assertTrue(indexer.wait_idle(30))
+            status, got = route.question("What is the cutover plan?")
+            self.assertEqual((status, got["ok"]), (200, True), got)
+            self.assertNotEqual(got.get("code"), "folders_unreadable")
+            self.assertEqual(len(route.provider.sent), 2)
+
+    def test_any_parser_error_counts_as_type(self):
+        self.put("x.eml", mail(), binary=True)
+        for exc in (OverflowError, ZeroDivisionError, RuntimeError):
+            with self.subTest(exc=exc.__name__), mock.patch.object(eml_read.email, "message_from_bytes", side_effect=exc("made up")):
+                direct = self.direct()
+                self.assertEqual((direct.other, direct.safety, direct.passages), (1, 0, ()))
+                got = self.indexed()
+                self.assertEqual((got.other, got.safety, got.passages), (1, 0, ()))
+                self.assertEqual(self.type_count(), 1)
+
+
+class AttachedMessage(Eml):
+    def test_no_message_part_is_opened_on_both_paths(self):
+        for kind in MESSAGE_TYPES:
+            with self.subTest(kind=kind):
+                for f in self.box.glob("*"):
+                    f.unlink()
+                self.put("x.eml", with_part(kind), binary=True)
+                for got in self.both():
+                    text = "\n".join(p.text for p in got.passages)
+                    self.assertIn("zqmailbody the outer text", text)
+                    self.assertNotIn(INNER, text)
+
+    def test_a_message_part_gives_the_attachment_line_once(self):
+        for kind in MESSAGE_TYPES + ("message/rfc822",):
+            with self.subTest(kind=kind):
+                for f in self.box.glob("*"):
+                    f.unlink()
+                self.put("x.eml", with_part(kind), binary=True)
+                self.assertTrue(eml_read.read(with_part(kind)).attachments)
+                for got in self.both():
+                    self.assertTrue(got.attachments)
+                    self.assertEqual(ask_service.folder_notes(got).count(LINE), 1)
+                    self.assertNotIn(INNER, "\n".join(p.text for p in got.passages))
+
+
+class LongHeader(Eml):
+    CAP = 32768
+
+    def test_a_header_over_the_cap_counts_as_type_without_being_parsed(self):
+        self.assertEqual(getattr(eml_read, "MAX_HEADER_CHARS", None), self.CAP)
+        for name in eml_read.HEADERS:
+            with self.subTest(name=name):
+                for f in self.box.glob("*"):
+                    f.unlink()
+                head = ["From: a@example.test", "Subject: s"]
+                head = [h for h in head if not h.startswith(name + ":")] + [name + ": " + "x" * (self.CAP + 1)]
+                self.put("x.eml", raw_mail(*head), binary=True)
+                direct = self.direct()
+                self.assertEqual((direct.other, direct.safety, direct.passages), (1, 0, ()))
+                got = self.indexed()
+                self.assertEqual((got.other, got.safety, got.passages), (1, 0, ()))
+                self.assertEqual(self.type_count(), 1)
+        for f in self.box.glob("*"):
+            f.unlink()
+        big = raw_mail("From: a@example.test", "Subject: s", "To: " + "a@b.co," * 149000)
+        self.assertLess(len(big), eml_read.MAX_BYTES)
+        started = time.monotonic()
+        with self.assertRaises(eml_read.EmlRefused):
+            eml_read.read(big)
+        took = time.monotonic() - started
+        print(f"AP7 measured: {took:.3f} s for {len(big)} bytes", file=sys.stderr)
+        self.assertLess(took, 5)
+
+    def test_a_header_at_the_cap_is_read(self):
+        value = "a@b.co," * 4680 + "xxa@b.co"
+        self.assertEqual(len(value), self.CAP)
+        self.put("x.eml", raw_mail("From: a@example.test", "To: " + value, "Subject: s"), binary=True)
+        for got in self.both():
+            self.assertEqual((got.other, got.safety), (0, 0))
+            self.assertEqual(len(got.passages) > 0, True)
+        self.assertEqual(self.type_count(), 0)
 
 
 if __name__ == "__main__":
