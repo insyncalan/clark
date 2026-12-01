@@ -20,7 +20,7 @@ def brand_folder(text):
     return d
 
 
-OLD_RULES_SHA256 = "0d3dcc9c5c70c274374c486e307589c9cecb814383f3f6ef081879c1ac36e2ab"   # updated by any later rule edit
+OLD_RULES_SHA256 = "282f2d4cb773d10865943a37388d8878360101c11bd4a163b7f3cd6569fb0806"   # updated by any later rule edit
 
 
 class ThemeReading(unittest.TestCase):
