@@ -2,6 +2,8 @@
 right after the file is chosen (before any preview) and nothing is written.
 Run: python3 dev/run_tests.py test_import_unknown_project_1299
 
+NOT LIVE IN THE APP: excel_route.py passes no ticked, so the "not ticked" refusal below is only reached by a caller that passes ticked (these tests); wiring the tick list into the check is a follow-up row (AP26 ticked wire-up, number to be given by Jarvis).
+
 Choices the body does not fix: read_workbook takes ticked=<codes> and raises Invalid with the lines joined by a newline; the Project code header is "Project code"."""
 import shutil
 import tempfile
@@ -49,7 +51,7 @@ class Refusals(unittest.TestCase):
         self.assertEqual({t: self.s.read(t) for t in ("actions", "projects")}, before, "nothing was written")
         return str(cm.exception).split("\n")
 
-    def test_unknown_and_unticked_project_refusals(self):
+    def test_unknown_project_refusal_is_live_and_unticked_refusal_runs_only_when_ticked_is_passed_not_wired_in_the_route(self):
         self.code_rows("NOPE", "ZZZ", "NOPE")
         self.assertEqual(self.refusal(("ABC",)), ["Nothing was imported. clark has no project called NOPE.", "Nothing was imported. clark has no project called ZZZ."],
                          "one line per name, a name once")
