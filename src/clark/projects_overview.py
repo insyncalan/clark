@@ -23,6 +23,7 @@ from clark import ask_folders, backup, platform, timefmt
 from clark.store import CODE_RE, REVIEW_DAYS_RANGE, Invalid, columns, open_store, review_days_for
 
 BRAND_DEFAULT = "generic"       # projects.brand's default (schema.sql)
+BULK_MARK = "Bulk bar"          # the src_ref this route writes its steps with; Undo takes only a step carrying it
 BACKUP_OLD_DAYS = 1             # a last backup older than this many whole days is something to look at (the mock-up's rule: more than one day)
 NO_CLIENT_FOLDER, BACKUP_OLD, NO_BACKUP, ASKING_NO_FOLDERS = "no_client_folder", "backup_old", "no_backup", "asking_no_folders"
 LIMIT = 500                     # as GET /api/projects
@@ -199,7 +200,9 @@ class ProjectsOverview:
                     return 409, self.fail("not_ready")
                 if kind == "undo":
                     rows = store.step_rows(value)
-                    if not rows or not all(r["table"] in ("projects", "source_folders") and r["via"] == "dashboard" for r in rows):
+                    marks = {r[0] for r in store.con.execute("SELECT src_ref FROM item_events WHERE apply_id = ?", (value,))}
+                    if (not rows or marks != {BULK_MARK}      # only a step this bar wrote: "dashboard" is every in-app edit's route
+                            or not all(r["table"] in ("projects", "source_folders") and r["via"] == "dashboard" for r in rows)):
                         return 409, self.fail("no_undo")
                     try:
                         done = store.undo(value, self.by_user(), place="menu")
@@ -235,7 +238,7 @@ class ProjectsOverview:
                                     st.create("source_folders", {"project": c, "path": r["path"], "sort_order": r["sort_order"],
                                                                  "excluded": r.get("excluded", "[]"), "accepted": r.get("accepted", 0)})
                 try:
-                    with store.step("dashboard", self.by_user(), place="menu") as st:
+                    with store.step("dashboard", self.by_user(), place="menu", src_ref=BULK_MARK) as st:
                         make(st)
                         step = st.peek_apply_id()
                 except Invalid:

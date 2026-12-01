@@ -23,7 +23,7 @@ class Validation(unittest.TestCase):
         self.addCleanup(self.store.close)
         for code in ("AAA", "BBB"):
             with self.store.step("dashboard", "tester", place="menu") as step:
-                step.create("projects", {"code": code, "name": "Sam " + code, "review_after_days": 14})
+                step.create("projects", {"code": code, "name": "Sample " + code, "review_after_days": 14})
         self.svc = po.ProjectsOverview(self.db, [], backups=self.d / "b", by_user=lambda: "tester")
 
     def days(self):
@@ -82,6 +82,19 @@ class Validation(unittest.TestCase):
         status, answer = self.svc.change({"codes": ["AAA", "BBB"], "action": "days", "days": 30})
         self.assertEqual((status, answer["ok"], answer["changed"]), (200, True, 2))
         self.assertEqual(self.days(), {"AAA": 30, "BBB": 30})
+
+    def test_undo_takes_only_a_step_the_bulk_bar_made(self):
+        with self.store.step("dashboard", "tester", place="dashboard") as st:      # a single-row edit, the route every in-app edit uses
+            st.update("projects", "AAA", {"review_after_days": 21})
+            single = st.peek_apply_id()
+        self.refused({"undo": single}, 409, "no_undo")
+        self.assertEqual(self.days()["AAA"], 21)
+        status, answer = self.svc.change({"codes": ["BBB"], "action": "days", "days": 30})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.days()["BBB"], 30)
+        status, answer = self.svc.change({"undo": answer["apply_id"]})
+        self.assertEqual((status, answer["message"]), (200, "Undone."))
+        self.assertEqual(self.days(), {"AAA": 21, "BBB": 14})
 
 
 if __name__ == "__main__":
