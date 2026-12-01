@@ -14,9 +14,9 @@ from _paths import SRC
 from clark import default_sections
 
 PENDING = {      # built-in type -> the row whose template replaces it
-    "usecases": 1191, "milestones": 1192,      # row 1266: the default At a glance is the glance template and the default Documents is the Files and links template, so glance and docs left PENDING
+    "milestones": 1192,      # row 1266: the default At a glance is the glance template and the default Documents is the Files and links template, so glance and docs left PENDING
 }
-ROUTED = {"usecases"}      # row 1189 PR-C1: still waiting for its TEMPLATES entry (C2), but already drawn through templateFor, so Section.jsx has no branch for it
+ROUTED = {"milestones"}      # row 1189 D1: milestones is still waiting for its TEMPLATES entry (D2), but already drawn through templateFor, so Section.jsx has no branch for it
 OLDER = {"current", "tracker"}       # still read and drawn, no longer a default: "current" (row 1188) and the Progress tracker (#189)
 OLD_REPORTS = {"raid", "actions", "decisions"}      # no longer a default (rows 8 to 10 of 1193), still drawn for a report that has them; glance and docs moved to components/LegacySection.jsx (row 1189)
 PAGE = SRC / "clark" / "page" / "src"

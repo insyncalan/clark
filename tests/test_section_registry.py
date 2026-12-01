@@ -336,7 +336,7 @@ class PageSide(unittest.TestCase):
         self.assertTrue(all(v == "function" for v in self.val("T.edits").values()))
         self.assertTrue(all(p["view"] == "function" and p["isEmpty"] == "function" for p in self.val("T.parts").values()))
         cat = self.val("T.templates.CATALOGUE")
-        cat_types = [x["type"] for x in cat if x["type"] not in ("text",) + PAGE_FIRST and not x.get("start")]
+        cat_types = [x["type"] for x in cat if x["type"] not in ("text",) + PAGE_FIRST and not x.get("start") and not x.get("builtIn")]      # row 1189 C2: a builtIn entry (usecases) is a store built-in, not a registry type
         # row 1268: the Work items list has no entry without a start (its start is the saved filter it begins from), so it counts here by that one entry
         cat_types += [x["type"] for x in cat if x.get("start") and x["type"] in ("workitems", "imagecap", "textimage", "gallery")]      # row 1232: Text and Image Side by Side is the type textimage started with a version 2 body; row 1223: the Image card (imagecap) also has a start
         # row 1270: "RAID cards" is ONE catalogue entry (store type raid4, a body of version 2 carries 3 or 4 across); raid3 stays a store type, registry
@@ -379,6 +379,9 @@ class PageSide(unittest.TestCase):
         self.assertEqual(changes.CHANGE_KINDS["report_sections"][changes.NEW], ("type", "title", "body"), "new takes a type, a title and (text only) a starting body")
         for x in self.val("T.templates.CATALOGUE"):
             tid = x["id"]
+            if x.get("builtIn"):      # row 1189 C2: the Use cases card makes the built-in section (changes.BUILT_IN_TYPES), no registry module
+                self.assertEqual(self.val(f"T.templates.available(T.templates.CATALOGUE.find(t => t.id === {json.dumps(tid)}))"), True, tid)
+                continue
             if x["type"] == "text":       # not templates of the registry: always placeable
                 self.assertIs(x["ready"], True)
                 continue
@@ -418,7 +421,7 @@ class PageSide(unittest.TestCase):
         allhid = '{"v":1,"builtin":{"overdue":{"hidden":true},"risks":{"hidden":true},"decisions":{"hidden":true}}}'
         self.assertIs(self.val(f"T.templateEmpty({{id: 'x', type: 'glancetemplate', body: {json.dumps(allhid)}}}, {{}})"), False)
         for t in BUILT_IN:
-            if t != "usecases":      # row 1189 PR-C1: Use cases is drawn through templateFor (BUILT_IN_PARTS), still no registry type
+            if t not in ("usecases", "milestones"):      # row 1189 PR-C1, D1: Use cases and Milestones are drawn through templateFor (BUILT_IN_PARTS), still no registry type
                 self.assertIsNone(self.val(f"T.templateFor({json.dumps(t)})"), t)
             self.assertIs(self.val(f"T.templateEmpty({{id: 'x', type: {json.dumps(t)}}}, {{}})"), False, t)
         self.assertIsNone(self.val("T.templateFor('__proto__')"))
