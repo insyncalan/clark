@@ -1701,7 +1701,10 @@ class _Pipe:
     # for SETUP_STUCK_AFTER seconds is sent again, up to SETUP_RESENDS times, before the 300 s guard counts. Whether a second ask wakes a
     # Chrome that is stuck for good is not proven off a Mac; it costs nothing when the answer comes.
     SETUP_METHODS = frozenset({"Page.enable", "Emulation.setDeviceMetricsOverride", "Emulation.setEmulatedMedia",
-                               "Emulation.setFocusEmulationEnabled"})
+                               "Emulation.setFocusEmulationEnabled",
+                               # Row 1609: the first hang of run 45403876632 was Target.attachToTarget; Target.getTargets only lists, so both
+                               # are safe to ask again (a second attach of the same target gives another session id; the first answer read wins).
+                               "Target.getTargets", "Target.attachToTarget"})
     SETUP_STUCK_AFTER = 30.0
     SETUP_RESENDS = 2
 
@@ -1935,6 +1938,15 @@ class SetupCallsAskAgain(unittest.TestCase):
             p.call("Page.enable", {}, "S1")
         sent = os.read(sink_r, 1 << 16)
         self.assertEqual(sent.count(b"\0"), 3, sent)
+
+    def test_the_target_calls_are_sent_again_row_1609(self):
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        for method in ("Target.getTargets", "Target.attachToTarget"):
+            with self.subTest(method=method):
+                p = self.pipe(answer_on_send=2)
+                self.assertEqual(p._call_once(method, {}, None), {"ok": 2})
+                self.assertEqual(p.n, 1, "the same id, not a new call")
 
     def test_another_call_is_not_sent_again(self):
         if os.name == "nt":
