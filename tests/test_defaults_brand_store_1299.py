@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 
 from _paths import SRC
+from test_store_migration import version
+from test_store_use_case_done_migration import make_at
 from clark import store as store_module
 from clark.store import open_store
 
@@ -43,6 +45,69 @@ class BrandDefault(unittest.TestCase):
         self.assertRegex(want, r"\bbrand\b")
         norm = lambda t: re.sub(r"\s+", " ", t.replace(";", "")).strip()
         self.assertEqual(norm(store_module.INSTALL_DEFAULTS_DDL[0]), norm(want))
+
+
+class Migrating(unittest.TestCase):
+    """The step 40 itself: a file one step back (version 39, install_defaults without the brand column) is brought up, once."""
+    STEP = store_module.BRAND_DEFAULT_STEP
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="clark-test-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def back_one_step(self):
+        """make_at builds from today's schema.sql with the version set back: take the brand column off to be a real version 39 file."""
+        path = make_at(self.dir, self.STEP - 1)
+        con = sqlite3.connect(str(path), isolation_level=None)
+        try:
+            con.execute("ALTER TABLE install_defaults DROP COLUMN brand")
+        finally:
+            con.close()
+        return path
+
+    def brand_cols(self, path):
+        con = sqlite3.connect(str(path))
+        try:
+            return {r[1]: r for r in con.execute("PRAGMA table_info(install_defaults)")}
+        finally:
+            con.close()
+
+    def test_the_step_is_number_40_with_no_gap_and_is_the_last(self):
+        self.assertEqual(self.STEP, 40)
+        self.assertEqual([n for n, _ in store_module.MIGRATIONS], list(range(2, store_module.SCHEMA_VERSION + 1)))
+        self.assertIn((self.STEP, store_module.migrate_brand_default), store_module.MIGRATIONS)
+        self.assertEqual(store_module.SCHEMA_VERSION, self.STEP)
+
+    def test_a_version_39_file_gets_the_brand_column_generic_and_the_new_version(self):
+        path = self.back_one_step()
+        self.assertNotIn("brand", self.brand_cols(path))
+        open_store(path, onedrive_roots=[]).close()
+        self.assertEqual(version(path), str(store_module.SCHEMA_VERSION))
+        cols = self.brand_cols(path)
+        self.assertIn("brand", cols)
+        self.assertEqual(cols["brand"][2:5], ("TEXT", 1, "'generic'"))
+        con = sqlite3.connect(str(path))
+        try:
+            self.assertEqual(con.execute("SELECT brand FROM install_defaults WHERE id = 1").fetchone()[0], "generic")
+        finally:
+            con.close()
+
+    def test_a_second_run_changes_nothing_and_an_older_file_still_creates_a_project(self):
+        path = self.back_one_step()
+        open_store(path, onedrive_roots=[]).close()
+        con = store_module.connect(path)
+        try:
+            store_module.migrate_brand_default(con)       # a second run: the column is there, nothing is added or raised
+        finally:
+            con.close()
+        self.assertEqual(list(self.brand_cols(path)).count("brand"), 1)
+        s = open_store(path, onedrive_roots=[])
+        try:
+            with s.step("dashboard", "Fictional Person", place="menu") as st:
+                st.create("projects", {"code": "ZZY", "name": "Fictional project"})
+            self.assertEqual(s.read("projects", ref="ZZY")["brand"], "generic", "a new project starts with the default, generic here")
+        finally:
+            s.close()
 
 
 if __name__ == "__main__":
