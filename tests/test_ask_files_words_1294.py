@@ -16,20 +16,19 @@ class FilesWords(unittest.TestCase):
         panel = (EDIT / "AskPanel.jsx").read_text(encoding="utf-8")
         m = re.search(r'id="ask-file-input"[^>]*accept="([^"]*)"', panel)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), ".txt,.md,.csv,.pdf,.docx,.xlsx,.xlsm,.pptx")
+        self.assertEqual(m.group(1), ".txt,.md,.csv,.pdf,.docx,.xlsx,.xlsm,.pptx,.png,.jpg,.jpeg")
         accepted = {a.lstrip(".") for a in m.group(1).split(",")}
         line = re.search(r'FILES_LINE = "([^"]*)"', (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")).group(1)
         self.assertEqual(line, "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself.")
-        named = {"txt", "md", "csv", "pdf", "docx", "xlsx", "xlsm", "pptx"}  # the types the line names
+        named = {"txt", "md", "csv", "pdf", "docx", "xlsx", "xlsm", "pptx", "png", "jpg", "jpeg"}  # the types the line and the picture words name (row 1743: the Settings line is held for Alan)
         self.assertEqual(accepted, named)
         srv = (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8")
         read = set()
-        for const in ("TEXT_KINDS", "PDF_KIND", "WORD_KIND", "EXCEL_KIND", "PPTX_KIND"):
+        for const in ("TEXT_KINDS", "PDF_KIND", "WORD_KIND", "EXCEL_KIND", "PPTX_KIND", "PICTURE_KIND"):
             kinds = re.search(const + r' = re\.compile\(r"\\\.\(?([a-z|?]+)\)?\$"', srv).group(1)
-            read |= set(kinds.split("|"))
+            read |= {x for k in kinds.split("|") for x in ((k.replace("e?", ""), k.replace("e?", "e")) if "e?" in k else (k,))}
         self.assertEqual(accepted, read)
-        not_yet = set(re.search(r"NOT_YET = re\.compile\(r\"[^(]*\(([^)]*)\)", srv).group(1).replace("e?", "e").split("|"))
-        self.assertFalse(accepted & not_yet)
+        self.assertNotIn("NOT_YET", srv, "row 1743: no kind waits any more")
 
     def test_the_files_line_names_the_types_really_read(self):
         line = re.search(r'FILES_LINE = "([^"]*)"', (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")).group(1)
