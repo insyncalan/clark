@@ -27,6 +27,7 @@ from clark import app_settings, page, store as st
 
 PAGE_SRC = Path(page.PAGE).parent / "src"
 WIDTHS = (1400, 900)
+WAIT = 60          # seconds a wait may take: a loaded Mac runner (load 27.9 in the failed nightly) answered after the old 10 and 20 s
 ON = "Asking is on."
 OFF = "Asking is off. Turn it on in Settings."
 CHECKING = "Checking whether asking is on…"
@@ -125,15 +126,15 @@ class Settings(unittest.TestCase):
         if fake:
             js(FAKE)
             js("location.hash = '#dashboard&p=ABC'")
-            self.assertTrue(wait(lambda: js("!document.querySelector('#ask-settings')"), 10), "the dashboard drew")
+            self.assertTrue(wait(lambda: js("!document.querySelector('#ask-settings')"), WAIT), "the dashboard drew")
             js("location.hash = '#settings&p=ABC&s=claude'")
-        self.assertTrue(wait(lambda: js("!!document.querySelector('#ask-settings')"), 20), "the Asking entry is in Settings")
+        self.assertTrue(wait(lambda: js("!!document.querySelector('#ask-settings')"), WAIT), "the Asking entry is in Settings")
         if fake:
-            self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ask-choose]')"), 20), "the folders part has its answer")
-            self.assertTrue(wait(lambda: js("window.__ask.calls.length >= 1"), 20), "the page has read the folders through the fake")
+            self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ask-choose]')"), WAIT), "the folders part has its answer")
+            self.assertTrue(wait(lambda: js("window.__ask.calls.length >= 1"), WAIT), "the page has read the folders through the fake")
         return js
 
-    def until(self, read_value, expected, what, seconds=20):
+    def until(self, read_value, expected, what, seconds=WAIT):
         """The bounded wait the other browser tests use (test_server.wait), with the last value seen in the failure: a single read
         straight after a click or a reload can come before the page, or the file, has caught up under load."""
         seen = []
@@ -248,7 +249,7 @@ class Settings(unittest.TestCase):
                     js("document.querySelector('[data-ask-switch]').click()")
                     self.until(lambda: js("window.__q.length"), first + 1, "the change is out")
                     js("location.hash = '#dashboard&p=ABC'")
-                    self.assertTrue(wait(lambda: js("!document.querySelector('#ask-settings')"), 10))
+                    self.assertTrue(wait(lambda: js("!document.querySelector('#ask-settings')"), WAIT))
                     js("location.hash = '#settings&p=ABC&s=claude'")
                     self.until(lambda: js("window.__q.length"), first + 2, "the newer read is out")
                     js(f"window.answer({first + 1}, 200, {{ok: true, ask_enabled: true, saved: true}})")      # the newer read answers first: on
@@ -292,10 +293,10 @@ class Settings(unittest.TestCase):
         self.s.httpd.app_settings = service(make_db(self.folder(), ready=False, cleanup=self.addCleanup))      # a data file made before the settings step
         with chrome() as cdp:
             js = self.show_page(cdp)
-            self.assertTrue(wait(lambda: js("(document.querySelector('#ask-unsaved') || {}).innerText") == NOT_KEPT, 20))
-            self.assertTrue(wait(lambda: js("document.querySelector('#ask-state').innerText") == OFF, 20), "never on by default when nothing is kept")      # the line first reads "Checking whether asking is on" until the check ends
+            self.assertTrue(wait(lambda: js("(document.querySelector('#ask-unsaved') || {}).innerText") == NOT_KEPT, WAIT))
+            self.assertTrue(wait(lambda: js("document.querySelector('#ask-state').innerText") == OFF, WAIT), "never on by default when nothing is kept")      # the line first reads "Checking whether asking is on" until the check ends
             js("document.querySelector('[data-ask-switch]').click()")
-            self.assertTrue(wait(lambda: bool(js("(document.querySelector('#ask-settings .pub-msg') || {}).innerText")), 20))
+            self.assertTrue(wait(lambda: bool(js("(document.querySelector('#ask-settings .pub-msg') || {}).innerText")), WAIT))
             text = js("document.querySelector('#ask-settings .pub-msg').innerText")
             self.assertIn("Nothing was changed.", text)
             self.assertFalse(text.lower().startswith("clark"), text)
@@ -365,7 +366,7 @@ class Settings(unittest.TestCase):
                 with chrome() as cdp:
                     js = self.warn_page(cdp, width, scheme)
                     js("document.querySelector('[data-ask-choose]').click()")
-                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ask-warn]')"), 10), f"{width} {scheme}")
+                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ask-warn]')"), WAIT), f"{width} {scheme}")
                     self.assertEqual(js("document.querySelectorAll('[data-ask-warn]').length"), 1)
                     box = "document.querySelector('[data-ask-warn]')"
                     self.assertEqual(js(f"{box}.getAttribute('role')"), "alert")
