@@ -14,7 +14,7 @@ import { defaultOf } from "./settingsDefaults.js";
 export const GROUP = "Defaults for new and existing projects";
 export const GROUP_TWO = "When something differs";
 export const BACKUP_HELP = "One place for every project's backups";
-export const NOT_STORED = "Not stored yet: this changes with the next build.";
+export const NOT_STORED = "Not saved yet: this setting starts working in a later version.";
 export const NOT_SAVED = "This default is shown here and cannot be changed from this page yet.";
 
 /** "Used by N of M projects; K override it": N follow the default, K override it ("Used by 1 of 1 project", "1 overrides it", "none override it"). */
