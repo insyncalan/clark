@@ -167,8 +167,9 @@ class Window(Base):
                          " shadow: cs.boxShadow, bg: cs.backgroundColor, pt: cs.paddingTop, pl: cs.paddingLeft, pr: cs.paddingRight}; })()")
                 self.assertEqual(r["border"], "0px0px0px0px", "no border on the heading")
                 self.assertEqual(r["shadow"], "none", "no shadow on the heading")
-                self.assertEqual(r["bg"], "rgba(0, 0, 0, 0)", "no ground on the heading: the window is the frame")
-                self.assertEqual((r["pt"], r["pl"], r["pr"]), ("0px", "0px", "0px"), "the heading has no padding above or at the sides")
+                # row 1299 AP7 (mock-up A7:15 .bar): the heading is the window's sticky top bar, on the window's own ground, padding 14px 26px
+                self.assertNotEqual(r["bg"], "rgba(0, 0, 0, 0)", "the sticky bar has the window's ground, so the cards scroll under it unseen")
+                self.assertEqual((r["pt"], r["pl"], r["pr"]), ("14px", "26px", "26px"), "the bar's padding is 14px 26px")
 
     def test_W4_between_900_and_1099_the_menu_column_is_164px_and_at_1400_it_is_not(self):
         for w, want in ((900, "164px"), (1400, None)):

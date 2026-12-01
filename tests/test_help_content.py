@@ -111,6 +111,7 @@ class Shape(unittest.TestCase):
         self.assertEqual(entry[0]["w"], "Dashboard \u203a Edit \u203a Documents")
         self.assertEqual(entry[0]["go"], "dashboard+edit")
         self.assertIn("A section holds up to 20 entries.", entry[0]["s"])
+        self.assertIn("To add a link, choose the link icon, type the web address and a link description, then choose Add link. A link starts with https:// or mailto:.", entry[0]["s"])      # row 1582: the built button reads Add link (docLinksWords.js ADD_LINK_SUBMIT)
         self.assertIn("A new report starts with a Documents section. Reports you saved before keep their Supporting documents section.", entry[0]["s"])      # AP14, words approved 26-11
         brd = (ROOT / "docs" / "BRD.md").read_text(encoding="utf-8")
         self.assertIn("- **FR-100a:** A new report starts with a Documents section (from the Files and links card) instead of Supporting documents.", brd)
@@ -218,7 +219,7 @@ class Places(unittest.TestCase):
 
 # Row 1194 AP14: two lines of the "Add documents and links" entry in the approved words (approved 21-11): "refused" and "https:// or mailto:" are the approved text, so the two word guards below skip exactly these lines.
 APPROVED_1194 = {"You can add PDF, Word, Excel, PowerPoint, JPG, PNG and TXT files. HTML, SVG, ZIP and programs are refused.",
-                 "To add a link, choose the link icon, type the web address and a link description, then choose Add. A link starts with https:// or mailto:."}
+                 "To add a link, choose the link icon, type the web address and a link description, then choose Add link. A link starts with https:// or mailto:."}
 
 
 class Words(unittest.TestCase):
