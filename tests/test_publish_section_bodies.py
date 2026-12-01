@@ -284,7 +284,7 @@ class ThePageDrawsTheTrackerAndNotNeeds(unittest.TestCase):
     def test_a_published_file_draws_a_tracker_and_no_other_type_it_does_not_know(self):
         src = (self.PAGE / "Dashboard.jsx").read_text(encoding="utf-8")
         line = next(l for l in src.splitlines() if "const fileDraws" in l)
-        self.assertTrue(line.rstrip().endswith('s.type === "tracker" ? true : s.type === "milestones" ? milestoneRows(d.milestones, todayIso(), true).length > 0 : !!KINDS[s.type] && rowsFor(s.type).length > 0);'), line)   # row 933: a tracker is drawn (publish already leaves out one with no lines); milestones: drawn only when it has rows; every other type: drawn only when it is a known kind with rows, so an unknown one is left out of the file
+        self.assertTrue(line.rstrip().endswith('s.type === "tracker" ? true : !!KINDS[s.type] && rowsFor(s.type).length > 0);'), line)   # row 933: a tracker is drawn (publish already leaves out one with no lines); milestones: drawn through templateFor (its isEmpty: only when it has rows, row 1189 D1); every other type: drawn only when it is a known kind with rows, so an unknown one is left out of the file
         self.assertNotIn("needs", line)
         self.assertEqual(line.count("tracker"), 1)
 
