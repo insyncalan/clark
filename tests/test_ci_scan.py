@@ -328,6 +328,12 @@ class Scan(unittest.TestCase):
                 r = self.shots(self.TESTS, text)
                 self.refused(r, "file #1: uses a secret or write access")
 
+    def test_a_blank_line_before_the_next_key_passes(self):
+        r = self.shots(self.TESTS, self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n\n"))
+        rc, out = r.scan()
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("REFUSED", out)
+
     def test_a_quoted_shard_times_name_is_refused(self):
         for q in ('"', "'"):
             with self.subTest(q):
