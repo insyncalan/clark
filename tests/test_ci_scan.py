@@ -317,6 +317,9 @@ class Scan(unittest.TestCase):
                           "other scope in the job": self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n      pull-requests: write\n"),
                           "another scope that writes": self.TIMES_BASE.replace("contents: write", "packages: write"),
                           "a read scope next to it": self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n      issues: read\n"),
+                          "an anchor and an alias": self.TIMES_BASE.replace("  shard-times:\n", "  shard-times:\n    &copy\n") + "  other: *copy\n",
+                          "a blank line before a read scope": self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n\n      issues: read\n"),
+                          "a quoted duplicate of the job": self.TIMES_BASE + "  \"shard-times\":\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo x\n",
                           "write-all": self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n      actions: write-all\n"),
                           "id-token": self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n      id-token: write\n"),
                           "twice in the job": self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n      contents: write\n"),
@@ -324,6 +327,30 @@ class Scan(unittest.TestCase):
             with self.subTest(key):
                 r = self.shots(self.TESTS, text)
                 self.refused(r, "file #1: uses a secret or write access")
+
+    def test_a_blank_line_before_the_next_key_passes(self):
+        r = self.shots(self.TESTS, self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n\n"))
+        rc, out = r.scan()
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("REFUSED", out)
+
+    def test_a_quoted_shard_times_name_is_refused(self):
+        for q in ('"', "'"):
+            with self.subTest(q):
+                r = self.shots(self.TESTS, self.TIMES_BASE.replace("  shard-times:", "  %sshard-times%s:" % (q, q)))
+                self.refused(r, "file #1: uses a secret or write access")
+
+    def test_shell_text_with_a_star_or_an_ampersand_in_the_job_still_passes(self):
+        r = self.shots(self.TESTS, self.TIMES_BASE.replace("echo times", "ls *test && echo a &b"))
+        rc, out = r.scan()
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("REFUSED", out)
+
+    def test_the_exception_text_names_the_accepted_shape(self):
+        doc = ci_scan.without_job_write.__doc__
+        for words in ("unquoted job name", "first line of the job a plain key", "nothing else in the permissions block, blank lines included"):
+            with self.subTest(words):
+                self.assertIn(words, doc)
 
     def test_the_shard_times_write_is_refused_in_any_other_workflow_or_job_name(self):
         for key, path, text in (("other workflow", ".github/workflows/other.yml", self.TIMES_BASE), ("audit", ".github/workflows/audit.yml", self.TIMES_BASE),
