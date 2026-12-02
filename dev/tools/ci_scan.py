@@ -51,7 +51,7 @@ ALLOWED_WRITE = {".github/workflows/tests.yml": "shard-times"}
 
 def without_job_write(code, job):
     """code with the job's one `permissions:` / `contents: write` pair removed when that pair is exactly the job's permissions block
-    (nothing else in the block, blank lines included) and the only one in the file; otherwise code unchanged, so any `write` is still found and refused.
+    (nothing else in the permissions block, blank lines included) and the only one in the file; otherwise code unchanged, so any `write` is still found and refused.
     Accepted shape (row 1932): an unquoted job name, the first line of the job a plain key (no anchor, alias or merge key), and one such job in the file;
     a quoted name is the same key to YAML but stays refused (Q1), and a quoted twin of the job counts as a second job."""
     lines = code.splitlines()

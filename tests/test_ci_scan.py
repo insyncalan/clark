@@ -328,6 +328,24 @@ class Scan(unittest.TestCase):
                 r = self.shots(self.TESTS, text)
                 self.refused(r, "file #1: uses a secret or write access")
 
+    def test_a_quoted_shard_times_name_is_refused(self):
+        for q in ('"', "'"):
+            with self.subTest(q):
+                r = self.shots(self.TESTS, self.TIMES_BASE.replace("  shard-times:", "  %sshard-times%s:" % (q, q)))
+                self.refused(r, "file #1: uses a secret or write access")
+
+    def test_shell_text_with_a_star_or_an_ampersand_in_the_job_still_passes(self):
+        r = self.shots(self.TESTS, self.TIMES_BASE.replace("echo times", "ls *test && echo a &b"))
+        rc, out = r.scan()
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("REFUSED", out)
+
+    def test_the_exception_text_names_the_accepted_shape(self):
+        doc = ci_scan.without_job_write.__doc__
+        for words in ("unquoted job name", "first line of the job a plain key", "nothing else in the permissions block, blank lines included"):
+            with self.subTest(words):
+                self.assertIn(words, doc)
+
     def test_the_shard_times_write_is_refused_in_any_other_workflow_or_job_name(self):
         for key, path, text in (("other workflow", ".github/workflows/other.yml", self.TIMES_BASE), ("audit", ".github/workflows/audit.yml", self.TIMES_BASE),
                                 ("other job name", self.TESTS, self.TIMES_BASE.replace("  shard-times:", "  shard-time:"))):
