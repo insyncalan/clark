@@ -45,7 +45,8 @@ USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 # Row Argos: ONE workflow may read ONE named secret, in one step's env, and nothing else (no other secret, no write, no id-token).
 ALLOWED_SECRET = {".github/workflows/screenshots.yml": "ARGOS_TOKEN"}
 # Row 1709 D6b (owner ruling 27-11 ~22:50): ONE job of ONE workflow may hold `contents: write` and nothing else that writes: the nightly's shard-times job,
-# which pushes one new branch. Exactly the two lines `    permissions:` / `      contents: write` directly inside that job's block.
+# which pushes one new branch. Accepted shape (row 1932): an unquoted job name, the first line of the job a plain key, and exactly the two lines `    permissions:` / `      contents: write`
+# with nothing else in the permissions block, blank lines included, directly inside that job's block.
 ALLOWED_WRITE = {".github/workflows/tests.yml": "shard-times"}
 
 
