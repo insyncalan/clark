@@ -53,12 +53,15 @@ def without_job_write(code, job):
     """code with the job's one `permissions:` / `contents: write` pair removed when that pair is exactly the job's permissions block
     (nothing else in the block) and the only one in the file; otherwise code unchanged, so any `write` is still found and refused."""
     lines = code.splitlines()
-    start = [i for i, ln in enumerate(lines) if ln == "  %s:" % job]
+    start = [i for i, ln in enumerate(lines) if re.fullmatch(r"  (['\"]?)%s\1:\s*" % re.escape(job), ln)]      # a quoted name is the same key
     if len(start) != 1:
         return code
     end = next((i for i in range(start[0] + 1, len(lines)) if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) <= 2), len(lines))
+    if any(re.search(r"(?:^|[\s:,\[{])[&*][\w-]", ln) for ln in lines[start[0]:end]):
+        return code                                    # an anchor or alias in the job could copy its write to another job
     for i in range(start[0] + 1, end - 1):
-        if lines[i] == "    permissions:" and lines[i + 1] == "      contents: write" and (i + 2 >= end or len(lines[i + 2]) - len(lines[i + 2].lstrip()) <= 4):
+        after = next((ln for ln in lines[i + 2:end] if ln.strip()), "")        # a blank line does not end the block: look at the next non-empty line
+        if lines[i] == "    permissions:" and lines[i + 1] == "      contents: write" and len(after) - len(after.lstrip()) <= 4:
             return "\n".join(lines[:i] + lines[i + 2:])
     return code
 
