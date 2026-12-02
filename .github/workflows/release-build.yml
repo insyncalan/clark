@@ -25,19 +25,21 @@ jobs:
       - name: Build the zip from the tagged commit
         env:
           TAG: ${{ github.ref_name }}
+          ZIPS: ${{ runner.temp }}/zips
         run: |
           VERSION="${TAG#v}"
-          python3 dev/tools/package.py mac --release --notes "dev/release-notes/${VERSION}-plain.md" --out ../zips
+          python3 dev/tools/package.py mac --release --notes "dev/release-notes/${VERSION}-plain.md" --out "$ZIPS"
       - name: Take the digest
         env:
           TAG: ${{ github.ref_name }}
+          ZIPS: ${{ runner.temp }}/zips
         run: |
           VERSION="${TAG#v}"
-          shasum -a 256 "../zips/clark-${VERSION}-mac.zip" > "../zips/clark-${VERSION}-mac.zip.sha256"
-          cat "../zips/clark-${VERSION}-mac.zip.sha256"
+          shasum -a 256 "$ZIPS/clark-${VERSION}-mac.zip" > "$ZIPS/clark-${VERSION}-mac.zip.sha256"
+          cat "$ZIPS/clark-${VERSION}-mac.zip.sha256"
       - name: Upload the zip and the digest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-${{ github.ref_name }}
-          path: ${{ github.workspace }}/../zips/clark-*
+          path: ${{ runner.temp }}/zips/clark-*
           if-no-files-found: error
