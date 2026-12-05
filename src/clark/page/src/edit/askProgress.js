@@ -1,6 +1,6 @@
 // Row 1419 (slice 1, Classic only): the ticked list of an ask. The server says which of clark's own four stages are done; the page never ticks one on its own.
 // Pure functions and one poller, so the page tests run the real code under node.
-import { named, STAGE_PASSAGES, STAGE_FOLDERS, STAGE_SENDING, STAGE_CHECKING, STATE_WAITING, STATE_WORKING, STATE_DONE } from "./askWords.js";
+import { named, STEP_START, STEP_READING, STEP_WRITING, STEP_CHECKING, STEP_USING, READING_TOOLS, STAGE_PASSAGES, STAGE_FOLDERS, STAGE_SENDING, STAGE_CHECKING, STATE_WAITING, STATE_WORKING, STATE_DONE } from "./askWords.js";
 
 export const STAGES = ["passages", "folders", "sending", "checking"];
 export const SHOW_MS = 1000;     // a stage is shown in progress only after it has been the one being worked on for about a second (ruled 24-11 00:28)
@@ -39,4 +39,20 @@ export function watch(read, onList, every = POLL_MS, timers = { setInterval: (..
     if (!ended && Array.isArray(got)) onList(got);
   }, every);
   return () => { ended = true; timers.clearInterval(id); };
+}
+
+const stepWords = (s) => {
+  if (!s || typeof s !== "object") return "";
+  if (s.kind === "init") return STEP_START;
+  if (s.kind === "text") return STEP_WRITING;
+  if (s.kind === "result") return STEP_CHECKING;
+  if (s.kind === "tool" && typeof s.tool === "string" && s.tool) return READING_TOOLS.includes(s.tool) ? STEP_READING : STEP_USING(s.tool);
+  return "";
+};
+
+/** Row 1745: the lines of the steps the server says the provider is on, made from those steps alone (no clock). A step is done when the next one has started,
+ *  and the last one when the answer has landed (`landed`); a step the server did not report is not a line. Neighbours with the same words are one line. */
+export function stepRows(steps, landed = false) {
+  const names = (Array.isArray(steps) ? steps : []).map(stepWords).filter(Boolean).filter((n, i, a) => n !== a[i - 1]);
+  return names.map((name, i) => ({ id: i, name, state: i < names.length - 1 || landed ? STATE_DONE : STATE_WORKING }));
 }

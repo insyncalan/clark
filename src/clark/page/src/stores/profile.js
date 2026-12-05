@@ -20,6 +20,11 @@ export async function loadProfile() {
   if (got) { profile.value = got; profileRead.value = true; } else asked = false;       // a failed read is tried again the next time something asks
 }
 
+let aliasSave = null;                                   // the Alias save still in flight, answer not yet in `profile` (row 1876)
+/** Resolves once no Alias save is in flight: About you waits for it, so a name or email save never sends an Alias older than one just saved in Essentials. */
+export const aliasPending = () => aliasSave !== null;
+export async function aliasSettled() { while (aliasSave) await aliasSave; }
+
 let sent = 0, applied = 0;                              // saves sent so far; the newest save whose answer the menu has been given
 
 /** Save both values (one left undefined is clark's own: read first when clark has not yet said what it holds, #420). Resolves {ok: true, ...} (the menu shows them at once) or {ok: false, message} (nothing changed on screen or on disk).
@@ -35,7 +40,12 @@ export async function setProfile(name, email, alias) {     // with no alias give
     if (name === undefined) name = held.name;
     if (email === undefined) email = held.email;
   }
-  const r = await saveProfile(name, email, alias);
-  if (r.ok && n > applied) { applied = n; profile.value = { name: r.name, email: r.email, alias: r.alias }; }
+  const done = (async () => {
+    const got = await saveProfile(name, email, alias);
+    if (got.ok && n > applied) { applied = n; profile.value = { name: got.name, email: got.email, alias: got.alias }; }
+    return got;
+  })();
+  if (alias !== undefined) { const mark = done.then(() => {}, () => {}); aliasSave = mark; mark.then(() => { if (aliasSave === mark) aliasSave = null; }); }
+  const r = await done;
   return { ...r, newest: n === sent, before };
 }
