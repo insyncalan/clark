@@ -1947,7 +1947,7 @@ class TheListedWordGuard(unittest.TestCase):
             with self.subTest((path, "repo")):
                 self.assertTrue(self.found(path, ('"%s"\nsee %s\n' % (BUILDER_N, PLAN_REPO)).encode()))
 
-    ALIASES = tuple(pp.reveal(w) for w in ("Jnaqn", "Ebznabss", "Sevqnl", "Wneivf", "Pnc", "Fgnex", "Onaare", "Unjxrlr", "Cnexre", "Ynat", "Nyna"))      # ROT13: the main scan still lists these words
+    ALIASES = tuple(pp.reveal(w) for w in ("Jnaqn", "Ebznabss", "Sevqnl", "Wneivf", "Pnc", "Fgnex", "Onaare", "Unjxrlr", "Cnexre", "Ynat", "Nyna"))      # ROT13, so this file holds no team name as plain text
 
     def test_team_aliases_are_not_listed_words(self):
         """Owner ruling 05-12 ~13:40: the team aliases are not real names, so they are allowed in files, paths and commit text."""
