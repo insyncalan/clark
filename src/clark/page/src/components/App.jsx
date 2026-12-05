@@ -72,6 +72,7 @@ export function App({ tools: given }) {
   const RowMenu = tools && tools.RowMenu;               // the right-click menu on a work item (#97); a published file has none
   const Layer = tools && tools.HelpLayer;                // Help (#82) sits over the open page; a published file has none
   const Pal = tools && tools.Palette;                    // the command palette (#198); a published file has none
+  const Splash = tools && tools.ReadySplash;           // row 1626: the readiness splash over the whole window while ask clark is checked (Edit, Classic only); a published file has none
   const Ask = tools && tools.AskPanel;                   // the ask panel (#47a) sits over the open page; a published file has none
   const HPeek = tools && tools.HelpPeek;                 // the Help peek (#645) sits at the right edge over the open page; a published file has none
   const FbTag = tools && tools.FeedbackTag;             // the Feedback tag (#1298) on the right edge in Help and Settings; a published file has none
@@ -86,6 +87,7 @@ export function App({ tools: given }) {
   return (
     <>
       <a class="skip" href="#main" onClick={skipToMain}>Skip to content</a>      {/* row 862: the first Tab stop; Enter puts focus in <main> and leaves the address (the router's hash) alone */}
+      {Splash ? <Splash /> : null}
       <TopBar tools={tools} />
       {CritBanner ? <CritBanner /> : null}
       {DemoBanner ? <DemoBanner /> : null}
