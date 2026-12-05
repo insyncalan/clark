@@ -242,7 +242,8 @@ class TheExclusionList(Base):
     def test_the_how_to_names_every_excluded_path(self):
         how_to = (Path(__file__).resolve().parents[1] / "docs" / "publishing-the-public-copy.md").read_text(encoding="utf-8")
         for rule in pp.EXCLUDED + (pp.PUBLIC_README_SOURCE, pp.PUBLIC_SOURCE_DIR):
-            if not pp.names_listed_word(rule):                     # a file name that holds a person's name is not written in the how-to
+            if not pp.names_listed_word(rule) and not any(a in rule.lower() for a in ("romanoff", "wanda", "jarvis", "friday")):
+                # a file name that holds a person's name (or a team alias) is not written in the how-to
                 self.assertIn(rule, how_to)
         self.assertIn("docs/handoff/` is published", how_to)
         for words in ("refuses", "worktree", "SIGTERM", "comms/", "system/branding/", "branding/"):
@@ -1659,8 +1660,8 @@ class TheTrackedTreeOfThisRepo(unittest.TestCase):
 
 
 # --- #94: the public copy carries no private names. They are built here from the tool's ROT13 words, so this file holds none.
-OWNER_N, HEAD_N, DESIGNER_N, LEAD_N = (pp.reveal(w) for w in ("Nyna", "Wneivf", "Jnaqn", "Ebznabss"))
-BUILDER_N, BUILDER2_N = pp.reveal("Onaare"), pp.reveal("Ynat")
+OWNER_N, HEAD_N, DESIGNER_N, LEAD_N = (pp.reveal(w) for w in ("Znuba", "Znkvzbss", "Znkvzbss", "Angnfun"))   # team aliases are allowed (Alan 05-12), so the stand-ins are real listed names
+BUILDER_N, BUILDER2_N = pp.reveal("Fpbgg"), pp.reveal("Crgre")
 TEAM_REPO, PLAN_REPO, SECRET_REPO, PLAN_REPO2 = (pp.reveal(w) for w in ("Grnz-Niratref", "pynex-cyna", "pernvgr-pbasvqragvny",
                                                                         "pernvgr-cyna"))
 HOST_N, BOX_N = pp.reveal("Urgmare"), pp.reveal("PNK41")
@@ -1700,7 +1701,7 @@ class TheScrubRules(unittest.TestCase):
         text = ("%s owns it. Ask %s or %s. %s's note and %s. Team %s builds; %s reviews.\nSee `insyncalan/%s` and %s, not %s or %s.\n" % (
             OWNER_N, HEAD_N, LEAD_N, DESIGNER_N, LEAD_N + "s", BUILDER_N, BUILDER2_N, TEAM_REPO, PLAN_REPO, SECRET_REPO, PLAN_REPO2))
         out = clean("docs/b.md", text)
-        self.assertEqual(out, "The owner owns it. Ask the Head or the project lead. A teammate's note and the project leads. "
+        self.assertEqual(out, "The owner owns it. Ask a teammate or the project lead. A teammate's note and the project leads. "
                               "A teammate builds; a teammate reviews.\nSee the team repo and the planning repo, not a private repo "
                               "or a private repo.\n")
         self.assertFalse(has_listed(out))
@@ -1711,10 +1712,10 @@ class TheScrubRules(unittest.TestCase):
     def test_first_names_and_full_names_in_prose_become_one_role_and_in_comments_are_dropped(self):
         full = lambda a, b: "%s %s" % (pp.reveal(a), pp.reveal(b))
         out = clean("docs/n.md", "By %s and %s. Asked %s, %s, %s and %s.\n" % (
-            full("Angnfun", "Ebznabss"), full("Nyna", "Znuba"), full("Fpbgg", "Ynat"), full("Crgre", "Cnexre"), full("Gbal", "Fgnex"),
-            full("Fgrir", "Ebtref")))
+            pp.reveal("Angnfun"), pp.reveal("Znuba"), full("Fpbgg", "Crgre"), full("Gbal", "Oehpr"), full("Fgrir", "Ebtref"),
+            pp.reveal("Znkvzbss")))
         self.assertEqual(out, "By the project lead and the owner. Asked teammates.\n")
-        py = clean("src/n.py", 'x = 1  # %s\n# %s wrote it\ny = 2\n' % (full("Jnaqn", "Znkvzbss"), pp.reveal("Oehpr")))
+        py = clean("src/n.py", 'x = 1  # %s\n# %s wrote it\ny = 2\n' % (pp.reveal("Znkvzbss"), pp.reveal("Oehpr")))
         self.assertEqual(py, "x = 1\ny = 2\n")
 
     def test_the_hosting_detail_is_replaced(self):
@@ -1843,10 +1844,10 @@ class TheListedWordGuard(unittest.TestCase):
 
     def test_common_words_count_only_when_capitalised_and_whole(self):
         for text in ("a %s ad\n" % BUILDER_N.lower(), "%ss and %s_x\n" % (BUILDER2_N, BUILDER_N.lower()), "%sx\n" % BUILDER_N,
-                     "capture %s\n" % pp.reveal("Pnc").lower(), "the %s\n" % pp.reveal("Cnexre").upper()):
+                     "capture %s\n" % pp.reveal("Gbal").lower(), "the %s\n" % pp.reveal("Fgrir").upper()):
             with self.subTest(text):
                 self.assertEqual(pp.guard_kinds("docs/d.md", text.encode()), set(), text)
-        for text in ("a %s ad\n" % BUILDER_N, "%s's\n" % BUILDER2_N, "(%s)\n" % pp.reveal("Fgnex")):
+        for text in ("a %s ad\n" % BUILDER_N, "%s's\n" % BUILDER2_N, "(%s)\n" % pp.reveal("Ebtref")):
             with self.subTest(text):
                 self.assertEqual(pp.guard_kinds("docs/d.md", text.encode()), {"a person's name"}, text)
 
@@ -1883,18 +1884,9 @@ class TheListedWordGuard(unittest.TestCase):
                 self.assertFalse(has_listed(" ".join(got)))
         self.assertEqual(self.found("docs/x.docx", office("<w:t>fine</w:t>")), [])
 
-    def test_the_allowed_product_word_is_pinned_by_count(self):
-        path = "system/prototype/help.js"
-        one = "['%s', 'Open the report with a message', 'Full'],\n" % BUILDER_N
-        self.assertEqual(self.found(path, one.encode()), [])
-        self.assertTrue(self.found(path, (one + one).encode()))
-        self.assertTrue(self.found("system/prototype/other.js", one.encode()))
-        self.assertTrue(self.found(path, ("%s said\n" % OWNER_N).encode()))
-
-    FIRST_NAMES_ANY_CASE = ("Angnfun", "Ebznabss", "Jnaqn", "Znkvzbss", "Wneivf", "Nyna", "Znuba")                 # ROT13
-    FIRST_NAMES_CAPITALISED = ("Fpbgg", "Crgre", "Cnexre", "Oehpr", "Onaare", "Gbal", "Fgnex", "Fgrir", "Ebtref", "Pnc", "Ynat")
-    FULL_NAMES = (("Angnfun", "Ebznabss"), ("Jnaqn", "Znkvzbss"), ("Fpbgg", "Ynat"), ("Crgre", "Cnexre"), ("Oehpr", "Onaare"),
-                  ("Gbal", "Fgnex"), ("Fgrir", "Ebtref"), ("Nyna", "Znuba"))
+    FIRST_NAMES_ANY_CASE = ("Angnfun", "Znkvzbss", "Znuba")                 # ROT13: the real names only (aliases are allowed, Alan 05-12)
+    FIRST_NAMES_CAPITALISED = ("Fpbgg", "Crgre", "Oehpr", "Gbal", "Fgrir", "Ebtref")
+    FULL_NAMES = (("Angnfun", "Znkvzbss"), ("Fpbgg", "Crgre"), ("Oehpr", "Gbal"), ("Fgrir", "Ebtref"), ("Znuba", "Znkvzbss"))
 
     def test_every_team_first_name_and_persona_name_is_on_the_list(self):
         for rot in self.FIRST_NAMES_ANY_CASE:
@@ -1911,7 +1903,7 @@ class TheListedWordGuard(unittest.TestCase):
                 self.assertTrue(self.found("docs/a.md", ("see %s's here\n" % word).encode()), word)
                 for plain in (word.lower(), word.upper(), word + "x", "x" + word.lower(), word + "s"):
                     self.assertEqual(self.found("docs/a.md", ("see %s here\n" % plain).encode()), [], plain)
-        self.assertEqual(len(pp.PEOPLE_ANY_CASE) + len(pp.PEOPLE_CAPITALISED), 18)
+        self.assertEqual(len(pp.PEOPLE_ANY_CASE) + len(pp.PEOPLE_CAPITALISED), 9)
 
     def test_first_names_and_full_names_are_refused_by_file_number_in_every_kind_of_file(self):
         for first, last in self.FULL_NAMES:
@@ -1928,22 +1920,8 @@ class TheListedWordGuard(unittest.TestCase):
                 with self.subTest(pp.reveal(one)):
                     self.assertTrue(self.found("src/a.py", ('WHO = "%s"\n' % pp.reveal(one)).encode()))
 
-    def test_the_allowance_is_for_the_product_word_only(self):
-        path = "system/prototype/help.js"
-        product = "['%s', 'Open the report with a message', 'Full'],\n" % BUILDER_N
-        self.assertEqual(self.found(path, product.encode()), [])
-        self.assertTrue(self.found(path, (product + "// %s\n" % pp.reveal("Fpbgg")).encode()))
-        self.assertTrue(self.found(path, (product + "x = '%s'\n" % pp.reveal("Gbal")).encode()))
-
     TEMPLATE_PATHS = ("src/clark/page/src/help/helpContent.json", "tests/test_help_content.py", "tests/test_help_shown.py",
                       "src/clark/page/src/logic/templates.js")
-
-    def test_the_template_name_is_allowed_in_its_own_files_at_its_count(self):
-        self.assertEqual(sorted(pp.TEMPLATE_NAME_PATHS), sorted(self.TEMPLATE_PATHS))
-        for path in self.TEMPLATE_PATHS:
-            with self.subTest(path):
-                self.assertEqual(pp.TEMPLATE_NAME_PATHS[path], 1)
-                self.assertEqual(self.found(path, ('"%s", "Open with a message"\n' % BUILDER_N).encode()), [])
 
     def test_the_template_name_in_any_other_file_is_refused_by_file_number(self):
         for path in ("docs/other.md", "tests/test_other.py", "src/clark/page/src/help/other.json",
@@ -1960,24 +1938,6 @@ class TheListedWordGuard(unittest.TestCase):
                 self.assertTrue(self.found(path, (one + one).encode()))
                 self.assertTrue(self.found(path, (one + "see %s's note\n" % BUILDER_N).encode()))
 
-    def test_a_second_use_in_an_allowed_file_names_the_limit_and_the_next_step(self):
-        for path in self.TEMPLATE_PATHS:
-            with self.subTest(path):
-                one = '"%s", "Open with a message"\n' % BUILDER_N
-                got = self.found(path, (one + one).encode())
-                self.assertEqual(got, ["file #5: " + pp.TEMPLATE_LIMIT_KIND])
-                self.assertIn("Remove the extra use", got[0])
-                self.assertIn("raised", got[0])
-                self.assertFalse(has_listed(" ".join(got)))
-
-    def test_the_word_in_mixed_encodings_in_an_allowed_file_is_refused_as_over_the_limit(self):
-        word = BUILDER_N
-        mixed = word.encode() + b"\0\0" + word.encode("utf-16-le")
-        for path in self.TEMPLATE_PATHS:
-            with self.subTest(path):
-                self.assertEqual(self.found(path, mixed), ["file #5: " + pp.TEMPLATE_LIMIT_KIND])
-                self.assertEqual(self.found(path, ('"%s", "x"\n' % word).encode()), [])
-
     def test_the_template_allowance_covers_that_one_word_only(self):
         for path in self.TEMPLATE_PATHS:
             for other in (OWNER_N, LEAD_N, BUILDER2_N, pp.reveal("Fpbgg"), pp.reveal("Gbal")):
@@ -1986,6 +1946,19 @@ class TheListedWordGuard(unittest.TestCase):
                     self.assertEqual(self.found(path, data), ["file #5: a person's name"])
             with self.subTest((path, "repo")):
                 self.assertTrue(self.found(path, ('"%s"\nsee %s\n' % (BUILDER_N, PLAN_REPO)).encode()))
+
+    ALIASES = ("Wanda", "Romanoff", "Friday", "Jarvis", "Cap", "Stark", "Banner", "Hawkeye", "Parker", "Lang", "Alan")
+
+    def test_team_aliases_are_not_listed_words(self):
+        """Alan 05-12 ~13:40: the team aliases are not real names, so they are allowed in files, paths and commit text."""
+        for alias in self.ALIASES:
+            for form in (alias, alias.lower(), alias.upper(), alias + "'s"):
+                with self.subTest(form):
+                    self.assertEqual(self.found("docs/a.md", ("see %s here\n" % form).encode()), [])
+                    self.assertEqual(self.found("src/a.py", ('WHO = "%s"\n' % form).encode()), [])
+                    self.assertEqual(self.found("docs/%s-notes.txt" % form, b"fine"), [])
+                    self.assertFalse(pp.names_listed_word("by %s and %s" % (form, form)))
+        self.assertFalse(pp.names_listed_word("team-%s-12-store and %s, %s" % ("jarvis", "wanda", "romanoff")))
 
     def test_clean_files_pass(self):
         self.assertEqual(self.found("docs/a.md", b"nothing to see here, a banner of text? no: a banner.\n"), [])
@@ -2097,7 +2070,7 @@ class TheVeryLongLine(unittest.TestCase):
 
 class TheNamePairIsDropped(unittest.TestCase):
     """The lower-case pair of names (round 3, finding 2) is dropped from a Markdown line and from a Python comment."""
-    PAIR = "%s and %s" % (pp.reveal("Onaare").lower(), pp.reveal("Ynat").lower())
+    PAIR = "%s and %s" % (pp.reveal("Fpbgg").lower(), pp.reveal("Crgre").lower())
 
     def test_a_markdown_line_holding_only_a_pair_is_dropped(self):
         self.assertEqual(clean("docs/d.md", "Handled by %s today.\nnext line\n" % self.PAIR), "next line\n")
@@ -2111,7 +2084,7 @@ class TheNamePairIsDropped(unittest.TestCase):
 
 class TheTeamBranchesAndLowerCaseNames(unittest.TestCase):
     """A team's branch name and a lower-case pair of names are scrubbed and guarded (round 3, finding 2)."""
-    NAMES = [pp.reveal(w) for w in ("Onaare", "Ynat", "Fgnex", "Cnexre", "Pnc", "Nyna", "Jnaqn")]
+    NAMES = [pp.reveal(w) for w in ("Fpbgg", "Crgre", "Oehpr", "Gbal", "Fgrir", "Znuba", "Znkvzbss")]
 
     def test_a_branch_keeps_its_shape_with_a_plain_word_in_prose_and_comments(self):
         for name in self.NAMES:
@@ -2228,8 +2201,8 @@ class TheVariantSpellings(unittest.TestCase):
                 with self.subTest(text[:3]):
                     self.assertEqual(self.kinds(text), {"a person's name"})
                     self.assertFalse(has_listed(clean("docs/w.md", text + "\n")))
-        self.assertEqual(clean("docs/w.md", "%sBot is on.\n" % HEAD_N), "The Head Bot is on.\n")
-        self.assertEqual(self.kinds("%sx and %s2\n" % (OWNER_N, OWNER_N)), set())          # the four-letter name stays a whole word
+        self.assertEqual(clean("docs/w.md", "%sBot is on.\n" % HEAD_N), "A teammate Bot is on.\n")
+        self.assertEqual(self.kinds("AlanBot and Alan2, JarvisBot, Wanda2 and Romanoffx\n"), set())      # aliases are not listed, even inside a longer word (Alan 05-12)
 
     def test_plain_text_still_passes(self):
         for text in ("Work items, owners and a plan.\n", "caf\u00e9 \u2014 100%% done &amp; dusted\n", "ZWJ \u200d emoji \U0001f468\u200d\U0001f469\n"):
@@ -2342,8 +2315,8 @@ class TheGuardInThePublish(Base):
         self.assertFalse(has_listed(dry.split("Checks:")[1]))
 
     def test_a_path_with_a_listed_word_is_never_printed_only_its_number(self):
-        words = [pp.reveal(w) for w in ("Nyna", "Angnfun", "Znuba", "Wneivf", "Onaare", "Fpbgg", "Gbal", "Ebtref")] + [
-            PLAN_REPO, TEAM_REPO, SECRET_REPO, PLAN_REPO2, HOST_N, BOX_N, "%s-%s" % (pp.reveal("Crgre"), pp.reveal("Cnexre"))]
+        words = [pp.reveal(w) for w in ("Angnfun", "Znkvzbss", "Znuba", "Fgrir", "Fpbgg", "Gbal", "Ebtref")] + [
+            PLAN_REPO, TEAM_REPO, SECRET_REPO, PLAN_REPO2, HOST_N, BOX_N, "%s-%s" % (pp.reveal("Crgre"), pp.reveal("Oehpr"))]
         for word in words:
             with self.subTest(word):
                 self.setUp()
@@ -2462,9 +2435,8 @@ class TheVendorLineAllowances(unittest.TestCase):
             self.assertEqual(pp.guard_findings([plain], [data]), [])
             self.assertEqual(pp.guard_findings([exe], [data]), ["file #3: a person's name"])
 
-    def test_there_are_exactly_four_entries_and_no_wildcard(self):
-        self.assertEqual(sorted(self.PATHS), ["vendor/pypdf/LICENSE", "vendor/pypdf/_codecs/adobe_glyphs.py",
-                                              "vendor/pypdf/constants.py", "vendor/pypdf/pagerange.py"])
+    def test_there_are_exactly_two_entries_and_no_wildcard(self):
+        self.assertEqual(sorted(self.PATHS), ["vendor/pypdf/LICENSE", "vendor/pypdf/pagerange.py"])      # the other two lines were for a team alias
         self.assertTrue(all(len(v) == 1 for v in pp.VENDOR_LINE_ALLOWED.values()))
         self.assertFalse(any("*" in p or p.endswith("/") for p in self.PATHS))
 

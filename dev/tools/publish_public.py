@@ -561,23 +561,16 @@ def reveal(word):
 
 # Every team first name and full persona name. A name that is not an English word counts in any case; a name that is one
 # (and is also a surname or a first name in common use) counts only when capitalised and whole.
-PEOPLE_ANY_CASE = tuple(reveal(w) for w in ("Nyna", "Wneivf", "Jnaqn", "Ebznabss", "Angnfun", "Znkvzbss", "Znuba"))
-PEOPLE_CAPITALISED = tuple(reveal(w) for w in ("Onaare", "Ynat", "Cnexre", "Pnc", "Fgnex", "Fpbgg", "Crgre", "Oehpr", "Gbal",
-                                               "Fgrir", "Ebtref"))
+PEOPLE_ANY_CASE = tuple(reveal(w) for w in ("Angnfun", "Znkvzbss", "Znuba"))
+PEOPLE_CAPITALISED = tuple(reveal(w) for w in ("Fpbgg", "Crgre", "Oehpr", "Gbal", "Fgrir", "Ebtref"))
 PRIVATE_NAMES = tuple(reveal(w) for w in ("pernvgr-pbasvqragvny", "pernvgr-cyna", "Grnz-Niratref", "pynex-cyna"))
 HOSTING_WORDS = tuple(reveal(w) for w in ("Urgmare", "PNK41"))
 REUSE_RECORD = reveal("ERHFR-SEBZ-PERNVGR")
 # Where a listed word is allowed to remain, by exact path: {word: how many times}, with the reason. The count is pinned and
 # is for that word only: one more, or another listed word there, fails the guard.
-GUARD_ALLOWED = {
-    "system/prototype/help.js": ({reveal("Onaare"): 1}, "a product feature that shares its name with a person"),
-    "system/prototype/views.js": ({reveal("Onaare"): 1}, "a product feature that shares its name with a person"),
-}
-# The same word is also the name of one page template (a section type). The tool cannot tell a template from a person, so it
-# allows exactly that many uses of the word in each file below (one each) and no more; a second use there, or the word in any
-# other file, is refused. Add a path here (with its exact count) only when a file really needs the name.
-TEMPLATE_NAME_PATHS = {"src/clark/page/src/help/helpContent.json": 1, "tests/test_help_content.py": 1,
-                       "tests/test_help_shown.py": 1, "src/clark/page/src/logic/templates.js": 1}   # row 868: the template chip's name
+GUARD_ALLOWED = {}          # (the page-template and product-feature allowances were for a team alias, which is no longer a listed word: Alan 05-12)
+# A per-file count for a listed word that is also a template name; empty now, kept so the mechanism stays one place.
+TEMPLATE_NAME_PATHS = {}
 TEMPLATE_LIMIT_KIND = ("more uses of the page-template name than this file may hold (one). "
                        "Remove the extra use, or ask for the limit to be raised")
 GUARD_ALLOWED.update({path: ({reveal("Onaare"): count}, "a page template that shares its name with a person")
@@ -588,8 +581,6 @@ GUARD_ALLOWED.update({path: ({reveal("Onaare"): count}, "a page template that sh
 VENDOR_LINE_ALLOWED = {
     "vendor/pypdf/LICENSE": (reveal("Fbzr pbagevohgvbaf pbclevtug (p) 2014, Fgrir Jvgunz <fjvgunz_tvguho@znp-thlire.pbz>"),),
     "vendor/pypdf/pagerange.py": (reveal("Pbclevtug (p) 2014, Fgrir Jvgunz <fjvgunz_tvguho@znp-thlire.pbz>."),),
-    "vendor/pypdf/constants.py": (reveal('    YNAT = "/Ynat"  # grkg fgevat, bcgvbany'),),
-    "vendor/pypdf/_codecs/adobe_glyphs.py": (reveal('    "/objNaqNeebj": "\\H0001S3S9",'),),
 }
 
 
@@ -597,8 +588,6 @@ VENDOR_LINE_ALLOWED = {
 # vendor/manifest.json hold) and it must be a plain file (mode 100644). A changed byte, or an executable file, gets no allowance.
 VENDOR_LINE_PINS = {
     "vendor/pypdf/LICENSE": "a97ac230e5f33ef10a5367a850eb01f91f1a0b064e34742c7794d2294557f524",
-    "vendor/pypdf/_codecs/adobe_glyphs.py": "69ac4e46ea50409ee46cb0c76e35a280b67aa60f06f7fe5ea832a2349c72923e",
-    "vendor/pypdf/constants.py": "579bd3b09defab4b63ac63f7effb4713ade10722c8c7799b8566aa80917c3624",
     "vendor/pypdf/pagerange.py": "0209c3144e2959cf34d1800cfec3dc1afcb6f747f70f93588abaf6e478753b46",
 }
 
@@ -622,9 +611,7 @@ def drop_allowed_lines(path, data, mode="100644"):
 
 
 # What a person or private repo becomes in prose (.md and .txt). Anyone not listed here is "a teammate".
-ROLES = {reveal("Nyna").lower(): "the owner", reveal("Znuba").lower(): "the owner",
-         reveal("Ebznabss").lower(): "the project lead", reveal("Angnfun").lower(): "the project lead",
-         reveal("Wneivf").lower(): "the Head"}
+ROLES = {reveal("Znuba").lower(): "the owner", reveal("Angnfun").lower(): "the project lead"}
 TEAMMATE = "a teammate"
 REPO_WORDS = {reveal("Grnz-Niratref").lower(): "the team repo", reveal("pynex-cyna").lower(): "the planning repo",
               reveal("pernvgr-pbasvqragvny").lower(): "a private repo", reveal("pernvgr-cyna").lower(): "a private repo"}
@@ -659,8 +646,9 @@ _REUSE_NAME = re.compile(r"`?(?<![\w./-])(?:[\w./-]*/)?" + re.escape(REUSE_RECOR
 _LONG_NAME = 5
 _SHORT_ANY = [w for w in PEOPLE_ANY_CASE if len(w) < _LONG_NAME]
 _LONG_ANY = [w for w in PEOPLE_ANY_CASE if len(w) >= _LONG_NAME]
-_PERSON_ANY = re.compile(r"(?i:(?<![A-Za-z0-9])(?:" + "|".join(_SHORT_ANY) + r")(?:s|'s|’s)?(?![A-Za-z0-9])|(?:" +
-                         "|".join(_LONG_ANY) + r")(?:s|'s|’s)?)")
+_PERSON_ANY = re.compile(r"(?i:" + "|".join(
+    ([r"(?<![A-Za-z0-9])(?:" + "|".join(_SHORT_ANY) + r")(?:s|'s|’s)?(?![A-Za-z0-9])"] if _SHORT_ANY else []) +     # an empty list would match everywhere
+    [r"(?:" + "|".join(_LONG_ANY) + r")(?:s|'s|’s)?"]) + ")")
 _PERSON_CAP = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(PEOPLE_CAPITALISED) + r")(?:'s|’s)?(?![A-Za-z0-9])")
 _PERSON_WORD = re.compile(_PERSON_ANY.pattern + "|" + _PERSON_CAP.pattern)
 _SEP_CHARS = r"[-_.\s\u00a0\u2010-\u2015\u2212\\*`+/]"          # between the words of a private name: any hyphen or dash, underscore, dot, space, backslash, Markdown mark, plus, slash
