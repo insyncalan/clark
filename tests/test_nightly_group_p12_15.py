@@ -119,7 +119,7 @@ class NightlyGroupTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^    if:", job, re.M)), 1)
         self.assertIn("\n    needs: tests\n", job)
         runs = re.findall(r"^\s+run: (.*)$", job, re.M)
-        self.assertEqual(runs, ['python3 dev/tools/shard_refresh.py --durations "$DURATIONS"'])      # no --out: the script's default
+        self.assertEqual(runs, ['python3 dev/tools/shard_refresh.py --durations "$DURATIONS"', 'python3 dev/tools/shard_commit.py --run-id "$GITHUB_RUN_ID" --push'])      # no --out: the script's default; then the nightly's own commit (row 1709 part B)
         self.assertRegex(REFRESH.read_text(encoding="utf-8"), r'add_argument\("--out", default=str\(ROOT / "dev" / "tools" / "shard_times\.txt"\)\)')
         self.assertEqual(re.findall(r"^\s+path: (.*)$", job, re.M)[-1], "dev/tools/shard_times.txt")
         self.assertIn("name: shard-times", job)
