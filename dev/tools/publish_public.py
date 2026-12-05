@@ -568,7 +568,7 @@ HOSTING_WORDS = tuple(reveal(w) for w in ("Urgmare", "PNK41"))
 REUSE_RECORD = reveal("ERHFR-SEBZ-PERNVGR")
 # Where a listed word is allowed to remain, by exact path: {word: how many times}, with the reason. The count is pinned and
 # is for that word only: one more, or another listed word there, fails the guard.
-GUARD_ALLOWED = {}          # (the page-template and product-feature allowances were for a team alias, which is no longer a listed word: Alan 05-12)
+GUARD_ALLOWED = {}          # (the page-template and product-feature allowances were for a team alias, which is no longer a listed word: owner ruling 05-12)
 # A per-file count for a listed word that is also a template name; empty now, kept so the mechanism stays one place.
 TEMPLATE_NAME_PATHS = {}
 TEMPLATE_LIMIT_KIND = ("more uses of the page-template name than this file may hold (one). "

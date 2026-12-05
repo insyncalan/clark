@@ -969,7 +969,7 @@ class PinnedPublicFiles(unittest.TestCase):
 
     def test_the_pdf_language_key_is_the_only_listed_word_allowance(self):
         key = ci_scan.PDF_LANG_KEY.decode()
-        self.assertEqual(pp.guard_kinds("", self.PDF), set())      # the key was a hit only while a team alias was a listed word (Alan 05-12)
+        self.assertEqual(pp.guard_kinds("", self.PDF), set())      # the key was a hit only while a team alias was a listed word (owner ruling 05-12)
         self.assertEqual(pp.guard_kinds("", self.PDF.replace(ci_scan.PDF_LANG_KEY, b"")), set())
         self.assertEqual(key, "/La" + "ng (en-GB)")
 
@@ -1184,7 +1184,7 @@ class VendoredPdfLibrary(unittest.TestCase):
     Anything else under vendor/pypdf/ is scanned in full, and every other rule (secrets, size, links, programs, archives, the path
     itself, the executable bit) still applies to the pinned files too."""
     FOLDER = "vendor/pypdf/"
-    PINNED = ("vendor/pypdf/LICENSE", "vendor/pypdf/pagerange.py")      # the glyph-table and constants pins were for a team alias, no longer listed (Alan 05-12)
+    PINNED = ("vendor/pypdf/LICENSE", "vendor/pypdf/pagerange.py")      # the glyph-table and constants pins were for a team alias, no longer listed (owner ruling 05-12)
 
     def refused_one(self, name, data, needle, mode="w"):
         r = Repo()

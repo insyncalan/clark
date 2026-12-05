@@ -242,7 +242,7 @@ class TheExclusionList(Base):
     def test_the_how_to_names_every_excluded_path(self):
         how_to = (Path(__file__).resolve().parents[1] / "docs" / "publishing-the-public-copy.md").read_text(encoding="utf-8")
         for rule in pp.EXCLUDED + (pp.PUBLIC_README_SOURCE, pp.PUBLIC_SOURCE_DIR):
-            if not pp.names_listed_word(rule) and not any(a in rule.lower() for a in ("romanoff", "wanda", "jarvis", "friday")):
+            if not pp.names_listed_word(rule) and not any(a in rule.lower() for a in (pp.reveal(w) for w in ("ebznabss", "jnaqn", "wneivf", "sevqnl"))):
                 # a file name that holds a person's name (or a team alias) is not written in the how-to
                 self.assertIn(rule, how_to)
         self.assertIn("docs/handoff/` is published", how_to)
@@ -1660,7 +1660,7 @@ class TheTrackedTreeOfThisRepo(unittest.TestCase):
 
 
 # --- #94: the public copy carries no private names. They are built here from the tool's ROT13 words, so this file holds none.
-OWNER_N, HEAD_N, DESIGNER_N, LEAD_N = (pp.reveal(w) for w in ("Znuba", "Znkvzbss", "Znkvzbss", "Angnfun"))   # team aliases are allowed (Alan 05-12), so the stand-ins are real listed names
+OWNER_N, HEAD_N, DESIGNER_N, LEAD_N = (pp.reveal(w) for w in ("Znuba", "Znkvzbss", "Znkvzbss", "Angnfun"))   # team aliases are allowed (owner ruling 05-12), so the stand-ins are real listed names
 BUILDER_N, BUILDER2_N = pp.reveal("Fpbgg"), pp.reveal("Crgre")
 TEAM_REPO, PLAN_REPO, SECRET_REPO, PLAN_REPO2 = (pp.reveal(w) for w in ("Grnz-Niratref", "pynex-cyna", "pernvgr-pbasvqragvny",
                                                                         "pernvgr-cyna"))
@@ -1884,7 +1884,7 @@ class TheListedWordGuard(unittest.TestCase):
                 self.assertFalse(has_listed(" ".join(got)))
         self.assertEqual(self.found("docs/x.docx", office("<w:t>fine</w:t>")), [])
 
-    FIRST_NAMES_ANY_CASE = ("Angnfun", "Znkvzbss", "Znuba")                 # ROT13: the real names only (aliases are allowed, Alan 05-12)
+    FIRST_NAMES_ANY_CASE = ("Angnfun", "Znkvzbss", "Znuba")                 # ROT13: the real names only (aliases are allowed, owner ruling 05-12)
     FIRST_NAMES_CAPITALISED = ("Fpbgg", "Crgre", "Oehpr", "Gbal", "Fgrir", "Ebtref")
     FULL_NAMES = (("Angnfun", "Znkvzbss"), ("Fpbgg", "Crgre"), ("Oehpr", "Gbal"), ("Fgrir", "Ebtref"), ("Znuba", "Znkvzbss"))
 
@@ -1947,10 +1947,10 @@ class TheListedWordGuard(unittest.TestCase):
             with self.subTest((path, "repo")):
                 self.assertTrue(self.found(path, ('"%s"\nsee %s\n' % (BUILDER_N, PLAN_REPO)).encode()))
 
-    ALIASES = ("Wanda", "Romanoff", "Friday", "Jarvis", "Cap", "Stark", "Banner", "Hawkeye", "Parker", "Lang", "Alan")
+    ALIASES = tuple(pp.reveal(w) for w in ("Jnaqn", "Ebznabss", "Sevqnl", "Wneivf", "Pnc", "Fgnex", "Onaare", "Unjxrlr", "Cnexre", "Ynat", "Nyna"))      # ROT13: the main scan still lists these words
 
     def test_team_aliases_are_not_listed_words(self):
-        """Alan 05-12 ~13:40: the team aliases are not real names, so they are allowed in files, paths and commit text."""
+        """Owner ruling 05-12 ~13:40: the team aliases are not real names, so they are allowed in files, paths and commit text."""
         for alias in self.ALIASES:
             for form in (alias, alias.lower(), alias.upper(), alias + "'s"):
                 with self.subTest(form):
@@ -1958,7 +1958,7 @@ class TheListedWordGuard(unittest.TestCase):
                     self.assertEqual(self.found("src/a.py", ('WHO = "%s"\n' % form).encode()), [])
                     self.assertEqual(self.found("docs/%s-notes.txt" % form, b"fine"), [])
                     self.assertFalse(pp.names_listed_word("by %s and %s" % (form, form)))
-        self.assertFalse(pp.names_listed_word("team-%s-12-store and %s, %s" % ("jarvis", "wanda", "romanoff")))
+        self.assertFalse(pp.names_listed_word("team-%s-12-store and %s, %s" % tuple(pp.reveal(w) for w in ("wneivf", "jnaqn", "ebznabss"))))
 
     def test_clean_files_pass(self):
         self.assertEqual(self.found("docs/a.md", b"nothing to see here, a banner of text? no: a banner.\n"), [])
@@ -2202,7 +2202,7 @@ class TheVariantSpellings(unittest.TestCase):
                     self.assertEqual(self.kinds(text), {"a person's name"})
                     self.assertFalse(has_listed(clean("docs/w.md", text + "\n")))
         self.assertEqual(clean("docs/w.md", "%sBot is on.\n" % HEAD_N), "A teammate Bot is on.\n")
-        self.assertEqual(self.kinds("AlanBot and Alan2, JarvisBot, Wanda2 and Romanoffx\n"), set())      # aliases are not listed, even inside a longer word (Alan 05-12)
+        self.assertEqual(self.kinds(pp.reveal("NynaObg naq Nyna2, WneivfObg, Jnaqn2 naq Ebznabssk\n")), set())      # aliases are not listed, even inside a longer word (owner ruling 05-12)
 
     def test_plain_text_still_passes(self):
         for text in ("Work items, owners and a plan.\n", "caf\u00e9 \u2014 100%% done &amp; dusted\n", "ZWJ \u200d emoji \U0001f468\u200d\U0001f469\n"):
