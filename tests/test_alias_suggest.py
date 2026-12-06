@@ -287,12 +287,12 @@ class OnThePage(Base):
             self.type_into(p, "name", "Jane Doe")
             self.assertTrue(wait(lambda: self.saved().get("profile_alias") == "Jane, JD"))
             before = self.saved()
-            self.type_into(p, "alias", "A" * 61)
+            self.type_into(p, "alias", "A" * 101)
             bad = "document.querySelector('#about-alias').closest('.fld').querySelector('.fld-bad').textContent"
             p.until(f"{bad} !== ''", "the refusal shows")
-            self.assertEqual(p.js(bad), "Your Alias is too long. Use 60 characters or fewer. Nothing was saved.")
+            self.assertEqual(p.js(bad), "Your Alias is too long. Use 100 characters or fewer. Nothing was saved.")
             self.assertEqual(p.js("document.querySelector('#about-alias').getAttribute('aria-invalid')"), "true")
-            self.assertEqual(self.alias(p), "A" * 61, "what was typed stays in the box")
+            self.assertEqual(self.alias(p), "A" * 101, "what was typed stays in the box")
             self.assertEqual(self.saved(), before, "nothing was written")
 
 

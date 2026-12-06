@@ -115,11 +115,12 @@ class Alias(Folder):
         self.assertEqual(settings.profile(self.dir)["alias"], "JD")
 
     def test_sixty_characters_are_kept_and_sixty_one_are_refused_in_the_names_style(self):
-        self.assertEqual(settings.set_profile(self.dir, "", "", "A" * 60)["alias"], "A" * 60)
+        """Row 1876: the limit moved from 60 to 100 characters; the test keeps its name (a test is never renamed) and now checks 100 kept, 101 refused."""
+        self.assertEqual(settings.set_profile(self.dir, "", "", "A" * 100)["alias"], "A" * 100)
         before = self.disk()
         with self.assertRaises(ValueError) as caught:
-            settings.set_profile(self.dir, "Jane", "", "A" * 61)
-        self.assertEqual(str(caught.exception), "Your Alias is too long. Use 60 characters or fewer. Nothing was saved.")
+            settings.set_profile(self.dir, "Jane", "", "A" * 101)
+        self.assertEqual(str(caught.exception), "Your Alias is too long. Use 100 characters or fewer. Nothing was saved.")
         self.assertEqual(self.disk(), before, "nothing was written")
 
     def test_a_control_or_invisible_character_is_refused_and_nothing_is_written(self):
@@ -135,7 +136,7 @@ class Alias(Folder):
         self.assertEqual(self.disk(), before)
 
     def test_one_in_the_file_that_is_not_plain_is_read_as_empty(self):
-        (self.dir / settings.FILE).write_text(json.dumps({"profile_alias": "A" * 80}), encoding="utf-8")
+        (self.dir / settings.FILE).write_text(json.dumps({"profile_alias": "A" * 120}), encoding="utf-8")
         self.assertEqual(settings.profile(self.dir)["alias"], "")
         (self.dir / settings.FILE).write_text(json.dumps({"profile_alias": ["JD"]}), encoding="utf-8")
         self.assertEqual(settings.profile(self.dir)["alias"], "")
@@ -246,7 +247,7 @@ class Route(Folder):
     def test_a_bad_alias_is_refused_under_its_box_and_nothing_is_written(self):
         self.ask("POST", {"name": "Jane Doe", "email": "", "alias": "JD"})
         before = self.disk()
-        for alias, words in (("A" * 61, settings.ALIAS_TOO_LONG), ("Jane\nJD", settings.ALIAS_BAD), ("Jane\u0007JD", settings.ALIAS_BAD)):
+        for alias, words in (("A" * 101, settings.ALIAS_TOO_LONG), ("Jane\nJD", settings.ALIAS_BAD), ("Jane\u0007JD", settings.ALIAS_BAD)):
             status, body = self.ask("POST", {"name": "Jane Doe", "email": "", "alias": alias})
             self.assertEqual((status, body["code"], body["message"], body["field"]), (400, "refused", words, "alias"), repr(alias))
         status, body = self.ask("POST", {"name": "Jane Doe", "email": "", "alias": 5})

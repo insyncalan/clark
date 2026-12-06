@@ -79,7 +79,9 @@ export function fetchView(s) {
   if (f && f.state === "checking") return { kind: "checking", version: v(f.version) };
   if (f && f.state === "ready" && f.review && typeof f.review_id === "string") {
     const n = (x) => (x && Array.isArray(x.names) ? x.names.length : 0);
-    return { kind: "ready", version: v(f.version), id: f.review_id, add: n(f.review.added), replace: n(f.review.replaced), remove: n(f.review.removed) };
+    // The notes belong to the downloaded version only: shown when the newest-version block is avail for that same version.
+    const notes = l && l.state === "avail" && text(l.version, 40) === v(f.version) ? text(l.notes, 20001) : "";
+    return { kind: "ready", version: v(f.version), id: f.review_id, add: n(f.review.added), replace: n(f.review.replaced), remove: n(f.review.removed), notes };
   }
   if (f && f.state === "failed") return { kind: "failed", message: text(f.message, 600) };
   if (!l) return { kind: "none" };
