@@ -16,6 +16,11 @@ class Releasing(unittest.TestCase):
         self.assertIn(LINE, step)
         self.assertEqual(1, step.count(LINE), "once")
 
+    def test_the_releasing_step_2_names_1_4_0_not_1_3_7(self):
+        step = next(l for l in DOC.read_text(encoding="utf-8").splitlines() if l.startswith("2. **Write the notes.**"))
+        self.assertIn("first signed release (1.4.0) carry this line once", step)
+        self.assertNotIn("1.3.7", step)
+
 
 if __name__ == "__main__":
     unittest.main()
