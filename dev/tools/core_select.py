@@ -32,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CAP = 10000
 PER_AREA = 3
-EVERYDAY_CAP = 2499     # Alan 06-12 ~19:43: the everyday set is under 2,500 ids
+EVERYDAY_CAP = 2499     # the owner, 06-12: the everyday set is under 2,500 ids
 TIERS = ("pin", "fix", "break", "edge", "basic")
 
 FIX_SUBJECT = re.compile(r"fix|defect|bug|regress|hotfix|repair|crash|no longer", re.I)
@@ -362,7 +362,7 @@ def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
 
 
 def select_everyday(rows, cap=EVERYDAY_CAP):
-    """The everyday rows out of the core rows (clark-plan G17 T6, signed by Alan 06-12 ~19:43): every pin test; ONE test per fix commit
+    """The everyday rows out of the core rows (clark-plan G17 T6, signed by the owner 06-12): every pin test; ONE test per fix commit
     (the first of that commit in file order); ONE basic test per test file (its first); then break tests to the cap, taken round the areas
     one at a time so no area crowds the rest; edge is dropped. In THIS set fix and basic are not never-cut; the manifest is unchanged.
     Raises TooMany when the pins and the picks alone pass the cap."""
