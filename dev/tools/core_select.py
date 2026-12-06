@@ -362,7 +362,7 @@ def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
 
 
 def select_everyday(rows, cap=EVERYDAY_CAP):
-    """The everyday rows out of the core rows (clark-plan G17 T6, signed by the owner 06-12): every pin test; ONE test per fix commit
+    """The everyday rows out of the core rows (G17 T6, signed by the owner 06-12): every pin test; ONE test per fix commit
     (the first of that commit in file order); ONE basic test per test file (its first); then break tests to the cap, taken round the areas
     one at a time so no area crowds the rest; edge is dropped. In THIS set fix and basic are not never-cut; the manifest is unchanged.
     Raises TooMany when the pins and the picks alone pass the cap."""
