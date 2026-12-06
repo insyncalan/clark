@@ -7,19 +7,20 @@ password screen as every other passage, and one file that looks like it holds a 
 sent), naming the file but never what matched. Row 1415: a PDF (read in a separate process by `pdf_reader`), Word, Excel (.xlsx and
 .xlsm, hidden sheets skipped) or PowerPoint file is read to text by the same readers the index uses, cut into passages named by the file
 name, and screened the same way. A file of those kinds that is hostile, damaged, protected or has no text is refused in plain words,
-with the approved reason, and nothing is sent. Picture files are not read yet (NEEDS RULING: whether the command takes pictures); they
-are refused in plain words so nothing is sent without being screened.
+with the approved reason, and nothing is sent. Row 1743: a PNG or JPEG picture is read to text by the Mac text reader (`ask_picture`),
+and only that text is screened and sent, as a passage like a text file; no picture is ever sent. Where there is no reader (not a Mac), or
+the reader cannot read the picture or finds no text, the file is refused in plain words, naming it, and nothing is sent.
 """
 import base64
 import binascii
 import re
 
-from clark import ask, ask_data, ask_extract, ask_index, ask_passages, docx_read, pdf_reader
+from clark import ask, ask_data, ask_extract, ask_index, ask_passages, ask_picture, docx_read, pdf_reader
 
 FILE_MAX = 5
 FILE_BYTES = 10 * 1024 * 1024
 TEXT_KINDS = re.compile(r"\.(txt|md|csv)$", re.IGNORECASE)
-NOT_YET = re.compile(r"\.(png|jpe?g)$", re.IGNORECASE)
+PICTURE_KIND = re.compile(r"\.(png|jpe?g)$", re.IGNORECASE)
 PDF_KIND = re.compile(r"\.pdf$", re.IGNORECASE)
 WORD_KIND = re.compile(r"\.docx$", re.IGNORECASE)
 EXCEL_KIND = re.compile(r"\.(xlsx|xlsm)$", re.IGNORECASE)
@@ -76,6 +77,23 @@ def _office_lines(name, raw):
         raise ValueError(pdf_reader.WHY_OTHER) from e
 
 
+def _picture_text(name, raw):
+    """Row 1743: the text the Mac reader finds in a picture; the picture itself goes no further. Refuses, naming the file, when this
+    computer has no reader, the reader cannot read the picture, or the picture holds no text."""
+    read = ask_picture.reader()
+    if read is None:
+        _refuse("This Mac has no text reader for a PNG or JPEG file. Nothing was sent.")      # the words are ruled (row 1743, 28-11 02:58); the file is named by the question it sits in
+    if len(raw) > ask_picture.MAX_PICTURE_BYTES:
+        _refuse(f"{name} could not be read: it is too big. Nothing was sent.")
+    try:
+        text = read(raw)
+    except ask_picture.PictureUnreadable:
+        _refuse(f"{name} could not be read: clark cannot read this picture. Nothing was sent.")
+    if not isinstance(text, str) or not text.strip():
+        _refuse(f"{name} could not be read: it has no text in it. Nothing was sent.")
+    return text
+
+
 # Row 1294: the words when the Files switch is off (ruled by the design lead 20-11 10:30, NEW-WORDS.md): the file refusal is true here, the question is not sent either
 OFF_WORDS = "Files are turned off for asking, so none were sent. Turn them on in Settings, or ask again without them."
 
@@ -109,10 +127,13 @@ def passages(files, allowed=True):
         if len(raw) > FILE_BYTES:
             _refuse(f"{name} is over 10 MB. Nothing was sent. Add a smaller one.")
         office = any(k.search(name) for k in (PDF_KIND, WORD_KIND, EXCEL_KIND, PPTX_KIND))
-        if NOT_YET.search(name) or not (office or TEXT_KINDS.search(name)):
-            _refuse(f"{name} cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel or PowerPoint file.")
+        picture = bool(PICTURE_KIND.search(name))
+        if not (office or picture or TEXT_KINDS.search(name)):
+            _refuse(f"{name} cannot be read. Nothing was sent. Add a text, Markdown, CSV, PDF, Word, Excel, PowerPoint, PNG or JPEG file.")
         lines = None
-        if office:
+        if picture:
+            text = _picture_text(name, raw)
+        elif office:
             try:
                 lines = _office_lines(name, raw)
             except ValueError as e:
