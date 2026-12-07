@@ -68,6 +68,60 @@ NO_PROVIDER = "That isn't something clark can connect."
 NOT_CONNECTED = "Connect it first."
 
 
+REASON_CODES = ("dangling_link", "not_native", "flags_missing", "signed_out", "api_key", "slow", "expired", "no_network", "cancelled", "busy", "limit", "no_answer", "not_installed", "not_ready")
+REASON_ALIASES = {'not_signed_in': 'signed_out', 'wrong_kind': 'api_key'}
+
+
+def log_reason(name, code):
+    """The Normal-level line for a check that did not pass: the provider and a FIXED reason code, written in the message itself (the log
+    bridge shows any text argument as a length only). A code not in REASON_CODES is written as `other`; no sentence, path or output is in it."""
+    code = REASON_ALIASES.get(code, code)
+    if code == "other" or code not in REASON_CODES:
+        LOG.info("ai: %s checked, other", name)
+    elif code == "dangling_link":
+        LOG.info("ai: %s checked, dangling_link", name)
+    elif code == "not_native":
+        LOG.info("ai: %s checked, not_native", name)
+    elif code == "flags_missing":
+        LOG.info("ai: %s checked, flags_missing", name)
+    elif code == "signed_out":
+        LOG.info("ai: %s checked, signed_out", name)
+    elif code == "api_key":
+        LOG.info("ai: %s checked, api_key", name)
+    elif code == "slow":
+        LOG.info("ai: %s checked, slow", name)
+    elif code == "expired":
+        LOG.info("ai: %s checked, expired", name)
+    elif code == "no_network":
+        LOG.info("ai: %s checked, no_network", name)
+    elif code == "cancelled":
+        LOG.info("ai: %s checked, cancelled", name)
+    elif code == "busy":
+        LOG.info("ai: %s checked, busy", name)
+    elif code == "limit":
+        LOG.info("ai: %s checked, limit", name)
+    elif code == "no_answer":
+        LOG.info("ai: %s checked, no_answer", name)
+    elif code == "not_installed":
+        LOG.info("ai: %s checked, not_installed", name)
+    elif code == "not_ready":
+        LOG.info("ai: %s checked, not_ready", name)
+    else:
+        LOG.info("ai: %s checked, other", name)
+
+
+def log_passed_over(name, why):
+    """The Debug-level line for a place the search passed over: the provider and the fixed code of the check that place failed."""
+    if why == "dangling_link":
+        LOG.debug("ai: %s passed over a place, dangling_link", name)
+    elif why == "not_native":
+        LOG.debug("ai: %s passed over a place, not_native", name)
+    elif why == "flags_missing":
+        LOG.debug("ai: %s passed over a place, flags_missing", name)
+    else:
+        LOG.debug("ai: %s passed over a place, other", name)
+
+
 def log_check(name, provider):
     """The Debug-level line for a Connect that failed: which check the provider's command failed, in fixed plain words. Nothing from
     the command, the computer or the person is in it (no path, no output, no name), so one line is always one line. Written for any
@@ -138,9 +192,14 @@ class AiConnect:
         self.steps = {}                      # provider name -> the step a running check is on
         self.checked = {}                    # provider name -> {"seconds", "at"}: the last check that was answered, since clark started; never saved
         self.lines = {}                      # row 1626: provider name -> the 5 lines of the last check's report
+        self.codes = {}                      # row 1626 (AP12): provider name -> the FIXED reason code of the last check ("ok" when it passed); never text, never saved
         self.reports = {}                    # row 1626: provider name -> the copy text of the last check's report, since clark started; never saved
         self.splash = ready_splash.Splash()  # row 1626: what the splash shows while a start run goes on, and the one card a failure leaves
         self._apply_place()
+
+    def readiness_codes(self):
+        """Row 1626 (AP12): [(provider name, fixed code)] of the last readiness check, one per provider that was checked, in the order of self.providers. Codes only."""
+        return [(n, REASON_ALIASES.get(self.codes[n], self.codes[n])) for n in self.providers if n in self.codes]
 
     def provider_of(self, model):
         return next((name for name, p in self.providers.items() if model in p.models()), None)
@@ -424,13 +483,16 @@ class AiConnect:
         lines = readiness.build(provider.label, out.get("found"), out.get("passed_over", []), out.get("sign", (False, words if code else "")), out.get("request"), not platform.container_mode())
         self.lines[name] = lines
         self.reports[name] = readiness.copy_text(lines)
+        self.codes[name] = "ok" if code is None else (code if REASON_ALIASES.get(code, code) in REASON_CODES else "other")
         places = tuple(getattr(getattr(provider, "command", None), "places", ()) or ())
         lacking = getattr(getattr(provider, "command", None), "flag_lacking", None) or {}
         flag = next((lacking[p] for p, why in out.get("passed_over", []) if why == "flags_missing" and p in lacking), "")
         fix = fix_offered.offer(provider.label, name, code, out.get("found"), out.get("passed_over", []), places, missing_flag=flag)
         self.splash.result(name, provider.label, code, words if code else "", out.get("found"), self.reports[name], fix)
+        for _place, why in out.get("passed_over", []):
+            log_passed_over(name, why)
         if code is not None:
-            LOG.info("ai: %s checked, %s", name, code)
+            log_reason(name, code)
             status, body = fail(409, code, words)
             return status, {**body, "report": self.reports[name]}
         self.checked[name] = {"seconds": out["seconds"], "at": time.strftime("%H:%M")}
