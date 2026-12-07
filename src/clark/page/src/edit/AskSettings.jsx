@@ -112,7 +112,7 @@ function FolderLine({ line, id, count, retry }) {
   const why = leftOf(line) ? <> <button type="button" class="ask-left-btn" aria-expanded={open ? "true" : "false"} aria-controls={id} onClick={() => setOpen(!open)}>{LINKS.why}</button></> : null;
   const n = noteOf(line, count);
   const link = n.link && retry ? <> <button type="button" class="ask-left-btn" data-ask-index-link={n.link} onClick={retry}>{LINKS[n.link]}</button></> : null;
-  return <><div class="ask-folder-line">{n.text}{why}{link}</div><div class="ask-folder-live" role="status" aria-live="polite">{said.current}</div><LeftOut line={line} id={id} open={open} /></>;
+  return <><div class="ask-folder-line">{n.text}{why}{link}</div><div class="ask-folder-live" role="status" aria-live="polite" aria-label="Index progress">{said.current}</div><LeftOut line={line} id={id} open={open} /></>;
 }
 
 // The asking switch's behaviour, shared by this card and the Essentials card (row 1115): `flip` turns asking on or off and says so in the toast

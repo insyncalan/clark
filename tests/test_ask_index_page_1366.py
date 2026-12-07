@@ -335,9 +335,14 @@ class Wired(unittest.TestCase):
     def test_the_card_uses_the_note_words_and_a_quiet_line(self):
         self.assertIn('import { announce, LINKS, note, projectsNote } from "./indexNote.js";', self.SRC)
         self.assertIn(">{LINKS.why}</button>", self.SRC)
-        self.assertIn('<div class="ask-folder-live" role="status" aria-live="polite">{said.current}</div>', self.SRC)
+        self.assertIn('<div class="ask-folder-live" role="status" aria-live="polite" aria-label="Index progress">{said.current}</div>', self.SRC)
         self.assertIn('<div class="ask-folder-line">{n.text}', self.SRC)
         self.assertNotIn("Show the files left out", self.SRC)
+
+    def test_live_region_has_a_name_and_the_poll_is_every_2_s(self):
+        self.assertIn('class="ask-folder-live" role="status" aria-live="polite" aria-label="Index progress"', self.SRC)
+        self.assertNotIn("pub-msg", self.SRC.split('class="ask-folder-live"')[1].split("</div>")[0], "the region is not the shared .pub-msg line")
+        self.assertIn("setTimeout(() => setTick((n) => n + 1), 2000)", self.SRC, "the folder status is asked again every 2 s while reading")
 
 
 class CardsPage(Fixture):
