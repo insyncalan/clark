@@ -198,6 +198,9 @@ def _excel_groups(raw, truncated):
                 if not any(cols):
                     continue
                 if header is None:
+                    if sum(1 for c in cols if c) == 1 and len(row) > 1:
+                        lines.append(next(c for c in cols if c))      # a title row over a wider table is text, not the header (row 1366 AP15)
+                        continue
                     header = cols if all(isinstance(v, str) for v in row if v is not None) else []
                     lines.append(" | ".join(c for c in cols if c))
                     continue

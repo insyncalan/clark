@@ -115,6 +115,17 @@ class Fixture(Base):
         self.assertTrue(self.found("zqfile300word"), "the file past MAX_FILES_READ (300) is found")
         self.assertTrue(self.found("zqfile000word"))
 
+    def test_question_from_the_index_ignores_the_raw_reader_file_byte_and_time_limits(self):
+        from clark import ask_passages
+        for i in range(5):
+            self.put(f"f{i}.txt", f"zqlimit{i}word " + "x" * 200)
+        self.build()
+        with mock.patch.object(ask_passages, "MAX_FILES_READ", 1), mock.patch.object(ask_passages, "MAX_BYTES_READ", 1), \
+                mock.patch.object(ask_passages, "MAX_TEXT_BYTES", 1), mock.patch.object(reach, "MAX_TOTAL_BYTES", 1), \
+                mock.patch.object(reach, "TIME_BUDGET", -1.0):
+            for i in range(5):
+                self.assertTrue(self.found(f"zqlimit{i}word"), i)
+
     def test_5_question_time_reads_no_file(self):
         self.put("a.txt", "zqquiet only here")
         self.build()

@@ -109,6 +109,42 @@ class Types(Base):
         self.assertIn("owner: zqxlowner399", got[0][1])
         self.assertIn("due: day399", got[0][1])
 
+    def test_excel_header_is_the_real_header_row_not_the_title_row(self):
+        rows = [["Quarterly plan 2026"], [], ["item", "owner", "due"], ["t1", "zqxlreal", "day1"]]
+        self.put("titled.xlsx", xlsx({"Plan": rows}), binary=True)
+        self.build()
+        got = self.found("zqxlreal")
+        self.assertEqual(len(got), 1)
+        self.assertIn("owner: zqxlreal", got[0][1])
+        self.assertIn("due: day1", got[0][1])
+
+    def test_excel_external_link_is_not_followed(self):
+        from openpyxl import Workbook
+        wb = Workbook()
+        wb.active.title = "Plan"
+        wb.active.append(["item", "owner"])
+        wb.active.append(["t1", "zqxlinside"])
+        wb.active["B2"].hyperlink = "http://127.0.0.1:9/zqxloutside"
+        buf = io.BytesIO()
+        wb.save(buf)
+        self.put("link.xlsx", buf.getvalue(), binary=True)
+        with mock.patch("socket.socket", side_effect=AssertionError("the index opened a connection")):
+            self.build()
+        self.assertTrue(self.found("zqxlinside"))
+        self.assertFalse(self.found("zqxloutside"), "a link's target is not text of the file")
+
+    def test_pptx_table_text_is_found_and_css_py_font_files_are_left_out(self):
+        tbl = ('<?xml version="1.0"?><p:sld %s xmlns:p="p"><a:tbl><a:tr><a:tc><a:txBody><a:p><a:r><a:t>zqpptcell one</a:t></a:r></a:p></a:txBody></a:tc>'
+               '<a:tc><a:txBody><a:p><a:r><a:t>zqpptcell two</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></p:sld>' % NS).encode()
+        self.put("table.pptx", pptx({}, extra={"ppt/slides/slide1.xml": tbl}), binary=True)
+        for name in ("style.css", "tool.py", "face.woff", "face.ttf"):
+            self.put(name, "zqleftout body")
+        self.build()
+        self.assertTrue(self.found("zqpptcell"))
+        self.assertFalse(self.found("zqleftout"))
+        s = ix.status(self.data, "P1", [self.box])
+        self.assertEqual((s["indexed"], s["type"]), (1, 4), s)
+
     def test_excel_formulas_give_their_stored_values_not_the_formula(self):
         self.put("f.xlsx", xlsx({"S": [[1, 2, "=A1+B1"], ["zqxlname"]]}), binary=True)
         self.build()
