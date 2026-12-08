@@ -20,7 +20,7 @@ from test_settings_head import CLASSIC_PAGES as PAGES, address, ratio, rgb
 WIDTHS = (1400, 900)
 MODES = ("light", "dark")
 # AP6, ruling Q1: the fill of each page's tile, the mock-up's (FINAL-settings-A7.html:46) by page; Brand's amber is #c48900, one step darker than the mock-up's #c58a00 (2.996 to 1 with white).
-FILL = {"profile": "#8794b3", "appearance": "#5b47d8", "theme": "#5b47d8", "projects": "#2f4bb8", "backups": "#a3301f", "reports": "#2f4bb8", "folder": "#2f4bb8", "brand": "#c48900",
+FILL = {"profile": "#8794b3", "appearance": "#5b47d8", "theme": "#5b47d8", "projects": "#2f4bb8", "defaults": "#2f4bb8", "backups": "#a3301f", "reports": "#2f4bb8", "folder": "#2f4bb8", "brand": "#c48900",
         "people": "#006b5e", "claude": "#7a3fd0", "data": "#006b5e", "version": "#475577", "logs": "#8794b3"}
 LAID = "!!document.querySelector('.set-win .set-nav .set-chip[aria-current]') && !!document.querySelector('.set-win .set-cards').children.length"
 

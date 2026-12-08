@@ -1870,7 +1870,7 @@
     "b": [
      [
       "p",
-      "Settings shows one page at a time. The menu down the left lists the pages in four groups: You (Profile, Look), All projects (Projects overview, Backups), Project settings (Reports and pages, Brand and publishing, People, ask clark, Data) and Help and about (Version and updates, Logs and diagnostics). Search settings looks at every page at once. The cards below sit on those pages; Theme is on Look."
+      "Settings shows one page at a time. The menu down the left lists the pages in four groups: You (Profile, Look), All projects (Projects overview, Defaults, Backups), Project settings (Reports and pages, Brand and publishing, People, ask clark, Data) and Help and about (Version and updates, Logs and diagnostics). Search settings looks at every page at once. The cards below sit on those pages; Theme is on Look."
      ],
      [
       "tbl",
@@ -1881,7 +1881,7 @@
       [
        [
         "Essentials",
-        "Your name, Appearance, Spacing, Motion, Single-key slash commands, Backups, Publishing folder."
+        "Your name, Alias, Appearance, Spacing, Motion, Single-key slash commands, Backups, Publishing folder."
        ],
        [
         "Profile",
@@ -2537,7 +2537,7 @@
     {
      "card": "essentials",
      "title": "Essentials",
-     "line": "Your name, Appearance, Spacing, Motion, Single-key slash commands, Backups, Publishing folder."
+     "line": "Your name, Alias, Appearance, Spacing, Motion, Single-key slash commands, Backups, Publishing folder."
     },
     {
      "card": "profile",

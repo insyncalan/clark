@@ -282,6 +282,15 @@ export const STEP_ASKING = "Asking Claude";
 export const workingFor = (secs) => `Working ${Math.max(0, Math.floor(secs))}s`;
 export const workingLine = (who, secs) => `${named(STEP_ASKING, who)} · ${workingFor(secs)}`;
 
+// Row 1745 (Classic only): the lines of the steps the provider really reports, and the one line that says the answer is not streamed (ruled 01-12).
+export const NOT_STREAMED = "The answer is not streamed. It appears whole when it is ready.";
+export const STEP_START = "Starting";
+export const STEP_READING = "Reading the files";
+export const STEP_WRITING = "Writing the answer";
+export const STEP_CHECKING = "Checking what came back";
+export const STEP_USING = (tool) => (tool.startsWith("mcp__") ? "Using a tool" : `Using ${tool}`);      // a connector's tool name is not shown
+export const READING_TOOLS = ["Read", "Grep", "Glob"];
+
 // Row 1419 (slice 1, Classic only): the ticked list under the working line. Each line is a stage clark itself finished, never a step inside the model.
 // The sentences and the three state words are the ones approved in the ticket (24-11 00:39). The count is a whole number
 // the server sends once the stage is done; until then the stage has no count to say.

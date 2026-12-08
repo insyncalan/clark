@@ -717,6 +717,15 @@ def pick(names):
     return sorted(chosen), ids
 
 
+def everyday_ids(path=None):
+    """The test ids of tests/everyday_set.txt (the 2nd column of each non-comment line), [] when the file cannot be read."""
+    try:
+        text = (path or TESTS / "everyday_set.txt").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [ln.split("\t")[1] for ln in text.splitlines() if ln.strip() and not ln.startswith("#") and ln.count("\t") >= 1]
+
+
 def summary(ok, count, secs):
     """The last line, as #28's runner printed it: "Python 3.9.6: pass, 97 tests in 1.3 s"."""
     version = sys.version.split()[0]
@@ -736,6 +745,7 @@ def main(argv):
     ap.add_argument("--push", metavar="BASE")
     ap.add_argument("--deep", action="store_true")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--everyday", action="store_true", help="only the everyday set: the test ids of tests/everyday_set.txt (under 2,500)")
     ap.add_argument("--flaky", action="store_true")
     ap.add_argument("--repeat", type=int, default=0, metavar="N")
     ap.add_argument("--stress", type=int, default=0, metavar="N")
@@ -763,6 +773,13 @@ def main(argv):
         ap.error("--push already includes --changed: give one of them")
     if a.stress and not a.repeat:
         ap.error("--stress works with --repeat: say how many times to repeat")
+    if a.everyday:
+        if a.names:
+            ap.error("--everyday takes no names: it runs the ids of tests/everyday_set.txt")
+        a.names = everyday_ids()
+        if not a.names:      # no file or no ids: say so, never "no change" and never a silent full run
+            print("tests/everyday_set.txt is missing or empty: not run.")
+            return 2
     files, ids = pick(a.names)
     if a.names and not files:                     # a typo'd name or files input never goes green, shard or not
         print("No test files match.")

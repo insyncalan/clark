@@ -41,7 +41,7 @@ class TheSettingsTable(unittest.TestCase):
         classic = re.search(r"const GROUPS_CLASSIC = \[(.*?)\n\];", VIEWS, re.S).group(1)
         pages = re.findall(r'\["[a-z]+", "([^"]+)", \[', classic)
         groups = re.findall(r'\n  \["([^"]+)", \[\["', classic)
-        self.assertEqual(len(pages), 11)
+        self.assertEqual(len(pages), 12)      # row 1299 AP17: Defaults joins the Classic menu
         for name in groups + pages:
             self.assertIn(name, intro)
 

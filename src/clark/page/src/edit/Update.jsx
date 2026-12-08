@@ -184,6 +184,7 @@ export function Update({ api = REAL, reload = () => window.location.reload(), sl
         <div class="upd-up" id="update-ready">
           <p id="update-line"><b>{F.downloaded(f.version)}</b></p>
           <p class="muted upd-hint" id="update-hint">{F.willChange(f.add, f.replace, f.remove)}</p>
+          {f.notes ? <details class="update-files"><summary>{F.notesLabel}</summary>{classicTheme() ? <div class="update-notes" id="update-notes"><FormattedAnswer text={f.notes} links /></div> : <pre class="update-notes" id="update-notes">{f.notes}</pre>}</details> : null}
           <div class="row">{btn("pri", "data-fetch-install", B.install, () => installFetched(f.id))} {btn("", "data-fetch-cancel", B.notNow, () => cancelFetch("[data-check]"))}</div>
         </div>
       );

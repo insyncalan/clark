@@ -193,6 +193,28 @@ class Files(Base):
             p.until("!document.querySelector('#ask-files')", "the chip is gone")
             self.assertEqual(p.js("document.querySelector('#ask-note').textContent"), "")
 
+    def test_pictures_come_in_by_paperclip_drop_and_paste(self):          # row 1743
+        with chrome() as cdp:
+            p = self.open_panel(cdp)
+            self.assertTrue(p.js("['.png','.jpg','.jpeg'].every(function(e){return document.querySelector('#ask-file-input').accept.split(',').indexOf(e)>=0})"))
+            p.js(PICK % "[mk('a.png',2048,'image/png')]")
+            p.until("document.querySelectorAll('#ask-files li[data-file]').length===1", "the chosen picture shows")
+            p.js(DROP % "[mk('b.jpg',100,'image/jpeg')]")
+            p.until("document.querySelectorAll('#ask-files li[data-file]').length===2", "the dropped picture shows")
+            p.js(PASTE % "[mk('c.jpeg',3*1024*1024,'image/jpeg')]")
+            p.until("document.querySelectorAll('#ask-files li[data-file]').length===3", "the pasted picture shows")
+            self.assertEqual(self.chips(p), [["a.png", "2 KB"], ["b.jpg", "1 KB"], ["c.jpeg", "3.0 MB"]])
+            self.assertEqual(p.js("document.querySelector('#ask-note').textContent"), "")
+
+    def test_the_refusal_note_and_pictures_at_1400_and_900(self):          # row 1743
+        for width in (1400, 900):
+            with self.subTest(width=width), chrome() as cdp:
+                p = self.open_panel(cdp, width)
+                p.js(PICK % "[mk('run.exe',10), mk('a.png',10,'image/png')]")
+                p.until("document.querySelectorAll('#ask-files li[data-file]').length===1", "the picture shows, the exe does not")
+                self.assertEqual(p.js("document.querySelector('#ask-note').textContent"), "run.exe cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PowerPoint, PNG or JPEG files.")
+                self.assertTrue(p.js("(function(){var b=document.querySelector('.ask-file-del').getBoundingClientRect(),a=document.querySelector('#ask-panel').getBoundingClientRect();return b.width>0&&b.right<=a.right})()"))
+
 
 if __name__ == "__main__":
     unittest.main()
