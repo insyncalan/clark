@@ -94,12 +94,14 @@ class Process:
 
     def finish(self):
         """Wait for it to end on its own: (exit code, stdout lines, stderr lines)."""
+        started = time.monotonic()
         try:
             code = self.proc.wait(timeout=self.wait)
         except subprocess.TimeoutExpired:
+            spent = time.monotonic() - started
             stacks = self.thread_stacks()       # before the kill: the kill would throw the stacks away
             self.kill()
-            raise AssertionError("it did not stop" + stacks)
+            raise AssertionError(f"it did not stop after {spent:.1f} s" + stacks)
         self.err_thread.join(5)
         while True:
             line = self.lines.get(timeout=5)
@@ -205,7 +207,8 @@ class WhenItDoesNotStop(unittest.TestCase):
         with self.assertRaises(AssertionError) as caught:
             p.stop()
         message = str(caught.exception)
-        self.assertTrue(message.startswith("it did not stop"), message)
+        self.assertTrue(message.startswith("it did not stop after "), message)
+        self.assertRegex(message, r"^it did not stop after 2\.\d s")
         self.assertIn("File", message)
         self.assertIn("napping_here", message)
         self.assertIn("its output so far: ['ready']", message)
