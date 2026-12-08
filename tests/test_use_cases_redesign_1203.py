@@ -94,21 +94,26 @@ class Slice:
                 self.assertEqual(p.js("[...document.querySelectorAll('#ucl-ctx [role=menuitem]')].map((b) => b.textContent.trim())"), ["Archive", "Delete"])
 
     def test_the_peek_head_shows_three_chips(self):
-        """AP9 (PM ruling 08-12): a use case's 'peek' is its own page; the head of that page (UseCaseDetail) shows Status, Commitment and On the dashboard."""
+        """AP9 (PM ruling 08-12): a use case's 'peek' is its own page; the head of that page (UseCaseDetail, .ucd-head) shows Status, Commitment and On the dashboard.
+        The use case opened has the commitment 'Committed' (setUp), so the Commitment chip must read that word, not the Edit placeholder 'Set commitment'."""
         for w in self.widths():
             with self.subTest(width=w), chrome() as cdp:
                 p = self.open_page(cdp, w)
-                p.js("document.querySelector('#usecases tbody tr[data-uc] .ucl-go').click()")
+                p.js("document.querySelector('#usecases tbody tr[data-uc=\"%s\"] .ucl-go').click()" % self.uc1)
                 p.until("!!document.querySelector('[data-ucd] [data-word]')", "the use case's own page drew its head")
                 got = p.js("""(() => { const d = document.querySelector('[data-ucd]'), q = (s) => d.querySelector(s), r = (e) => e && e.getBoundingClientRect();
-                    const head = q('.ucd-head, header') || q('h1').parentElement, hb = r(head), vis = (e) => !!e && r(e).width > 0 && hb.top - 2 <= r(e).top && r(e).bottom <= hb.bottom + 80;
-                    const st = q('[data-word]'), cm = q('.ucd-sub [data-uc-commit], .ucd-sub .cchip, .ucd-sub [data-commit]'), ey = q('.ucd-eye[data-eye]');
-                    return { status: st && st.textContent.trim(), statusVis: vis(st), commit: !!cm, commitVis: vis(cm), commitText: cm && cm.textContent.trim(),
-                             eye: ey && ey.textContent.trim(), eyeVis: vis(ey) }; })()""")
-                self.assertTrue(got["status"] and got["statusVis"], ("Status chip", got))
-                self.assertTrue(got["commit"] and got["commitVis"] and got["commitText"], ("Commitment chip", got))
+                    const head = q('.ucd-head'), hb = r(head), inHead = (e) => !!e && !!head && head.contains(e) && r(e).width > 0 && hb.top - 1 <= r(e).top && r(e).bottom <= hb.bottom + 1;
+                    const st = q('.ucd-head [data-word]'), mn = q('.ucd-head [data-uc-commit]'), cc = q('.ucd-head .cchip'), ey = q('.ucd-head .ucd-eye[data-eye]');
+                    return { head: !!head, status: st && st.textContent.trim(), statusVis: inHead(st), commitVis: inHead(cc), commitText: cc && cc.textContent.trim(),
+                             commitMenu: mn && mn.textContent.trim(), commitSet: !!(cc && cc.classList.contains('cc-set')),
+                             eye: ey && ey.textContent.trim(), eyeVis: inHead(ey) }; })()""")
+                self.assertTrue(got["head"], ("the head element .ucd-head", got))
+                self.assertTrue(got["status"] and got["statusVis"], ("Status chip inside the head", got))
+                self.assertEqual(got["commitText"], "Committed", ("Commitment chip reads the commitment word, not the placeholder 'Set commitment'", got))
+                self.assertFalse(got["commitSet"], got)
+                self.assertTrue(got["commitVis"], ("Commitment chip inside the head", got))
                 self.assertIn(got["eye"], ("On the dashboard", "Not on the dashboard"), got)
-                self.assertTrue(got["eyeVis"], ("On the dashboard chip", got))
+                self.assertTrue(got["eyeVis"], ("On the dashboard chip inside the head", got))
 
     def test_the_ungrouped_list_is_on_a_tile(self):
         for w in self.widths():
