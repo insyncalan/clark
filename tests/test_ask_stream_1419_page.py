@@ -29,8 +29,11 @@ def node(body):
     return json.loads(out.stdout)
 
 
-@unittest.skipUnless(shutil.which("node"), "node is needed")
 class Partial(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        assert shutil.which("node"), "node is not installed: these tests run askPartial.js under node, install node to run them"
+
     def test_partial_text_is_the_last_turn_above_the_ask_work_line_and_the_final_answer_replaces_it(self):
         r = node("""
           const enc = new TextEncoder();
