@@ -188,14 +188,12 @@ class TempFolder(unittest.TestCase):
         self.addCleanup(patch.stop)
 
 
-SIGNAL_TESTS_NEED_UNIX = unittest.skipUnless(hasattr(signal, "SIGUSR1"), "no SIGUSR1 on this system")
 IGNORES_CTRL_C = ("import faulthandler, signal, time; faulthandler.register(signal.SIGUSR1, all_threads=True); "
                   "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
                   "def napping_here():\n    time.sleep(60)\n"
                   "print('ready', flush=True); napping_here()")
 
 
-@SIGNAL_TESTS_NEED_UNIX
 class WhenItDoesNotStop(unittest.TestCase):
     """Row 1612: the stop test must say where the child hangs, not only that it did."""
 
