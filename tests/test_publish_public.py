@@ -1884,7 +1884,7 @@ class TheListedWordGuard(unittest.TestCase):
                 self.assertFalse(has_listed(" ".join(got)))
         self.assertEqual(self.found("docs/x.docx", office("<w:t>fine</w:t>")), [])
 
-    FIRST_NAMES_ANY_CASE = ("Angnfun", "Znkvzbss", "Znuba")                 # ROT13: the real names only (aliases are allowed, owner ruling 05-12)
+    FIRST_NAMES_ANY_CASE = ("Nyna", "Angnfun", "Znkvzbss", "Znuba")                 # ROT13: the real names only (aliases are allowed, owner ruling 05-12)
     FIRST_NAMES_CAPITALISED = ("Fpbgg", "Crgre", "Oehpr", "Gbal", "Fgrir", "Ebtref")
     FULL_NAMES = (("Angnfun", "Znkvzbss"), ("Fpbgg", "Crgre"), ("Oehpr", "Gbal"), ("Fgrir", "Ebtref"), ("Znuba", "Znkvzbss"))
 
@@ -1947,7 +1947,7 @@ class TheListedWordGuard(unittest.TestCase):
             with self.subTest((path, "repo")):
                 self.assertTrue(self.found(path, ('"%s"\nsee %s\n' % (BUILDER_N, PLAN_REPO)).encode()))
 
-    ALIASES = tuple(pp.reveal(w) for w in ("Jnaqn", "Ebznabss", "Sevqnl", "Wneivf", "Pnc", "Fgnex", "Onaare", "Unjxrlr", "Cnexre", "Ynat", "Nyna"))      # ROT13, so this file holds no team name as plain text
+    ALIASES = tuple(pp.reveal(w) for w in ("Jnaqn", "Ebznabss", "Sevqnl", "Wneivf", "Pnc", "Fgnex", "Onaare", "Unjxrlr", "Cnexre", "Ynat"))      # ROT13, so this file holds no team name as plain text
 
     def test_team_aliases_are_not_listed_words(self):
         """Owner ruling 05-12 ~13:40: the team aliases are not real names, so they are allowed in files, paths and commit text."""
@@ -2202,7 +2202,7 @@ class TheVariantSpellings(unittest.TestCase):
                     self.assertEqual(self.kinds(text), {"a person's name"})
                     self.assertFalse(has_listed(clean("docs/w.md", text + "\n")))
         self.assertEqual(clean("docs/w.md", "%sBot is on.\n" % HEAD_N), "A teammate Bot is on.\n")
-        self.assertEqual(self.kinds(pp.reveal("NynaObg naq Nyna2, WneivfObg, Jnaqn2 naq Ebznabssk\n")), set())      # aliases are not listed, even inside a longer word (owner ruling 05-12)
+        self.assertEqual(self.kinds(pp.reveal("WneivfObg, Jnaqn2 naq Ebznabssk\n")), set())      # aliases are not listed, even inside a longer word (owner ruling 05-12)
 
     def test_plain_text_still_passes(self):
         for text in ("Work items, owners and a plan.\n", "caf\u00e9 \u2014 100%% done &amp; dusted\n", "ZWJ \u200d emoji \U0001f468\u200d\U0001f469\n"):

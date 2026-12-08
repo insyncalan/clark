@@ -561,7 +561,7 @@ def reveal(word):
 
 # Every team first name and full persona name. A name that is not an English word counts in any case; a name that is one
 # (and is also a surname or a first name in common use) counts only when capitalised and whole.
-PEOPLE_ANY_CASE = tuple(reveal(w) for w in ("Angnfun", "Znkvzbss", "Znuba"))
+PEOPLE_ANY_CASE = tuple(reveal(w) for w in ("Nyna", "Angnfun", "Znkvzbss", "Znuba"))   # the owner's real first name stays listed (owner ruling 05-12, Wanda 08-12)
 PEOPLE_CAPITALISED = tuple(reveal(w) for w in ("Fpbgg", "Crgre", "Oehpr", "Gbal", "Fgrir", "Ebtref"))
 PRIVATE_NAMES = tuple(reveal(w) for w in ("pernvgr-pbasvqragvny", "pernvgr-cyna", "Grnz-Niratref", "pynex-cyna"))
 HOSTING_WORDS = tuple(reveal(w) for w in ("Urgmare", "PNK41"))
@@ -611,7 +611,7 @@ def drop_allowed_lines(path, data, mode="100644"):
 
 
 # What a person or private repo becomes in prose (.md and .txt). Anyone not listed here is "a teammate".
-ROLES = {reveal("Znuba").lower(): "the owner", reveal("Angnfun").lower(): "the project lead"}
+ROLES = {reveal("Nyna").lower(): "the owner", reveal("Znuba").lower(): "the owner", reveal("Angnfun").lower(): "the project lead"}
 TEAMMATE = "a teammate"
 REPO_WORDS = {reveal("Grnz-Niratref").lower(): "the team repo", reveal("pynex-cyna").lower(): "the planning repo",
               reveal("pernvgr-pbasvqragvny").lower(): "a private repo", reveal("pernvgr-cyna").lower(): "a private repo"}
