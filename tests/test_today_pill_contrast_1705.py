@@ -2,7 +2,7 @@
 
 Run: python3 dev/run_tests.py test_today_pill_contrast_1705
 Measured in headless Chrome over the demo data (fictional), Dashboard, Classic, light and dark, 1400 and 900. The pill's text colour is
-composited against the pill's own fill, both read from the computed style. Before the fix the dark pair was 1.02:1.
+composited against the pill's own fill, both read from the computed style. Before the fix the dark pair was 1.17:1.
 """
 import json
 from pathlib import Path
@@ -14,7 +14,6 @@ from _demo import USER, DemoStore
 from clark import page, server as sv
 from test_ms_tracker_1230 import EMPTY_BRANDING, Tracker
 from test_server import Running, chrome, wait
-from test_work_items import FIXED_DATE, page_target
 
 FLOOR = 4.5
 READ = """(() => {
