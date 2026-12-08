@@ -1367,13 +1367,50 @@ def ask_route(method, attr="ask"):
         service = getattr(handler.server, attr, None)
         if service is None:
             return handler.send(404, error_body("not_found"))
-        status, body = getattr(service, method)(*req)
+        streamed = getattr(service, "ask_streamed", None) if method == "ask" and STREAM_TYPE in (handler.headers.get("Accept") or "").lower() else None
+        streaming = Streaming(handler) if streamed else None
+        status, body = streamed(*req, streaming.piece) if streaming else getattr(service, method)(*req)
         if method == "ask" and isinstance(body, dict) and "held" in body:
             if body["held"] is True:
                 LOG.warning("question answer dropped, it held the private marker")     # #277: a fixed line; no reply, no marker
             body = {k: v for k, v in body.items() if k != "held"}                 # #300: the log needs the flag; the page does not
+        if streaming and streaming.begun:
+            return streaming.end(status, body)
         return handler.send(status, body)
     return route
+
+
+STREAM_TYPE = "application/x-ndjson"
+
+
+class Streaming:
+    """Row 1419 slice 2: the ask route's reply sent in pieces. Nothing is sent until the first piece of answer text comes (a question that fails early, or whose
+    command hands on no text, gets the ordinary one JSON reply). Then the reply is one response with no Content-Length, one JSON object per line: {"partial": text}
+    for each piece (whole lines only; ask.PartialText screens them) and last {"final": the ordinary body, "status": the ordinary status}. The request was read
+    whole, with its Content-Length, before this runs (the 411 refusal is do_POST's, unchanged). A client that has gone is a write that fails: the piece hook
+    raises, the reader drops it and the run goes on."""
+
+    def __init__(self, handler):
+        self.handler, self.begun = handler, False
+
+    def line(self, obj):
+        self.handler.wfile.write(json.dumps(obj).encode() + b"\n")
+        self.handler.wfile.flush()
+
+    def piece(self, text):
+        h = self.handler
+        if not self.begun:
+            h.send_response(200)
+            h.send_header("Content-Type", STREAM_TYPE + "; charset=utf-8")
+            h.send_header("Connection", "close")
+            h.close_connection = True
+            h.end_headers()
+            self.begun = True
+        self.line({"partial": text})
+
+    def end(self, status, body):
+        self.line({"final": body, "status": status})
+        self.handler.close_connection = True
 
 
 def ask_progress_route(handler, *req):
