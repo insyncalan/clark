@@ -11,7 +11,7 @@ Chrome required (fails, never skips). 1400 and 900 px, light mode. Every check i
   AP5  the Add use case button is a child of the heading row, on the h1's line at its right, not in the tab line.
   AP8  one milestone per use case at 1400, the first one named, no "+N" count; the data keeps all of them (the title lists every name).
   AP11 the saved-view tab menu has Save as new, Rename view, Move view, Duplicate view, Delete view; Save as new adds a view like + New view.
-  (AP10 is already on main: no row button, right click gives Archive and Delete; pinned by tests/test_record_delete_1148.py.)
+  AP10 no row button, right click gives Archive and Delete (also pinned by tests/test_record_delete_1148.py).
 """
 import json
 import unittest
@@ -79,7 +79,20 @@ TABITEMS = """[...document.querySelectorAll('#ucl-viewTabMenuList [role=menuitem
 TABNAMES = """[...document.querySelectorAll('#usecases .vtabs .vtab')].map((t) => t.textContent.trim())"""
 
 
+COUNT_ROWS = "document.querySelectorAll('#usecases tbody tr[data-uc]').length"
+
+
 class Slice:
+    def test_a_row_has_no_more_button_and_right_click_has_archive_and_delete(self):
+        for w in self.widths():
+            with self.subTest(width=w), chrome() as cdp:
+                p = self.open_page(cdp, w)
+                self.assertGreater(p.js(COUNT_ROWS), 0, "the list has rows")
+                self.assertEqual(p.js("document.querySelectorAll('#usecases tbody tr[data-uc] .ucl-more, #usecases tbody tr[data-uc] [aria-label*=\"More\"]').length"), 0, "no more button on any row")
+                p.js("document.querySelector('#usecases tbody tr[data-uc] .ucl-go').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 300}))")
+                p.until("!!document.querySelector('#ucl-ctx [data-kind=archive]')", "the row's right-click menu opened")
+                self.assertEqual(p.js("[...document.querySelectorAll('#ucl-ctx [role=menuitem]')].map((b) => b.textContent.trim())"), ["Archive", "Delete"])
+
     def test_the_ungrouped_list_is_on_a_tile(self):
         for w in self.widths():
             with self.subTest(width=w), chrome() as cdp:
