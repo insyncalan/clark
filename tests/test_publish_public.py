@@ -1903,7 +1903,7 @@ class TheListedWordGuard(unittest.TestCase):
                 self.assertTrue(self.found("docs/a.md", ("see %s's here\n" % word).encode()), word)
                 for plain in (word.lower(), word.upper(), word + "x", "x" + word.lower(), word + "s"):
                     self.assertEqual(self.found("docs/a.md", ("see %s here\n" % plain).encode()), [], plain)
-        self.assertEqual(len(pp.PEOPLE_ANY_CASE) + len(pp.PEOPLE_CAPITALISED), 9)
+        self.assertEqual(len(pp.PEOPLE_ANY_CASE) + len(pp.PEOPLE_CAPITALISED), 10)
 
     def test_first_names_and_full_names_are_refused_by_file_number_in_every_kind_of_file(self):
         for first, last in self.FULL_NAMES:
