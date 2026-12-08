@@ -1336,6 +1336,53 @@ class AddedLinesOnly(unittest.TestCase):
     CAPPED = "system/prototype/help.js"
     TEMPLATE = pp.reveal("Fpbgg")                   # a real listed name (stand-in), built here so this file does not carry it
 
+    def capped(self):
+        """The per-file count mechanism, empty in the tool now: one use of a real listed name (stand-in) allowed in one path."""
+        patch = mock.patch.dict(pp.GUARD_ALLOWED, {self.CAPPED: ({self.TEMPLATE: 1}, "stand-in for the mechanism")})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_the_capped_table_is_empty_in_the_tool(self):
+        self.assertEqual(pp.GUARD_ALLOWED, {})
+        self.assertEqual(pp.TEMPLATE_NAME_PATHS, {})
+
+    def test_second_use_in_capped_file_still_fails(self):
+        self.capped()
+        r = self.repo({self.CAPPED: "a %s b\n" % self.TEMPLATE})
+        r.write(self.CAPPED, "a %s b\nc %s d\n" % (self.TEMPLATE, self.TEMPLATE))
+        r.commit("second use")
+        rc, out = r.scan()
+        self.assertEqual(rc, 1, out)
+        self.assertNotIn(self.TEMPLATE, out)
+
+    def test_capped_file_with_its_one_use_and_another_changed_line_passes(self):
+        self.capped()
+        r = self.repo({self.CAPPED: "a %s b\nplain\n" % self.TEMPLATE})
+        r.write(self.CAPPED, "a %s b\nplain changed\n" % self.TEMPLATE)
+        r.commit("edit")
+        rc, out = r.scan()
+        self.assertEqual(rc, 0, out)
+
+    def test_a_path_that_only_starts_like_a_capped_one_is_not_capped(self):
+        self.capped()
+        for path in (self.CAPPED + ".orig", "a/other/help.js"):
+            with self.subTest(path=path):
+                r = self.repo({path: "a %s b\nplain\n" % self.TEMPLATE})
+                r.write(path, "a %s b\nplain\nnew clean\n" % self.TEMPLATE)
+                r.commit("edit")
+                rc, out = r.scan()
+                self.assertEqual(rc, 0, out)
+
+    def test_a_pure_move_of_a_capped_file_to_another_path_is_refused(self):
+        self.capped()
+        r = self.repo({self.CAPPED: "a %s b\nplain\n" % self.TEMPLATE})
+        Path(r.path, "src").mkdir()
+        r.git("mv", self.CAPPED, "src/moved.js")
+        r.commit("move")
+        rc, out = r.scan()
+        self.assertEqual(rc, 1, out)
+        self.assertNotIn(self.TEMPLATE, out)
+
     def test_a_pure_move_of_an_uncapped_file_with_an_old_hit_still_passes(self):
         r = self.repo({"src/other.js": "a %s b\nplain\n" % self.TEMPLATE})
         r.git("mv", "src/other.js", "src/moved.js")

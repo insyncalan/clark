@@ -1947,6 +1947,24 @@ class TheListedWordGuard(unittest.TestCase):
             with self.subTest((path, "repo")):
                 self.assertTrue(self.found(path, ('"%s"\nsee %s\n' % (BUILDER_N, PLAN_REPO)).encode()))
 
+    def test_the_per_file_count_mechanism_holds_for_a_stand_in_word(self):
+        """GUARD_ALLOWED is empty in the tool; the mechanism is pinned with a real listed name (stand-in) patched in."""
+        word, path = pp.reveal("Fpbgg"), "system/prototype/help.js"
+        one = "['%s', 'x'],\n" % word
+        self.assertTrue(self.found(path, one.encode()))
+        with mock.patch.dict(pp.GUARD_ALLOWED, {path: ({word: 1}, "stand-in")}):
+            self.assertEqual(self.found(path, one.encode()), [])
+            self.assertTrue(self.found(path, (one + one).encode()))
+            self.assertTrue(self.found("system/prototype/other.js", one.encode()))
+            self.assertTrue(self.found(path, (one + "// %s\n" % pp.reveal("Gbal")).encode()))
+
+    def test_the_contact_and_feedback_addresses_are_flagged_outside_their_paths(self):
+        for data in (pp.CONTACT_EMAIL, pp.FEEDBACK_ADDRESS):
+            self.assertTrue(self.found("docs/other.md", b"write to " + data + b"\n"))
+            self.assertTrue(self.found("src/other.py", b"X = '" + data + b"'\n"))
+        self.assertEqual(self.found(pp.CONTACT_EMAIL_PATHS[1], b"write to " + pp.CONTACT_EMAIL + b"\n"), [])
+        self.assertEqual(self.found(pp.FEEDBACK_ADDRESS_PATHS[0], b"X = '" + pp.FEEDBACK_ADDRESS + b"'\n"), [])
+
     ALIASES = tuple(pp.reveal(w) for w in ("Jnaqn", "Ebznabss", "Sevqnl", "Wneivf", "Pnc", "Fgnex", "Onaare", "Unjxrlr", "Cnexre", "Ynat"))      # ROT13, so this file holds no team name as plain text
 
     def test_team_aliases_are_not_listed_words(self):
@@ -1959,6 +1977,23 @@ class TheListedWordGuard(unittest.TestCase):
                     self.assertEqual(self.found("docs/%s-notes.txt" % form, b"fine"), [])
                     self.assertFalse(pp.names_listed_word("by %s and %s" % (form, form)))
         self.assertFalse(pp.names_listed_word("team-%s-12-store and %s, %s" % tuple(pp.reveal(w) for w in ("wneivf", "jnaqn", "ebznabss"))))
+
+    def test_the_prose_scrub_maps_the_real_names_to_roles_and_leaves_an_alias_alone(self):
+        """clean() (the prose scrub), not only the guard: ROLES is read for each real name; an alias is allowed and stays as written."""
+        real = lambda w: pp.reveal(w)
+        self.assertEqual(clean("docs/r.md", "Ask %s.\n" % real("Nyna")), "Ask the owner.\n")
+        self.assertEqual(clean("docs/r.md", "Ask %s.\n" % real("Znuba")), "Ask the owner.\n")
+        self.assertEqual(clean("docs/r.md", "Ask %s.\n" % real("Angnfun")), "Ask the project lead.\n")
+        self.assertEqual(clean("docs/r.md", "%s's note.\n" % real("Nyna")), "The owner's note.\n")
+        self.assertEqual(clean("docs/r.md", "Ask %s.\n" % real("Znkvzbss")), "Ask a teammate.\n")         # listed, but no role of its own
+        self.assertEqual(sorted(pp.ROLES.values()), ["the owner", "the owner", "the project lead"])
+        self.assertEqual(sorted(pp.ROLES), sorted(w.lower() for w in (real("Nyna"), real("Znuba"), real("Angnfun"))))
+        for alias in self.ALIASES:
+            for form in (alias, alias.lower(), alias + "'s"):
+                with self.subTest(form):
+                    text = "Ask %s and see %s.\n" % (form, form)
+                    self.assertEqual(clean("docs/r.md", text), text)
+                    self.assertEqual(clean("src/r.py", "x = 1  # %s\n" % form), "x = 1  # %s\n" % form)
 
     def test_clean_files_pass(self):
         self.assertEqual(self.found("docs/a.md", b"nothing to see here, a banner of text? no: a banner.\n"), [])
@@ -2203,6 +2238,28 @@ class TheVariantSpellings(unittest.TestCase):
                     self.assertFalse(has_listed(clean("docs/w.md", text + "\n")))
         self.assertEqual(clean("docs/w.md", "%sBot is on.\n" % HEAD_N), "A teammate Bot is on.\n")
         self.assertEqual(self.kinds(pp.reveal("WneivfObg, Jnaqn2 naq Ebznabssk\n")), set())      # aliases are not listed, even inside a longer word (owner ruling 05-12)
+
+    REAL_FOUR = pp.reveal("Nyna")        # the 4-letter real first name (ROT13 only); a whole word only
+
+    def test_the_four_letter_real_name_is_matched_as_a_whole_word_only(self):
+        name = self.REAL_FOUR
+        self.assertEqual(len(name), 4)
+        self.assertEqual(pp._LONG_NAME, 5)
+        for text in ("%sx and %s2\n" % (name, name), "x%sy\n" % name.lower(), "%sBot\n" % name, "a%s\n" % name):
+            with self.subTest(text[:3]):
+                self.assertEqual(self.kinds(text), set(), text)
+                self.assertEqual(clean("docs/w.md", text), text)
+        for text in ("see %s here\n" % name, "%s's note\n" % name, "(%s)\n" % name.upper(), "my_%s_id\n" % name):
+            with self.subTest(text[:5]):
+                self.assertEqual(self.kinds(text), {"a person's name"}, text)
+
+    def test_the_five_letter_real_name_is_found_inside_a_longer_word(self):
+        name = pp.reveal("Znuba")
+        self.assertEqual(len(name), 5)
+        for text in ("%sBot" % name, "%s2" % name, "x%sy" % name.lower(), "my_%s_id" % name):
+            with self.subTest(text[:3]):
+                self.assertEqual(self.kinds(text), {"a person's name"})
+                self.assertFalse(has_listed(clean("docs/w.md", text + "\n")))
 
     def test_plain_text_still_passes(self):
         for text in ("Work items, owners and a plan.\n", "caf\u00e9 \u2014 100%% done &amp; dusted\n", "ZWJ \u200d emoji \U0001f468\u200d\U0001f469\n"):
