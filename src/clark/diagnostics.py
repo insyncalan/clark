@@ -42,6 +42,25 @@ def safe_settings(settings):
     return out
 
 
+READY_PROVIDERS = ("claude", "chatgpt")
+READY_CODE = re.compile(r"^[a-z_]{1,20}$")
+
+
+def ready_lines(readiness):
+    """Row 1626 (AP12): one line per provider, in the order given, `  name: code`. The provider is one of the two known names and the reason only a fixed
+    code (lower-case letters and underscore); anything else is shown as `other`. No path, name, answer or sentence can get in."""
+    out = []
+    for item in readiness or []:
+        try:
+            name, code = item
+        except (TypeError, ValueError):
+            continue
+        if name not in READY_PROVIDERS:
+            continue
+        out.append(f"  {name}: {code if isinstance(code, str) and READY_CODE.match(code) else 'other'}")
+    return out
+
+
 def system_line(system=None, release=None):
     """The System line. On macOS the version is the one macOS names (14.5), not the Darwin kernel's; an empty answer falls back to the release text."""
     system = system or sys.platform
@@ -51,7 +70,7 @@ def system_line(system=None, release=None):
     return f"{name} {clog.scrub(release, 40)}".strip()
 
 
-def build(log, version, settings=None, counts=None, home=None, now=None, python=None, system=None, release=None):
+def build(log, version, settings=None, counts=None, home=None, now=None, python=None, system=None, release=None, readiness=None):
     """The report as text. `counts` is {name: number}; a name that is not in COUNT_NAMES or a value that is not a
     whole number is left out."""
     now = now or log.clock()
@@ -71,6 +90,9 @@ def build(log, version, settings=None, counts=None, home=None, now=None, python=
              if k in COUNT_NAMES and isinstance(v, int) and not isinstance(v, bool)]
     if pairs:
         lines += ["", "Counts"] + [f"  {k}: {v}" for k, v in pairs]
+    shown_ready = ready_lines(readiness)
+    if shown_ready:
+        lines += ["", "Ask readiness, last check"] + shown_ready
     errors = log.errors()
     lines += ["", "Errors in the last 7 days"]
     lines += ([f"  {g['count']} x {g['area']}: {g['message']} (last {g['last']:%d-%m-%Y %H:%M})" for g in errors]
