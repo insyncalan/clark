@@ -7,9 +7,10 @@ import { zoneFetch } from "../api.js";
 import { words, askFilesRead, askFoldersRead } from "./publishApi.js";
 import { stopRestore } from "../router.js";
 import { askProvider } from "./askState.js";
-import { draft, panelOpen, panelState, panelDocker, panelDisconnected, panelModel, panelStanding, panelWidth, panelFocus, turns, pending, chatEpoch, handed, answersReady, queue, queueHeld, queueDrop, QUEUE_MAX, subject, setQueue, closePanel, newChat, setWidth, resetWidth, clampWidth, widthRange, drawQuip, quipDelay } from "./askPanelState.js";
+import { draft, panelOpen, panelState, panelDocker, panelDisconnected, panelModel, panelStanding, panelWidth, panelFocus, turns, pending, partial, chatEpoch, handed, answersReady, queue, queueHeld, queueDrop, QUEUE_MAX, subject, setQueue, closePanel, newChat, setWidth, resetWidth, clampWidth, widthRange, drawQuip, quipDelay } from "./askPanelState.js";
 import * as W from "./askWords.js";
 import * as P from "./askProgress.js";
+import { partialView, readReply, MAX_PARTIAL } from "./askPartial.js";
 import { copyAnswer, hasActions, questionBefore, recallStep } from "./askActions.js";
 import { classicTheme } from "../components/Contents.jsx";
 import { pills, asking } from "./askPills.js";
@@ -75,6 +76,16 @@ async function post(path, body) {
   }
 }
 
+// Row 1419 slice 2: the question's POST. Classic asks for a streamed reply: the pieces of answer text go to `onPiece` as they arrive, and the last line is the ordinary reply.
+async function postAsk(body, onPiece) {
+  try {
+    const r = await zoneFetch("/api/ask", { method: "POST", headers: { "X-Clark-Token": token(), "Content-Type": "application/json", ...(classicTheme() ? { "Accept": "application/x-ndjson" } : {}) }, body: JSON.stringify(body), cache: "no-store" });
+    return await readReply(r, onPiece);
+  } catch (e) {
+    return { status: 0, body: null };
+  }
+}
+
 const stillMotion = () => document.documentElement.dataset.motion === "reduce" || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 let nextId = 1;
@@ -95,6 +106,7 @@ export function AskPanel() {
   const open = panelOpen.value, state = panelState.value, model = panelModel.value, width = panelWidth.value;
   const list = turns.value, busy = pending.value;
   const classic = classicTheme();
+  const shownPartial = partialView(partial.value), partialShown = classic && busy && !!shownPartial;      // row 1419 slice 2: the whole lines that have arrived, drawn as the last turn
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [pick, setPick] = useState(0), [shut, setShut] = useState(false);   // #1292 S10: the slash menu's chosen row, and whether Esc has closed it
@@ -280,9 +292,10 @@ export function AskPanel() {
       const started = await post("/api/ask/start", {});
       if (started.status === 200 && started.body && started.body.ok === true && typeof started.body.run === "string" && epoch === chatEpoch.value && !stopped.current) { body.run = started.body.run; setRunId(started.body.run); }
     }
-    const r = await post("/api/ask", body);
+    const r = await postAsk(body, (piece) => { if (epoch === chatEpoch.value && !stopped.current) partial.value = (partial.value + piece).slice(0, MAX_PARTIAL); });
     pending.value = false;
     setRunId("");                                      // row 1419: the list is gone the moment the POST returns, whether it answered or failed
+    partial.value = "";                                // row 1419 slice 2: the final answer (or the failure) replaces the partial text
     setNote("");                                     // the Stopping line is over once the turn (answer or stopped line) is here
     if (epoch !== chatEpoch.value) return;           // row 1119: the page was left meanwhile; the answer belongs to a chat that is gone
     const b = r.body;
@@ -398,6 +411,7 @@ export function AskPanel() {
   async function stop() {
     stopped.current = true;
     setRunId("");                                      // row 1419: Stop ends the list at once
+    partial.value = "";                                // row 1419 slice 2: and the partial text
     setNote(W.STOPPING_LINE);
     await post("/api/ask/stop", {});
   }
@@ -548,7 +562,13 @@ export function AskPanel() {
             </>
           );
         })() : null}
-        {classic ? <p class="ask-streamnote" id="ask-streamnote">{W.NOT_STREAMED}</p> : null}
+        {partialShown ? (
+          <div class="ask-turn assistant ask-partial" data-role="assistant" data-partial>
+            <div class="ask-who">{W.REPLY}</div>
+            <FormattedAnswer text={shownPartial} sources={[]} open={openCite} />
+          </div>
+        ) : null}
+        {partialShown ? null : <>{classic ? <p class="ask-streamnote" id="ask-streamnote">{W.NOT_STREAMED}</p> : null}</>}
         </>
       ) : (state === "ready" || state === "off") && !text.trim() ? (
         <div class="ask-pills" id="ask-pills" role="group" aria-label={W.PILLS_LABEL}>
