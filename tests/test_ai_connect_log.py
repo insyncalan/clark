@@ -266,8 +266,8 @@ class CheckAgain(Base):
         self.assertEqual(len(said), 5, said)             # the log bridge shows a provider's name as a count of characters: the line is the provider and the result, nothing else
         self.assertEqual(len([x for x in said if x.endswith("checked, answered")]), 2)
         for line in said:
-            self.assertRegex(line, r"^<text, \d+ characters>( checked, (answered|<text, \d+ characters>))?$")
-        self.assertEqual(said[-1], "<text, 6 characters> checked, <text, 7 characters>", "the result is the code 'expired' (7 characters), never the sentence")
+            self.assertRegex(line, r"^<text, \d+ characters>( checked, (answered|expired|signed_out|api_key|slow|not_installed|not_ready|dangling_link|not_native|flags_missing|other))?$")
+        self.assertEqual(said[-1], "<text, 6 characters> checked, expired", "the result is the fixed code 'expired', never the sentence")
         everything = "\n".join(self.cap.lines()) + (self.data / settings.FILE).read_text(encoding="utf-8")
         for never in ("ZEBRA", "hunter2", "Bearer", "abcdef0123", "/Users", "secret.json", ac.TEST_QUESTION, "Reply with", "password", "sk-", "token"):
             self.assertNotIn(never, everything)
