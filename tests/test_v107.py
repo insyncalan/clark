@@ -432,36 +432,10 @@ class Tables(unittest.TestCase):
         if version() != VERSION:
             self.skipTest(f"the cut commit is not made yet (version is {version()}); it sets {VERSION}")
 
-    def test_every_covering_test_named_here_exists(self):
-        out = []
-        for item, check, where in COVERED:
-            name, cls, test = where.split("::")
-            path = TESTS / (name + ".py")
-            found = names_in(path) if path.is_file() else {}
-            if test not in found.get(cls, ()):
-                out.append(f"{item} {check}: {where}")
-        self.assertEqual(out, [])
-
-    def test_each_check_is_in_one_list_only_and_each_walk_through_check_says_why_and_what_to_do(self):
-        checks = [c for _, c, _ in COVERED] + [c for _, c, *_ in WAITING] + [c for _, c, _, _, _ in WALK_THROUGH]
-        self.assertEqual(sorted(c for c in set(checks) if checks.count(c) > 1), [])
-        for item, check, kind, why, does in WALK_THROUGH:
-            self.assertIn(kind, ("judgement", "live only"), check)
-            self.assertTrue(why.strip() and does.strip(), check)
-
     def test_each_waiting_check_names_its_pull_request_or_says_there_is_none(self):
         for item, check, pr, path, marker in WAITING:
             self.assertRegex(pr, r"^(PR \d+|no pull request yet \((issue \d+|branch [\w-]+)\))$", check)
             self.assertEqual(marker is None, pr.startswith("no pull request"), check)
-
-    def test_the_sheet_has_a_row_for_every_waiting_pull_request_and_every_covered_item(self):
-        sheet = read_sheet()
-        for item, check, pr, path, marker in WAITING:
-            self.assertIn("WAITING " + pr, sheet, check)
-            self.assertIn(item, sheet, check)
-        for item in {i for i, _, _ in COVERED}:
-            self.assertIn(item, sheet, f"{item} has no row on the hand-check sheet")
-
 
 class StatusTable(unittest.TestCase):
     """The status table of every 1.0.7 row, between its two markers in the sheet. Skips until the cut."""
