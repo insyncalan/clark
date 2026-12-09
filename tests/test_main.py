@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -119,12 +120,13 @@ class Process:
             self.proc.send_signal(signal.SIGUSR1)
         except OSError:
             return ""
-        last, quiet = -1, 0
-        for _ in range(60):                       # up to 3 s: stop when the stderr reader has seen nothing new for 0.3 s
+        start, last, quiet = len(self.errors), -1, 0
+        for _ in range(60):                       # up to 3 s: wait for the dump itself (a line 'Thread ...' or 'Current thread ...'), then stop when nothing new came for 0.3 s
             time.sleep(0.05)
+            dumped = any(x.startswith(STACK_HEADS) for x in self.errors[start:])
             quiet = quiet + 1 if len(self.errors) == last else 0
             last = len(self.errors)
-            if quiet >= 6 and last:
+            if dumped and quiet >= 6:
                 break
         return f"\nthread stacks of the child:\n{chr(10).join(self.errors)}\nits output so far: {self.seen}"
 
@@ -194,8 +196,32 @@ IGNORES_CTRL_C = ("import faulthandler, signal, time; faulthandler.register(sign
                   "print('ready', flush=True); napping_here()")
 
 
+STACK_HEADS = ("Thread ", "Current thread", "Stack (")      # the first line of each stack faulthandler prints
+
+
 class WhenItDoesNotStop(unittest.TestCase):
     """Row 1612: the stop test must say where the child hangs, not only that it did."""
+
+    def test_the_dump_is_waited_for_when_the_child_had_already_written_a_line(self):
+        """A child that already wrote a stderr line and answers the signal after 0.8 s: the stack is still in the message (the loop used to stop 0.3 s after the last line)"""
+        dump = ["Current thread 0x0001 (most recent call first):", '  File "x.py", line 1 in napping_here']
+
+        class Child:
+            def poll(self):
+                return None
+
+            def send_signal(self, sig):
+                threading.Timer(0.8, lambda: errors.extend(dump)).start()
+        errors = ["a line written before the hang"]
+        fake = types.SimpleNamespace(proc=Child(), errors=errors, seen=["ready"])
+        text = Process.thread_stacks(fake)
+        self.assertIn("napping_here", text)
+        self.assertIn("a line written before the hang", text)
+        # a child that never answers: the wait ends after 3 s, with what it had
+        quiet = types.SimpleNamespace(proc=types.SimpleNamespace(poll=lambda: None, send_signal=lambda sig: None), errors=["only this"], seen=[])
+        started = time.monotonic()
+        self.assertIn("only this", Process.thread_stacks(quiet))
+        self.assertGreaterEqual(time.monotonic() - started, 2.9)
 
     def test_the_message_has_the_childs_thread_stack_and_the_child_is_killed_after(self):
         p = Process(code=IGNORES_CTRL_C, wait=2)
@@ -206,7 +232,8 @@ class WhenItDoesNotStop(unittest.TestCase):
             p.stop()
         message = str(caught.exception)
         self.assertTrue(message.startswith("it did not stop after "), message)
-        self.assertRegex(message, r"^it did not stop after 2\.\d s")
+        self.assertRegex(message, r"^it did not stop after \d+\.\d s")
+        self.assertGreaterEqual(float(message.split()[5]), 2.0)
         self.assertIn("File", message)
         self.assertIn("napping_here", message)
         self.assertIn("its output so far: ['ready']", message)
@@ -722,7 +749,6 @@ class InProcess(TempFolder):
         """The server answers from several threads and a SQLite connection belongs to the thread that made it, so the list must
         not come from the launcher's own store: it opens a short-lived one per call, here from another thread, and it leaves
         archived projects out and orders by code."""
-        import threading
         from clark.store import open_store
         folder = self.tmp / "data"
         folder.mkdir()
