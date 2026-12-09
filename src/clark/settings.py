@@ -93,7 +93,7 @@ def set_backups_kept(data_dir, number):
 PROFILE_NAME = "profile_name"
 PROFILE_EMAIL = "profile_email"
 PROFILE_ALIAS = "profile_alias"
-NAME_MAX, EMAIL_MAX, ALIAS_MAX = 60, 254, 60
+NAME_MAX, EMAIL_MAX, ALIAS_MAX = 60, 254, 100
 NAME_TOO_LONG = f"Your name is too long. Use {NAME_MAX} characters or fewer. Nothing was saved."
 NAME_BAD = "Your name has a character that can't be kept. Remove it and try again. Nothing was saved."
 ALIAS_TOO_LONG = f"Your Alias is too long. Use {ALIAS_MAX} characters or fewer. Nothing was saved."

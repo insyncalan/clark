@@ -44,6 +44,31 @@ SAFE_LINE = re.compile(r"^\s*(?:-\s+)?(?:if|name|run-name|group|[A-Z][A-Z0-9_]*)
 USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 # Row Argos: ONE workflow may read ONE named secret, in one step's env, and nothing else (no other secret, no write, no id-token).
 ALLOWED_SECRET = {".github/workflows/screenshots.yml": "ARGOS_TOKEN"}
+# Row 1709 D6b (owner ruling 27-11 ~22:50): ONE job of ONE workflow may hold `contents: write` and nothing else that writes: the nightly's shard-times job,
+# which pushes one new branch. Accepted shape (row 1932): an unquoted job name, the first line of the job a plain key, and exactly the two lines `    permissions:` / `      contents: write`
+# with nothing else in the permissions block, blank lines included, directly inside that job's block.
+ALLOWED_WRITE = {".github/workflows/tests.yml": "shard-times"}
+
+
+def without_job_write(code, job):
+    """code with the job's one `permissions:` / `contents: write` pair removed when that pair is exactly the job's permissions block
+    (nothing else in the permissions block, blank lines included) and the only one in the file; otherwise code unchanged, so any `write` is still found and refused.
+    Accepted shape (row 1932): an unquoted job name, the first line of the job a plain key (no anchor, alias or merge key), and one such job in the file;
+    a quoted name is the same key to YAML but stays refused (Q1), and a quoted twin of the job counts as a second job."""
+    lines = code.splitlines()
+    named = [i for i, ln in enumerate(lines) if re.fullmatch(r"  (['\"]?)%s\1:\s*" % re.escape(job), ln)]      # plain or quoted: both count
+    start = [i for i in named if lines[i] == "  %s:" % job]                                                      # only the plain one may get the exception
+    if len(named) != 1 or len(start) != 1:
+        return code
+    end = next((i for i in range(start[0] + 1, len(lines)) if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) <= 2), len(lines))
+    first = next((ln for ln in lines[start[0] + 1:end] if ln.strip()), "")
+    if not re.fullmatch(r"    [A-Za-z_][\w-]*:(\s.*)?", first):
+        return code                                    # first line of the job is not a plain key: it could be an anchor or a merge key that copies the write
+    for i in range(start[0] + 1, end - 1):
+        after = next((ln for ln in lines[i + 2:end] if ln.strip()), "")        # a blank line does not end the block: look at the next non-empty line
+        if lines[i] == "    permissions:" and lines[i + 1] == "      contents: write" and len(after) - len(after.lstrip()) <= 4:
+            return "\n".join(lines[:i] + lines[i + 2:])
+    return code
 
 
 def secret_in_step_env(code, name):
@@ -429,7 +454,8 @@ class Scan:
             tag = e.index
             if re.search(r"pull_request_target|workflow_run", code):
                 bad.append("file #%d: uses a trigger that runs with this repository's token on outside code" % tag)
-            if re.search(r"secrets:\s|\bwrite\b|write-all|id-token", code):
+            scanned = without_job_write(code, ALLOWED_WRITE[e.path]) if e.path in ALLOWED_WRITE else code
+            if re.search(r"secrets:\s|\bwrite\b|write-all|id-token", scanned):
                 bad.append("file #%d: uses a secret or write access" % tag)
             named = re.findall(r"secrets\.(\w+)", code)
             allowed = ALLOWED_SECRET.get(e.path)

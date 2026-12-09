@@ -20,7 +20,7 @@ import { signal } from "@preact/signals";
 import { getArchived } from "../api.js";
 import { RecordMore } from "./RecordMore.jsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { data, mode, project, rows } from "../stores/report.js";
+import { data, mode, project, rows, openUseCase } from "../stores/report.js";
 import { inertBehind } from "./modalLayers.js";
 import { change, say } from "../stores/changes.js";
 import { Menu } from "../components/Menu.jsx";
@@ -97,7 +97,7 @@ function Modal({ onClose, opener, children }) {
 }
 
 // "Add a use case": the prototype's box and words. The ID is the reference the project writes ("3.1"); clark gives the id itself.
-function AddBox({ onClose, opener }) {
+function AddBox({ onClose, opener, live }) {
   const first = useRef(null), [busy, setBusy] = useState(false);
   // Focus goes to the ID field in the same step that draws the box. useEffect runs after the paint, so a person (or a test) who had
   // already clicked into Use case could have the late focus pull them back to ID mid-typing: the name then landed in ID, Use case
@@ -119,6 +119,7 @@ function AddBox({ onClose, opener }) {
     if (!reply) return;                                             // the toast says why; the box stays, nothing was added
     added.value = reply.ref;
     onClose(true);
+    if (live) openUseCase(reply.ref);                               // row 1203 AP12: from the Use cases page the new use case's own page opens at once
     say("done", `Use case ${ref} added, hidden from the client until its eye is turned on. Archive it from the Use cases page if it is not wanted.`);   // #455: a new use case starts with its eye off
   };
   return (
@@ -397,7 +398,7 @@ export function Boxes() {
   if (!b || (mode.value !== "edit" && !b.live)) return null;       // row 830: a box opened from the Use cases page needs no Edit mode
   if (b.kind === "link") return <LinkBox key={`link-${b.uc}`} uc={b.uc} opener={b.opener} onClose={closeBox} />;
   if (b.kind === "configure") return <ConfigureBox key="configure" id={b.uc} opener={b.opener} onClose={closeBox} />;
-  return b.kind === "add" ? <AddBox key="add" opener={b.opener} onClose={closeBox} /> : <Pick key="pick" opener={b.opener} onClose={closeBox} />;
+  return b.kind === "add" ? <AddBox key="add" opener={b.opener} live={b.live} onClose={closeBox} /> : <Pick key="pick" opener={b.opener} onClose={closeBox} />;
 }
 
 /** The Edit parts as one object, `tools.ucEdit`. */

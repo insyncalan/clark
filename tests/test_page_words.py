@@ -245,7 +245,7 @@ class Words(unittest.TestCase):
                      "Advanced", "These are for setting up Claude, and for when something goes wrong. Most people never need them.", "Claude and AI", "Logs and diagnostics", "Version and updates"])
             pages = [
                 ('profile', 'Profile', [
-                    "Essentials", "Your name", "Appearance", "System", "Light", "Dark", "Spacing", "Compact", "Comfortable", "Motion", "Single-key slash commands", "Backups", "Publishing folder",      # row 1115 S3: the first card
+                    "Essentials", "Your name", "Alias", "Appearance", "System", "Light", "Dark", "Spacing", "Compact", "Comfortable", "Motion", "Single-key slash commands", "Backups", "Publishing folder",      # row 1115 S3: the first card
                     "No local folder yet.", "Choose folder", "ask clark",
                     "Connections, model, folders, instructions and slash commands for every project", "Open All projects",      # row 1294: the one row that opens the All projects tab (the asking switch is not on this page any more)
                     "Profile",      # row 950: the first card, with the About you boxes that were in Personal
