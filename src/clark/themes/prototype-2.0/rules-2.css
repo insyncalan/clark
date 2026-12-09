@@ -697,3 +697,5 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 [id="add-page-box"] .ap-chips i { font-style: normal; font-size: var(--size-caption); background: var(--grey-100); border-radius: 999px; padding: 1px 9px; }
 [id="add-page-box"] .ap-preview { background: var(--grey-50); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
 [id="add-page-box"] .ap-part { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--grey-500); border-radius: var(--radius); background: var(--surface); }
+/* Row 1705: the Dashboard Milestones Today pill text is --white (4.5:1 on the navy fill in light and dark); shell.css (shared with Cards, frozen) keeps its own rule. rules.css and rules-1b.css are at the 128 KiB limit, so the rule lives here. */
+.msv[data-place^="sec-"] .mv-today b { color: var(--white); }

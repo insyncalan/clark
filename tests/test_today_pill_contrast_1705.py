@@ -1,4 +1,4 @@
-"""Row 1705 (follow-up to row 1266, ruling comment 7140478051): the Today pill on the Dashboard Milestones section keeps the 4.5:1 text floor (rules.css of the Classic Theme; shell.css and Cards stay as main).
+"""Row 1705 (follow-up to row 1266, ruling comment 7140478051): the Today pill on the Dashboard Milestones section keeps the 4.5:1 text floor (rules-2.css of the Classic Theme; rules.css and rules-1b.css sit at the 128 KiB limit; shell.css and Cards stay as main).
 
 Run: python3 dev/run_tests.py test_today_pill_contrast_1705
 Measured in headless Chrome over the demo data (fictional), Dashboard, Classic, light and dark, 1400 and 900. The pill's text colour is
@@ -56,7 +56,7 @@ class TodayPill(unittest.TestCase):
 
     def test_the_rule_colours_the_pill_text_with_white_and_white_is_a_token_in_both_themes(self):
         root = Path(__file__).resolve().parent.parent / "src" / "clark"
-        rule = [ln for ln in (root / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8").splitlines() if ".mv-today b {" in ln and 'data-place^="sec-"' in ln]
+        rule = [ln for ln in (root / "themes" / "prototype-2.0" / "rules-2.css").read_text(encoding="utf-8").splitlines() if ".mv-today b {" in ln and 'data-place^="sec-"' in ln]
         self.assertEqual(len(rule), 1)
         self.assertIn("color: var(--white)", rule[0])
         self.assertNotIn("color: var(--white)", [ln for ln in (root / "page" / "shell.css").read_text(encoding="utf-8").splitlines() if ".mv-today b {" in ln and 'data-place^="sec-"' in ln][0], "Cards (shell.css) is frozen")
