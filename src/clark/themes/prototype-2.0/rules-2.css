@@ -548,6 +548,16 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) table.ucl-table thead th.c-eye .cols-btn { margin-right: -6px; }   /* the Columns icon stays at the right end of the header row with the 16px head padding */
 
 .set-used-by { display: block; margin-top: var(--space-1); color: var(--text-muted); font-size: var(--size-small); }
+/* Row 2289 (the loading strip for later starts, Classic only; the accepted mock-up view 2 of mockups/1626-ask-clark-ready-check,): directly under the 56px top bar, full width, about 34px tall (7px 20px, 13px text), the blue tint with a 1px bottom border; the bold line, the step, a 120x4px bar and Skip. The page behind it is not covered. The tint is the sheet's blue tint (the mock-up's own value is not checked). */
+.ready-strip { box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 34px; padding: 7px 20px; font-size: 13px; line-height: 20px; color: var(--ready-ink); background: var(--tone-blue-tint); border-bottom: 1px solid var(--ready-edge); }
+.ready-strip-title { flex: none; color: var(--ready-title); font-weight: 700; }
+.ready-strip-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ready-muted); }
+.ready-strip-bar { flex: none; position: relative; width: 120px; height: 4px; overflow: hidden; border-radius: 2px; background: var(--ready-edge); }
+.ready-strip-bar i { position: absolute; inset: 0; background: var(--ready-run); }
+.ready-strip-skip { flex: none; padding: 0; border: 0; background: none; font: inherit; color: var(--ready-run); text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) .ready-strip-bar i { right: auto; width: 40%; animation: ready-strip-move 1.2s ease-in-out infinite; } }
+@keyframes ready-strip-move { from { left: -40%; } to { left: 100%; } }
+@media (max-width: 899px) { .ready-strip { gap: 10px; padding: 7px 12px; } .ready-strip-bar { width: 60px; } }
 /* Row 1591 (Classic only; Cards keeps its own rule): in Edit the section title box fills the heading row (it was as wide as its text, about 65px), stays on one line, never breaks inside a word, and ends with an ellipsis until it is focused; focused, it scrolls so the whole text is reachable. */
 .sec-t:has(> .sec-title) { width: 100%; }   /* stays inline-block (rules.css .sec-t), so the section head's line box and height are the ones main has; a shrink-to-fit box would give the title's 100% only its own text width */
 .sec-t > .sec-title { vertical-align: top; box-sizing: border-box; width: 100%; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
@@ -697,14 +707,3 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 [id="add-page-box"] .ap-chips i { font-style: normal; font-size: var(--size-caption); background: var(--grey-100); border-radius: 999px; padding: 1px 9px; }
 [id="add-page-box"] .ap-preview { background: var(--grey-50); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
 [id="add-page-box"] .ap-part { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--grey-500); border-radius: var(--radius); background: var(--surface); }
-
-/* Row 2289 (the loading strip for later starts, Classic only; the accepted mock-up view 2 of mockups/1626-ask-clark-ready-check,): directly under the 56px top bar, full width, about 34px tall (7px 20px, 13px text), the blue tint with a 1px bottom border; the bold line, the step, a 120x4px bar and Skip. The page behind it is not covered. The tint is the sheet's blue tint (the mock-up's own value is not checked). */
-.ready-strip { box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 34px; padding: 7px 20px; font-size: 13px; line-height: 20px; color: var(--ready-ink); background: var(--tone-blue-tint); border-bottom: 1px solid var(--ready-edge); }
-.ready-strip-title { flex: none; color: var(--ready-title); font-weight: 700; }
-.ready-strip-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ready-muted); }
-.ready-strip-bar { flex: none; position: relative; width: 120px; height: 4px; overflow: hidden; border-radius: 2px; background: var(--ready-edge); }
-.ready-strip-bar i { position: absolute; inset: 0; background: var(--ready-run); }
-.ready-strip-skip { flex: none; padding: 0; border: 0; background: none; font: inherit; color: var(--ready-run); text-decoration: underline; cursor: pointer; }
-@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) .ready-strip-bar i { right: auto; width: 40%; animation: ready-strip-move 1.2s ease-in-out infinite; } }
-@keyframes ready-strip-move { from { left: -40%; } to { left: 100%; } }
-@media (max-width: 899px) { .ready-strip { gap: 10px; padding: 7px 12px; } .ready-strip-bar { width: 60px; } }
