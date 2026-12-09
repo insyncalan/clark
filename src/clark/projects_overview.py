@@ -18,7 +18,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from clark import ask_folders, backup, timefmt
+from clark import ask_folders, backup, defaults_rule, timefmt
 from clark.store import Invalid, open_store, review_days_for
 
 BRAND_DEFAULT = "generic"       # projects.brand's default (schema.sql)
@@ -69,11 +69,12 @@ def effective_folders(own, shared):
     return min(len(out), ask_folders.MAX_FOLDERS)
 
 
-def overview_rows(projects, folder_counts, shared, asking, default_days, backup_days):
+def overview_rows(projects, folder_counts, shared, asking, default_days, backup_days, default_brand=BRAND_DEFAULT):
     """The overview's rows, one for each project row in `projects` (dicts from the store), in the order given, at most LIMIT.
     A row that is not a dict, or whose code is not a project code, is left out. `folder_counts` maps a code to the paths of the folders that project
     has of its own, `shared` is the paths of the folders all projects share, `asking` is this computer's switch, `default_days` the Review days default,
-    `backup_days` the whole days since the newest backup (None: none)."""
+    `backup_days` the whole days since the newest backup (None: none), `default_brand` the Brand default. A value equal to its default follows it
+    and is no override (defaults_rule)."""
     out = []
     for p in projects:
         if len(out) >= LIMIT:
@@ -84,9 +85,9 @@ def overview_rows(projects, folder_counts, shared, asking, default_days, backup_
         brand = brand if isinstance(brand, str) and brand else BRAND_DEFAULT
         days = review_days_for(p)
         row = {"code": p["code"], "name": name if isinstance(name, str) and name.strip() else p["code"], "asking": asking is True,
-               "brand": brand, "brand_override": brand != BRAND_DEFAULT,
+               "brand": brand, "brand_override": not defaults_rule.follows(brand, default_brand),
                "folders": effective_folders(folder_counts.get(p["code"], []), shared),
-               "review_days": days, "review_override": days != default_days,
+               "review_days": days, "review_override": not defaults_rule.follows(days, default_days),
                "client_folder": client.strip() if isinstance(client, str) else "", "last_backup_days": backup_days}
         row["attention"] = attention_for(row)
         out.append(row)
@@ -128,12 +129,12 @@ class ProjectsOverview:
                 for r in store.read("source_folders"):
                     counts.setdefault(r["project"], []).append(r["path"])
                 asking = store.ask_enabled()
-                row = store.con.execute("SELECT review_days FROM install_defaults WHERE id = 1").fetchone()
-                default_days = row[0] if row else review_days_for(None)         # a deleted defaults row reads as the default
+                default_days = store.default_review_days()                      # a deleted defaults row reads as the default
+                default_brand = store.default_brand()
             finally:
                 store.close()
         now = self.now()
         rows = overview_rows(sorted(projects, key=lambda p: p["code"]), counts, ask_folders.shared_folders(self.db_path.parent), asking,
-                             default_days, self.newest_backup_days(now))
+                             default_days, self.newest_backup_days(now), default_brand)
         return 200, {"ok": True, "projects": rows, "attention_count": sum(1 for r in rows if r["attention"]),
-                     "default_brand": BRAND_DEFAULT, "default_review_days": default_days}
+                     "default_brand": default_brand, "default_review_days": default_days}

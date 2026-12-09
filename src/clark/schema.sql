@@ -458,7 +458,8 @@ CREATE TABLE IF NOT EXISTS install_defaults (
   gantt_editor  INTEGER NOT NULL DEFAULT 0 CHECK (gantt_editor IN (0,1)),
   gantt_client  INTEGER NOT NULL DEFAULT 0 CHECK (gantt_client IN (0,1)),
   gantt_name    TEXT NOT NULL DEFAULT 'Gantt',
-  updated_at    TEXT
+  updated_at    TEXT,
+  brand         TEXT NOT NULL DEFAULT 'generic' CHECK (length(brand) BETWEEN 1 AND 60)   -- row 1735: the brand a new project starts with; last, as the version 40 step's ADD COLUMN puts it
 );
 
 INSERT OR IGNORE INTO install_defaults (id) VALUES (1);

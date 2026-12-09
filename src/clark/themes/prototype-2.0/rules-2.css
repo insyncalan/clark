@@ -681,6 +681,8 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 .set-win .set-cards .set-row-ctl input.defaults-days { width: 4.375rem; flex: none; }
 /* Row 2293 (Classic only): .slash-test input (rules-1b.css) gives every input in the Test it panel width 100%, which pushed the picker checkboxes onto their own line; the picker checkbox keeps its natural size, beside its label. */
 .slash-live-pick .slash-live-item input[type="checkbox"] { width: auto; vertical-align: middle; }
+/* Row 1735 AP7 (the Defaults page, Classic only; Cards untouched): the amber override tag, the Classic amber text token on the amber tint ground (dark: #352A10), shown only while "Show overrides in the Projects overview" is on. */
+.set-win .set-cards .set-used-by.set-amber-tag { display: inline-block; padding: 1px var(--space-2); border-radius: var(--radius-sm); background: var(--tone-amber-tint); color: var(--status-amber-text); }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
 .fline-tail .vicons .seg.lsw button[aria-pressed="true"]:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
 @media (max-width: 900px) { .vtabs { flex-wrap: wrap; overflow-x: visible; } }

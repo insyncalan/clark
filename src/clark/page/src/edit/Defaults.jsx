@@ -38,7 +38,7 @@ export function Defaults() {
   const [backups, setBackups] = useState(null);
   const [typed, setTyped] = useState(null);
   const [said, setSaid] = useState("");
-  const [overrides, setOverrides] = useState(true);       // AP17: the page draws the switch, on by default; nothing stores it yet
+  const [overrides, setOverrides] = useState(true);       // AP17: the page draws the switch, on by default; AP7: it shows or hides the amber override tag; nothing stores it yet
   useEffect(() => {
     let live = true;
     get("/api/projects-overview").then((b) => { if (live) setOverview(b); });
@@ -46,7 +46,12 @@ export function Defaults() {
     return () => { live = false; };
   }, []);
   const rows = rowsOf(overview, data.value && data.value.project);
-  const line = (key) => (rows ? <span class="set-used-by" data-used-by={key}>{usedBy(rows.length, rows.filter((r) => r[key + "_override"]).length)}</span> : null);
+  const line = (key) => {
+    if (!rows) return null;
+    const k = rows.filter((r) => r[key + "_override"]).length;
+    const tag = overrides && k > 0;                  // AP7: the amber override tag marks the value that projects override, only while "Show overrides in the Projects overview" is on
+    return <span class={tag ? "set-used-by set-amber-tag" : "set-used-by"} data-used-by={key} data-override-tag={tag ? "" : undefined}>{usedBy(rows.length, k)}</span>;
+  };
   const days = overview && Number.isInteger(overview.default_review_days) ? overview.default_review_days : defaultOf("review-days");
   const brand = overview && overview.default_brand ? brandWords(overview.default_brand) : brandWords("generic");
   const shown = typed === null ? String(days) : typed;
