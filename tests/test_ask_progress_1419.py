@@ -70,7 +70,7 @@ class Progress(Base):
 
     def test_get_ask_progress_answers_the_stages_so_far_while_the_question_is_out(self):
         run = self.start()[1]["run"]
-        self.assertEqual(self.s.api("GET", "/api/ask/progress?run=" + run), (200, {"ok": True, "run": run, "done": []}))
+        self.assertEqual(self.s.api("GET", "/api/ask/progress?run=" + run), (200, {"ok": True, "run": run, "done": [], "steps": []}))
         watcher = Watching(self.s.api, reply=self.reply)
         watcher.run = run
         self.service.provider = watcher

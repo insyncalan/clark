@@ -3,6 +3,7 @@
     python3 dev/tools/core_select.py --write     # rewrite tests/core_manifest.txt (needs the git history, takes minutes)
     python3 dev/tools/core_select.py --table     # print the per-area table (markdown) for the pull request
     python3 dev/tools/core_select.py --check     # exit 1 if the manifest is not what --write would give (slow: reads history)
+    add --everyday to any of the three for the everyday set (tests/everyday_set.txt, under 2,500 ids; see select_everyday)
 
 Around each feature area (the first word after test_ in the file name) keep: the basic path (a few tests of the feature's own
 files), the edge cases next to it, the break cases (hostile, refuse, malformed), and the test that pins each defect fix (a test
@@ -31,6 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CAP = 10000
 PER_AREA = 3
+EVERYDAY_CAP = 2499     # the owner, 06-12: the everyday set is under 2,500 ids
 TIERS = ("pin", "fix", "break", "edge", "basic")
 
 FIX_SUBJECT = re.compile(r"fix|defect|bug|regress|hotfix|repair|crash|no longer", re.I)
@@ -359,6 +361,37 @@ def select(tests, fixes, cap=CAP, per_area=PER_AREA, pins=()):
     return [Row(tier[t.id], t.id, ref.get(t.id, "-")) for t in tests if t.id in tier]
 
 
+def select_everyday(rows, cap=EVERYDAY_CAP):
+    """The everyday rows out of the core rows (G17 T6, signed by the owner 06-12): every pin test; ONE test per fix commit
+    (the first of that commit in file order); ONE basic test per test file (its first); then break tests to the cap, taken round the areas
+    one at a time so no area crowds the rest; edge is dropped. In THIS set fix and basic are not never-cut; the manifest is unchanged.
+    Raises TooMany when the pins and the picks alone pass the cap."""
+    area = lambda r: area_of(r.id.split(".")[0])  # noqa: E731
+    keep, seen_commit, seen_file = {}, set(), set()
+    for r in rows:
+        if r.tier == "pin":
+            keep[r.id] = r
+        elif r.tier == "fix" and r.ref not in seen_commit:
+            seen_commit.add(r.ref)
+            keep[r.id] = r
+        elif r.tier == "basic" and r.id.split(".")[0] not in seen_file:
+            seen_file.add(r.id.split(".")[0])
+            keep[r.id] = r
+    if len(keep) > cap:
+        raise TooMany(f"{len(keep)} everyday ids (pin, one per fix commit, one per file) pass the cap of {cap}")
+    byarea = collections.defaultdict(list)
+    for r in rows:
+        if r.tier == "break" and r.id not in keep:
+            byarea[area(r)].append(r)
+    queues = [byarea[a] for a in sorted(byarea)]
+    while len(keep) < cap and any(queues):
+        for q in queues:
+            if q and len(keep) < cap:
+                r = q.pop(0)
+                keep[r.id] = r
+    return [r for r in rows if r.id in keep]
+
+
 def area_table(tests, rows):
     """Markdown: per area the kept basic, edge, break and fix tests ("none" where an area has none) and its test total."""
     kept = {r.id: r.tier for r in rows}
@@ -435,6 +468,13 @@ def render(rows, cap=CAP):
     return "\n".join(head + [f"{r.tier}\t{r.id}\t{r.ref}" for r in rows]) + "\n"
 
 
+def render_everyday(rows, cap=EVERYDAY_CAP):
+    head = [f"# Everyday test set: {len(rows)} test ids, at most {cap}. Built by dev/tools/core_select.py --everyday --write; do not edit by hand.",
+            "# pin: all of them; fix: one per fix commit; basic: one per test file; break: round the areas up to the cap; edge: none.",
+            "# One line: tier TAB test id TAB ref. Run it with: python3 dev/run_tests.py --everyday. Nothing is deleted: the manifest, the nightly and the release cut are unchanged."]
+    return "\n".join(head + [f"{r.tier}\t{r.id}\t{r.ref}" for r in rows]) + "\n"
+
+
 def build(tests_dir=ROOT / "tests"):
     tests = all_tests(tests_dir)
     rows = select(tests, fix_refs(tests_dir, tests), pins=pin_files(tests_dir))
@@ -447,16 +487,21 @@ def main(argv=None):
     g.add_argument("--write", action="store_true")
     g.add_argument("--table", action="store_true")
     g.add_argument("--check", action="store_true")
+    ap.add_argument("--everyday", action="store_true", help="the everyday set (tests/everyday_set.txt) instead of the core manifest")
     a = ap.parse_args(argv)
     tests, rows = build()
-    manifest = ROOT / "tests" / "core_manifest.txt"
+    if a.everyday:
+        rows = select_everyday(rows)
+        manifest, text, cap = ROOT / "tests" / "everyday_set.txt", render_everyday(rows), EVERYDAY_CAP
+    else:
+        manifest, text, cap = ROOT / "tests" / "core_manifest.txt", render(rows), CAP
     if a.write:
-        manifest.write_text(render(rows), encoding="utf-8")
-        print(f"wrote {manifest.relative_to(ROOT)}: {len(rows)} ids, cap {CAP}")
+        manifest.write_text(text, encoding="utf-8")
+        print(f"wrote {manifest.relative_to(ROOT)}: {len(rows)} ids, cap {cap}")
     elif a.table:
         print(area_table(tests, rows))
-    elif manifest.read_text(encoding="utf-8") != render(rows):
-        print("tests/core_manifest.txt is not what --write gives")
+    elif manifest.read_text(encoding="utf-8") != text:
+        print(f"tests/{manifest.name} is not what --write gives")
         return 1
     return 0
 

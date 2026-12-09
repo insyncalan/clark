@@ -19,6 +19,18 @@ def code():
     return "\n".join(l for l in text().splitlines() if not l.lstrip().startswith("#"))
 
 
+def upload_path():
+    """The value of `path:` in the step `Upload the zip and the digest`."""
+    m = re.search(r"- name: Upload the zip and the digest\n(?:\s+.*\n)*?\s+path: (.+)\n", code() + "\n")
+    assert m, "the upload step has no path"
+    return m.group(1).strip()
+
+
+def relative_segments(path):
+    """The '.' and '..' segments of a path value, each as <.> or <..> (an expression such as ${{ runner.temp }} is one segment, never split)."""
+    return ["<%s>" % seg for seg in path.split("/") if seg in (".", "..")]
+
+
 class ReleaseBuild(unittest.TestCase):
     def test_a_pushed_version_tag_is_the_only_trigger(self):
         c = code()
@@ -45,6 +57,28 @@ class ReleaseBuild(unittest.TestCase):
         self.assertRegex(c, r"actions/upload-artifact@[0-9a-f]{40}")
         self.assertIn("name: release-${{ github.ref_name }}", c)
         self.assertIn("if-no-files-found: error", c)                      # no zip = a red job = "not run", never an empty artifact
+
+    def test_the_upload_path_has_no_relative_segment(self):
+        """Row 1909: upload-artifact refuses a path with '.' or '..' ("Relative pathing '.' and '..' is not allowed", runs 46608795804 and 46422696124)."""
+        self.assertEqual(relative_segments(upload_path()), [])
+        self.assertEqual(relative_segments("${{ github.workspace }}/../zips/clark-*"), ["<..>"])      # the old value is caught
+        self.assertEqual(relative_segments("./zips/clark-*"), ["<.>"])
+        self.assertEqual(relative_segments("a/b/../c/./d"), ["<..>", "<.>"])
+        self.assertEqual(relative_segments("${{ runner.temp }}/zips/clark-*"), [])
+        self.assertEqual(relative_segments("zips/clark-1.5.0-mac.zip"), [])      # dots inside a name are fine
+
+    def test_the_build_the_digest_and_the_upload_name_the_same_folder(self):
+        """Row 1909: one folder for --out, the shasum line and the cat line (both steps set ZIPS to the same value) and the upload path."""
+        zips = re.findall(r"(?m)^\s+ZIPS: (.+)$", code())
+        self.assertEqual(len(zips), 2)      # the build step and the digest step
+        self.assertEqual(len(set(zips)), 1)
+        folder = zips[0].strip()
+        self.assertEqual(upload_path(), folder + "/clark-*")
+        c = code()
+        self.assertIn('--out "$ZIPS"', c)
+        self.assertEqual(len(re.findall(r'"\$ZIPS/clark-\$\{VERSION\}-mac\.zip"', c)), 1)      # the shasum input
+        self.assertEqual(len(re.findall(r'"\$ZIPS/clark-\$\{VERSION\}-mac\.zip\.sha256"', c)), 2)      # the shasum output and the cat
+        self.assertNotIn("../zips", c)
 
     def test_the_job_has_a_timeout_so_a_stuck_mac_runner_is_not_run_not_hung(self):
         self.assertRegex(code(), r"timeout-minutes: \d+")
