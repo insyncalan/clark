@@ -1,4 +1,4 @@
-"""Row 1705 (follow-up to row 1266, ruling comment 7140478051): the Today pill on the Dashboard Milestones section keeps the 4.5:1 text floor (shell.css, the Classic look).
+"""Row 1705 (follow-up to row 1266, ruling comment 7140478051): the Today pill on the Dashboard Milestones section keeps the 4.5:1 text floor (rules.css of the Classic Theme; shell.css and Cards stay as main).
 
 Run: python3 dev/run_tests.py test_today_pill_contrast_1705
 Measured in headless Chrome over the demo data (fictional), Dashboard, Classic, light and dark, 1400 and 900. The pill's text colour is
@@ -12,7 +12,8 @@ from unittest import mock
 from _demo import USER, DemoStore
 
 from clark import page, server as sv
-from test_ms_tracker_1230 import EMPTY_BRANDING, Tracker
+from clark import theme as themes
+import test_ms_tracker_1230 as ms_tracker
 from test_server import Running, chrome, wait
 
 FLOOR = 4.5
@@ -34,13 +35,13 @@ class TodayPill(unittest.TestCase):
         with self.store.step("dashboard", USER) as st:
             st.create("milestones", {"project": "ABC", "name": "Training done", "baseline_date": "2030-04-01", "source": "demo"})
             st.create("milestones", {"project": "ABC", "name": "Handover", "baseline_date": "2020-05-01", "source": "demo"})
-        self.s = Running(data_for=self.store.data_for, page_html=lambda: page.page_html(EMPTY_BRANDING))
+        self.s = Running(data_for=self.store.data_for, page_html=lambda: page.page_html(ms_tracker.EMPTY_BRANDING, theme=themes.CLASSIC))
         self.addCleanup(self.s.close)
         quiet = mock.patch.object(sv.LOG, "disabled", True)
         quiet.start()
         self.addCleanup(quiet.stop)
 
-    visit = Tracker.visit
+    visit = ms_tracker.Tracker.visit
 
     def test_the_today_pill_text_is_4_5_to_1_or_more_in_light_and_dark_at_1400_and_900(self):
         for width in (1400, 900):
@@ -55,9 +56,10 @@ class TodayPill(unittest.TestCase):
 
     def test_the_rule_colours_the_pill_text_with_white_and_white_is_a_token_in_both_themes(self):
         root = Path(__file__).resolve().parent.parent / "src" / "clark"
-        rule = [ln for ln in (root / "page" / "shell.css").read_text(encoding="utf-8").splitlines() if ".mv-today b {" in ln and 'data-place^="sec-"' in ln]
+        rule = [ln for ln in (root / "themes" / "prototype-2.0" / "rules.css").read_text(encoding="utf-8").splitlines() if ".mv-today b {" in ln and 'data-place^="sec-"' in ln]
         self.assertEqual(len(rule), 1)
         self.assertIn("color: var(--white)", rule[0])
+        self.assertNotIn("color: var(--white)", [ln for ln in (root / "page" / "shell.css").read_text(encoding="utf-8").splitlines() if ".mv-today b {" in ln and 'data-place^="sec-"' in ln][0], "Cards (shell.css) is frozen")
         tokens = (root / "brand" / "tokens.css").read_text(encoding="utf-8")
         self.assertGreaterEqual(tokens.count("--white: #fff"), 3, "light :root and both dark blocks define --white")
 
