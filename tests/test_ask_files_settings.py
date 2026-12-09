@@ -106,14 +106,14 @@ class FilesCards(unittest.TestCase):
                       " return JSON.stringify({controls: [...c.querySelectorAll('" + kinds + "')].map(e => e.tagName + '/' + (e.getAttribute('role') || '') + '/' + (e.getAttribute('aria-label') || '')),"
                       " text: c.textContent.replace(/\\s+/g, ' ').trim(),"
                       " names: [c, ...c.querySelectorAll('*')].map(attrs).map(x => x.trim()).filter(x => x)})})()")
-        scan = ("JSON.stringify([...document.querySelectorAll('#ask-settings, #ask-settings *')].filter(e => !/^(SCRIPT|STYLE)$/.test(e.tagName)).flatMap(e => {"
+        scan = ("JSON.stringify([...new Set([...document.querySelectorAll('#ask-settings, #ask-settings *, section.setting, section.setting *')])].filter(e => !/^(SCRIPT|STYLE)$/.test(e.tagName)).flatMap(e => {"
                 " const own = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').replace(/\\s+/g, ' ').trim();"
                 " const names = ['title', 'alt', 'placeholder', 'aria-label', 'value'].map(a => e.getAttribute(a) || '').join(' ').trim();"
                 " return [own, names].filter(x => /picture|image|photo|screenshot/i.test(x));}))")
         sections = "JSON.stringify([...document.querySelectorAll('section.setting')].map(s => s.id))"
         line = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm), PowerPoint, PNG and JPEG (5 files of 10 MB, for that question only). A project can turn these off for itself."
         cases = (("all", "#ask-files-all", "[data-pictures-switch]", ALL_SECTIONS,
-                  {"controls": ["BUTTON/switch/Files", "BUTTON/switch/Pictures", "DIV/alert/"], "text": "Files and pictures" + line + "FilesPictures", "names": ["Files", "Pictures"]},
+                  {"controls": ["BUTTON/switch/Files", "BUTTON/switch/Pictures", "DIV/alert/"], "text": "Files and pictures" + line + "Files Pictures", "names": ["Files", "Pictures"]},
                   ["Files and pictures", "Pictures", "Pictures"]),
                  ("project", "#ask-files-project", "[data-pictures-here]", PROJECT_SECTIONS,
                   {"controls": ["BUTTON/switch/Files in ABC", "BUTTON/switch/Pictures in ABC", "DIV/alert/"],

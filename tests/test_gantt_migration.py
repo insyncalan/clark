@@ -185,8 +185,8 @@ class Migrating(unittest.TestCase):
         path = make_v1(self.dir)
         open_store(path, onedrive_roots=[]).close()
         self.assertEqual(version(path), NOW)
-        self.assertEqual([c[1] for c in project_columns(path)][-14:-8], list(NEW_COLUMNS))
-        self.assertEqual([c[1] for c in project_columns(path)][-8], "brand")      # #944: the brand column comes after the Gantt ones; row 1294 (step 31) adds ask_instructions after it, step 33 ask_files_off and ask_off, rows 1534 and 1533 column_orders and show_board_client
+        self.assertEqual([c[1] for c in project_columns(path)][-13:-7], list(NEW_COLUMNS))
+        self.assertEqual([c[1] for c in project_columns(path)][-7], "brand")      # #944: the brand column comes after the Gantt ones; row 1294 (step 31) adds ask_instructions after it, step 33 ask_files_off and ask_off, rows 1534 and 1533 column_orders and show_board_client, row 1786 ask_pictures_off
 
     def test_a_brought_up_file_and_a_new_file_have_the_same_columns_in_the_same_order(self):
         path = make_at(self.dir, STEP - 1)
