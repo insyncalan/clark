@@ -60,6 +60,37 @@ FIRST = """(() => {
       steps: st && st.textContent.trim(), circle: qa('.ucn-b', st || r).length, solid: solid.length, prg: q('.prg', r) ? cs(q('.prg', r)).display : null }; }); })()"""
 
 
+HEADGAP = """(() => { const hs = [...document.querySelectorAll('#usecases thead tr.colh th:not(.c-eye)')].filter((t) => t.textContent.trim() && t.getBoundingClientRect().width > 0);
+  const box = (t) => { const r = document.createRange(); r.selectNodeContents(t); const b = r.getBoundingClientRect(), c = t.getBoundingClientRect(), s = getComputedStyle(t);
+    return { name: t.textContent.trim(), txLeft: b.left, txRight: b.right, thRight: c.right, padR: parseFloat(s.paddingRight), over: t.scrollWidth - t.clientWidth }; };
+  return hs.map(box); })()"""
+
+TITLEWRAP = """(() => [...document.querySelectorAll('#usecases tbody tr[data-uc] .uctitle')].map((b) => {
+  const n = b.firstChild, tops = [], broken = [], text = n.textContent; let start = 0;
+  const topOf = (i) => { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); const q = r.getClientRects(); return q.length ? Math.round(q[0].top) : null; };
+  for (let i = 0; i <= text.length; i++) {
+    if (i === text.length || text[i] === ' ') {
+      const t = []; for (let j = start; j < i; j++) { const v = topOf(j); if (v !== null) t.push(v); }
+      if (t.length && Math.max(...t) - Math.min(...t) > 2) broken.push(text.slice(start, i));
+      start = i + 1; }
+    if (i < text.length && text[i] !== ' ') { const v = topOf(i); if (v !== null && !tops.some((x) => Math.abs(x - v) <= 2)) tops.push(v); } }
+  return { name: text, lines: tops.length, broken }; }))()"""
+
+GAP_WHY = "the head texts of %s and %s are at least 8px apart (no overlap)"
+
+
+def head_gap_problems(boxes):
+    """row 1203 AP6/AP2 (by-eye 09-12): the problems with the heads' boxes: a text that ends less than 8px from its own cell's right edge (the divider), or two neighbours less than 8px apart"""
+    out = []
+    for b in boxes:
+        if b["txRight"] > b["thRight"] - 8 + 0.5 or b["over"] > 0:
+            out.append("%s runs past its cell" % b["name"])
+    for a, b in zip(boxes, boxes[1:]):
+        if b["txLeft"] - a["txRight"] < 8:
+            out.append(GAP_WHY % (a["name"], b["name"]))
+    return out
+
+
 CTRL = """(() => {
   const q = (s) => document.querySelector(s), r = (e) => (e ? e.getBoundingClientRect() : null);
   const one = (id) => { const b = q('#usecases #' + id); if (!b) return null; const x = r(b); return { w: x.width, h: x.height, title: b.getAttribute('title'), aria: b.getAttribute('aria-label'), text: b.textContent.trim(), svg: b.querySelectorAll('svg').length, left: x.left, right: x.right }; };
@@ -137,6 +168,7 @@ class Slice:
                 self.assertEqual(g["grey"], "UC 1.1", "the grey line under the title does not repeat the commitment, at both widths")
                 self.assertTrue(g["noScroll"])
                 self.assertTrue(g["inTile"], "the Commitment cell's right edge is inside the tile and the tile does not scroll sideways, at %d" % w)
+                self.assertEqual(head_gap_problems(p.js(HEADGAP)), [], "no head touches its neighbour or the divider, at %d (by-eye 09-12: COMMITMENT ran into NEXT STEPS)" % w)
                 if w == 900:
                     self.assertLess(g["ms"], 1, "hostile: only Commitment comes back at 900, Milestone stays hidden")
 
@@ -162,12 +194,25 @@ class Slice:
                     self.assertIn(want, words, "the words stay as written in the markup (the capitals are CSS)")
                 for h in heads:   # hostile: every head, not only the first
                     self.assertEqual(h[1:], ["uppercase", "1.12px", "14px", "18px", "16px", "18px", "16px"], h[0] + ": uppercase, .08em spacing, 14px, padding 18px 16px")
+                self.assertEqual(head_gap_problems(p.js(HEADGAP)), [], "the heads do not touch each other or run past their cell, at %d" % w)
                 p.js("localStorage.setItem('clark.ucPage', JSON.stringify({ABC: {line: '', tab: 'all', group: 'commitment', sort: 'ref'}}))")
                 reload_to_new_page(p.js, "document.querySelectorAll('#usecases .grp-b').length > 0", "grouped by Commitment")
                 gh = p.js(HEADS)
                 self.assertEqual(len(gh), len(heads), "the grouped list draws the same column heads")
                 for h in gh:   # hostile: the grouped header too
                     self.assertEqual(h[1:], ["uppercase", "1.12px", "14px", "18px", "16px", "18px", "16px"], "grouped " + h[0] + ": small capitals")
+
+    def test_a_use_case_name_wraps_at_spaces_never_inside_a_word(self):
+        for w in self.widths():
+            with self.subTest(width=w), chrome() as cdp:
+                p = self.open_page(cdp, w)
+                rows = p.js(TITLEWRAP)
+                names = [r["name"] for r in rows]
+                for want in ("Invoice matching", "Payment runs", "Supplier portal", "Month end close"):
+                    self.assertIn(want, names)
+                for r in rows:
+                    self.assertEqual(r["broken"], [], "%s: no word is cut in two lines, at %d" % (r["name"], w))
+                    self.assertLessEqual(r["lines"], 2, "%s: at most 2 lines, at %d" % (r["name"], w))
 
     def test_the_first_column_and_next_steps_are_plain_text(self):
         for w in self.widths():
