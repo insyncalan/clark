@@ -36,9 +36,9 @@ SENTENCE_STARTS_WITH_PRODUCT_NAME = re.compile(r"""(?:[`"'>:;]|[.!?]\s)\s*clark\
 APPROVED_LABELS = ("clark default",)
 
 
-# Row 1415 AP8 (Product Manager ruling 30-11 06:48): the approved Files line names the Excel types and is the ONLY text exempt
+# Row 1415 AP8 (Product Manager ruling 30-11 06:48) and row 1786 (the Pictures switch exists, so the line also names PNG and JPEG): the approved Files line names the Excel types and is the ONLY text exempt
 # from the file-type rule, by string equality: any changed word, and any other text with a file type, is still flagged.
-APPROVED_FILES_LINE = ("Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). "
+APPROVED_FILES_LINE = ("Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm), PowerPoint, PNG and JPEG (5 files of 10 MB, for that question only). "
                        "A project can turn these off for itself.")
 PATH_OR_TYPE = re.compile(r"(?<![\w.])(~/|/Users/|[A-Za-z]:\\|\w+/\w+\.\w+)|\.(html|xlsx|json|db|md)\b")
 
