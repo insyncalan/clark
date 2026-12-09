@@ -31,8 +31,14 @@ class BrandDefault(unittest.TestCase):
             with s.step("dashboard", "Fictional Person", place="menu") as st:
                 st.update("install_defaults", "1", {"brand": "fictional-brand"})
             self.assertEqual(s.read("install_defaults", ref="1")["brand"], "fictional-brand")
-            self.assertTrue(hasattr(store_module, "brand_default"), "named read 1: store.brand_default")
-            self.assertTrue(hasattr(store_module, "brand_default_label"), "named read 2: store.brand_default_label ('generic' shows as 'clark default')")
+            self.assertEqual(store_module.brand_default(s.con), "fictional-brand", "named read 1: store.brand_default returns the stored brand id")
+            self.assertEqual(store_module.brand_default_label(s.con), "fictional-brand", "named read 2: a brand that is not generic shows as its id")
+            with s.step("dashboard", "Fictional Person", place="menu") as st:
+                st.update("install_defaults", "1", {"brand": "generic"})
+            self.assertEqual(store_module.brand_default(s.con), "generic")
+            self.assertEqual(store_module.brand_default_label(s.con), "clark default", "DoD22: 'generic' shows as 'clark default'")
+            with s.step("dashboard", "Fictional Person", place="menu") as st:
+                st.update("install_defaults", "1", {"brand": "fictional-brand"})
             with s.step("dashboard", "Fictional Person", place="menu") as st:
                 st.create("projects", {"code": "ZZZ", "name": "Fictional project"})
             self.assertEqual(s.read("projects", ref="ZZZ")["brand"], "fictional-brand", "a new project starts with the default")
