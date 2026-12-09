@@ -1,4 +1,4 @@
-"""Row 1299 AP16: what ProjectsOverview.change writes for the asking, defaults and copy actions, and its two store refusals (not_ready, cant_save). No browser. A real store file, sample data only.
+"""Row 1706 AP16: what ProjectsOverview.change writes for the asking, defaults and copy actions, and its two store refusals (not_ready, cant_save). No browser. A real store file, sample data only.
 
 Run: python3 dev/run_tests.py test_projects_overview_bulk_writes_1299
 """
@@ -41,6 +41,18 @@ class Writes(unittest.TestCase):
 
     def steps(self):
         return self.store.con.execute("SELECT count(*) FROM applies").fetchone()[0]
+
+    def test_the_result_words_are_a_real_plural(self):
+        status, answer = self.svc.change({"codes": ["AAA"], "action": "defaults"})
+        self.assertEqual((status, answer["message"]), (200, "Changed 1 project."))
+        status, answer = self.svc.change({"codes": ["AAA", "BBB", "SRC"], "action": "defaults"})
+        self.assertEqual((status, answer["message"]), (200, "Changed 3 projects."))
+
+    def test_the_overview_row_carries_the_projects_own_ask_off(self):
+        rows = {r["code"]: r for r in self.svc.read()[1]["projects"]}
+        self.assertEqual((rows["AAA"]["ask_off"], rows["BBB"]["ask_off"], rows["SRC"]["ask_off"]), (False, True, True))
+        self.svc.change({"codes": ["BBB"], "action": "asking", "on": True})
+        self.assertIs({r["code"]: r for r in self.svc.read()[1]["projects"]}["BBB"]["ask_off"], False)
 
     def test_asking_on_and_off_write_the_projects_own_switch_in_one_step(self):
         before = self.steps()

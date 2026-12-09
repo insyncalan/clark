@@ -1,6 +1,6 @@
-"""Row 1299 AP16: the bulk bar of the Projects overview, in a real browser at 1400 and 900 px (Classic). Run: python3 dev/run_tests.py test_settings_bulk_1299
+"""Row 1706 AP16: the bulk bar of the Projects overview, in a real browser at 1400 and 900 px (Classic). Run: python3 dev/run_tests.py test_settings_bulk_1299
 Asserted: ticking rows shows the bar with "<n> selected", "Asking on", "Asking off", the Review days choices 7, 14, 30, 60 with "Apply", "Use defaults", "Copy settings from
-<code>" with "Copy", and "Clear"; Apply on 2 ticked projects writes both, says "Changed 2 project(s).", shows one "Undo" and the store holds ONE new step; the one Undo puts both
+<code>" with "Copy", and "Clear"; Apply on 2 ticked projects writes both, says "Changed 2 projects.", shows one "Undo" and the store holds ONE new step; the one Undo puts both
 back; Copy from a project moves the Review days value to the ticked projects (again one step, one Undo); "Tick rows to change several at once." is back in the intro line.
 The values are read from the real store through the real overview read, so the bar must write through the server.
 Open choices (the body does not fix them): the tick is an input[type=checkbox] in each row (td of tr[data-ov-project]); the Review days choice is a <select>; the Copy source is a
@@ -85,12 +85,12 @@ class Bulk(Base):
                 # Apply: Review days 30 to the 2 ticked projects, in one step
                 p.js("(() => { const s = document.querySelector('#projects-overview .ov-bar select'); s.value = [...s.options].find(o => o.textContent.trim() === '30').value; s.dispatchEvent(new Event('change', {bubbles: true})); })()")
                 self.press(p, "Apply")
-                p.until("document.querySelector('#projects-overview').textContent.includes('Changed 2 project(s).')", "the result line")
+                p.until("document.querySelector('#projects-overview').textContent.includes('Changed 2 projects.')", "the result line")
                 self.assertEqual(self.days(), {**before, "ABC": 30, "DEF": 30}, "both ticked projects written, PUB untouched")
                 self.assertEqual(self.steps(), steps + 1, "the whole change is one step")
                 self.assertEqual(p.js("[...document.querySelectorAll('#projects-overview button')].filter(b => b.textContent.trim() === 'Undo').length"), 1, "one Undo")
                 self.press(p, "Undo")
-                p.until("!document.querySelector('#projects-overview').textContent.includes('Changed 2 project(s).')", "the line went")
+                p.until("!document.querySelector('#projects-overview').textContent.includes('Changed 2 projects.')", "the line went")
                 self.assertEqual(self.days(), before, "one Undo puts both back")
                 # Copy: PUB's Review days (60) to the 2 ticked projects, in one step
                 self.tick(p, "ABC", "DEF")
@@ -98,11 +98,11 @@ class Bulk(Base):
                 p.js("(() => { const s = [...document.querySelectorAll('#projects-overview .ov-bar select')].find(s => [...s.options].some(o => o.textContent.includes('PUB'))); s.value = [...s.options].find(o => o.textContent.includes('PUB')).value; s.dispatchEvent(new Event('change', {bubbles: true})); })()")
                 steps = self.steps()
                 self.press(p, "Copy")
-                p.until("document.querySelector('#projects-overview').textContent.includes('Changed 2 project(s).')", "the copy result line")
+                p.until("document.querySelector('#projects-overview').textContent.includes('Changed 2 projects.')", "the copy result line")
                 self.assertEqual(self.days(), {**before, "ABC": 60, "DEF": 60}, "Review days copied from PUB")
                 self.assertEqual(self.steps(), steps + 1, "the copy is one step")
                 self.press(p, "Undo")
-                p.until("!document.querySelector('#projects-overview').textContent.includes('Changed 2 project(s).')", "the line went")
+                p.until("!document.querySelector('#projects-overview').textContent.includes('Changed 2 projects.')", "the line went")
                 self.assertEqual(self.days(), before, "one Undo puts the copy back")
 
 

@@ -1,4 +1,4 @@
-"""Row 1299 AP16: the server side of the bulk bar (ProjectsOverview.shape and .change), no browser. A real store file, sample data only.
+"""Row 1706 AP16: the server side of the bulk bar (ProjectsOverview.shape and .change), no browser. A real store file, sample data only.
 
 Run: python3 dev/run_tests.py test_projects_overview_bulk_validation_1299
 """
