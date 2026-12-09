@@ -60,6 +60,29 @@ class Note(Classic):
                 self.assertEqual(p.js(self.LINES), ["Two files were left out.", note, "Used the Mail connector.", "A flag line."])
 
 
+    def test_the_note_looks_like_the_other_notes_at_both_widths(self):
+        """AP14: at 1400 and 900 the index note is 13px (--size-caption), muted (--text-muted), like the other notes, and the page does not scroll sideways."""
+        look = ("(() => { const tok = (prop, v) => { const p = document.createElement('p'); p.style[prop] = 'var(' + v + ')'; document.body.appendChild(p); "
+                "const x = getComputedStyle(p)[prop === 'color' ? 'color' : 'fontSize']; p.remove(); return x; }; "
+                "const of = (e) => ({size: getComputedStyle(e).fontSize, color: getComputedStyle(e).color}); "
+                "const lis = [...document.querySelectorAll('[data-ask-notes] li')]; const note = lis.find(e => e.textContent.trim() === %r); "
+                "const other = lis.find(e => e.textContent.trim() === 'Two files were left out.'); "
+                "return {note: note && of(note), other: other && of(other), caption: tok('fontSize', '--size-caption'), muted: tok('color', '--text-muted'), "
+                "page: document.documentElement.scrollWidth, win: window.innerWidth}; })()") % SAID
+        with chrome() as cdp:
+            p = self.asked(cdp)
+            for width in (1400, 900):
+                self.at(p, width)
+                p.until("document.getAnimations().length === 0", "the panel slide-in to end")
+                got = p.js(look)
+                self.assertIsNotNone(got["note"], f"{width}: the note is drawn")
+                self.assertIsNotNone(got["other"], f"{width}: the other note is drawn")
+                self.assertEqual(got["note"]["size"], "13px", f"{width}: 13px")
+                self.assertEqual(got["note"]["size"], got["caption"], f"{width}: --size-caption")
+                self.assertEqual(got["note"]["color"], got["muted"], f"{width}: --text-muted")
+                self.assertEqual(got["note"], got["other"], f"{width}: same size and colour as the other notes")
+                self.assertLessEqual(got["page"], got["win"], f"{width}: the page does not scroll sideways")
+
     def test_classic_with_no_note_draws_only_the_notes_it_was_given(self):
         self.stub.note = None
         with chrome() as cdp:
@@ -114,6 +137,7 @@ class CardsNote(Note):
     def test_classic_draws_nothing_for_an_empty_or_malformed_note(self):
         pass
 
+    test_the_note_looks_like_the_other_notes_at_both_widths = test_classic_draws_nothing_for_an_empty_or_malformed_note
     test_classic_without_a_whole_place_puts_the_note_after_the_other_notes_before_the_flag_line = test_classic_draws_nothing_for_an_empty_or_malformed_note
     test_classic_places_a_whole_number_place_and_clamps_one_past_the_end = test_classic_draws_nothing_for_an_empty_or_malformed_note
     test_classic_draws_no_note_for_an_empty_string_a_number_or_an_object = test_classic_draws_nothing_for_an_empty_or_malformed_note
