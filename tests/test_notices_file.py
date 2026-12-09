@@ -226,7 +226,7 @@ class RouteTest(Place):
     def test_get_answers_the_notices(self):
         settings.set_notices_path(self.data, str(self.put("a.json", [ONE])))
         status, data = self.ask("GET", "/api/notices", notices_file.Notices(self.data))
-        self.assertEqual((status, json.loads(data)), (200, {"ok": True, "why": "ok", "notices": [ONE]}))
+        self.assertEqual((status, json.loads(data)), (200, {"ok": True, "why": "ok", "notices": [ONE], "path": str(self.root / "a.json")}))      # row 1710: GET also answers the saved path (R4)
 
     def test_without_the_seam_it_is_not_found(self):
         self.assertEqual(self.ask("GET", "/api/notices", None)[0], 404)
