@@ -856,12 +856,12 @@ class UsedLine(unittest.TestCase):
 
 
     def test_people_contract_warning_and_used_line_with_index_passages(self):
-        """AP28 (amended, Romanoff 21:37 09-12): the warning lives in the Settings folders reply (row 1365), no code puts it in an ask answer, so (a) with the index
+        """AP28 (amended by the product manager ruling of 09-12): the warning lives in the Settings folders reply (row 1365), no code puts it in an ask answer, so (a) with the index
         answering, the Used line lists the indexed file as the raw reader does, and (b) the folders reply for the same folder still carries the people and contract
         warning for a folder whose name holds a contract word, with the index built over it."""
         from clark import ask_folders
         (self.d / "saved" / "Contract 2026").mkdir()
-        (self.d / "saved" / "Contract 2026" / "terms.txt").write_text("The zqusedline service terms: Brightwell Fictional Ltd.", encoding="utf-8")
+        (self.d / "saved" / "Contract 2026" / "terms.txt").write_text("The zqusedline service terms are filed here.", encoding="utf-8")
         by_index, by_raw = self.ask(True), self.ask(False)
         files = sorted(s["file"] for s in by_index["sources"] if s["file"])
         self.assertIn("saved/plan.txt", files, by_index["sources"])
