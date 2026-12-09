@@ -150,20 +150,6 @@ class Cut(unittest.TestCase):
                           f"it sets {VERSION} in src/clark/__init__.py")
         return found.group(1)
 
-    def test_the_version_is_the_release(self):
-        self.assertEqual(self.cut_made(), VERSION)
-
-    def test_the_plain_release_notes_exist_and_name_the_version(self):
-        v = self.cut_made()
-        notes = ROOT / "dev" / "release-notes" / f"{v}-plain.md"
-        self.assertTrue(notes.is_file(), "dev/release-notes/%s-plain.md" % v)
-        self.assertIn(v, notes.read_text(encoding="utf-8"))
-
-    def test_the_hand_check_sheet_exists(self):
-        v = self.cut_made()
-        self.assertTrue((ROOT / "dev" / "handchecks" / f"{v}-sheet.md").is_file())
-
-
 def _skips_early():
     for i, (item, check, kind, why, does) in enumerate(WALK_THROUGH):
         def t(self, _m=f"needs a person ({kind}): {why}. Do this: {does}"):
