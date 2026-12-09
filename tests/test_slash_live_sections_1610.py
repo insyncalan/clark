@@ -1,5 +1,5 @@
 """Row 1610 AP3: a hostile section text makes no change in the live run (POST /api/ai/live with picked sections). The Sections picker itself
-(AP2, AP4) is not here: the picker of row 1425 part 2 is not on main.
+(rows 1788) is in class Picker below.
 
 Run: python3 dev/run_tests.py test_slash_live_sections_1610
 """
@@ -94,6 +94,14 @@ class Picker(Base):
             self.assertTrue(js("document.querySelector('#slash-live-sections').offsetHeight > 0"))
             self.assertTrue(js("document.querySelector('#slash-live-sections').getBoundingClientRect().right <= window.innerWidth"))
             self.assertTrue(js("document.querySelector('#slash-live-sections').scrollWidth <= document.querySelector('#slash-live-sections').clientWidth"), "no sideways scroll inside the picker")
+        self.each_view(check)
+
+    def test_every_section_entry_is_a_24px_target(self):
+        """The 24 px rule of tests/test_sizes.py: the hit box is the checkbox or its label, whichever is larger."""
+        def check(js):
+            self.until(js, f"document.querySelectorAll({self.SECTIONS!r}).length > 0", "the sections are listed")
+            small = js("[...document.querySelectorAll('#slash-live-sections input[type=checkbox]')].map((e) => { const a = e.getBoundingClientRect(), l = e.closest('label').getBoundingClientRect(); return [e.value, Math.round(Math.max(a.width, l.width)), Math.round(Math.max(a.height, l.height))]; }).filter((t) => t[1] < 24 || t[2] < 24)")
+            self.assertEqual(small, [], "every section entry is at least 24 by 24 px")
         self.each_view(check)
 
     def test_every_listed_section_is_reachable(self):
