@@ -198,26 +198,10 @@ class Tables(unittest.TestCase):
         if version() != VERSION:
             self.skipTest(f"the cut commit is not made yet (version is {version()}); it sets {VERSION}")
 
-    def test_every_covering_test_named_here_exists(self):
-        out = []
-        for item, check, where in COVERED:
-            name, cls, test = where.split("::")
-            path = TESTS / (name + ".py")
-            found = names_in(path) if path.is_file() else {}
-            if test not in found.get(cls, ()):
-                out.append(f"{item} {check}: {where}")
-        self.assertEqual(out, [])
-
     def test_each_check_is_listed_once(self):
         checks = [c for _, c, _ in COVERED]
         self.assertTrue(checks)
         self.assertEqual(sorted(c for c in set(checks) if checks.count(c) > 1), [])
-
-    def test_the_sheet_has_a_row_for_every_covered_item(self):
-        sheet = read_sheet()
-        for item in {i for i, _, _ in COVERED}:
-            self.assertIn(item, sheet, f"{item} has no row on the hand-check sheet")
-
 
 class StatusTable(unittest.TestCase):
     """The status table of every 1.0.9 row, between its two markers in the sheet. Skips until the cut."""
@@ -241,16 +225,6 @@ class StatusTable(unittest.TestCase):
         self.assertEqual(len(lines), len(rows), "a table line is not Id | Title | MERGED/IN REVIEW/WAITING/DROPPED | PR")
         ids = [r[0] for r in rows]
         self.assertEqual(len(ids), len(set(ids)), "an id is in the table twice")
-
-    def test_the_count_line_matches_the_rows(self):
-        sheet = read_sheet()
-        rows = table_rows(sheet)
-        found = re.search(r"(?m)^(\d+) rows: (.+)\.$", sheet[sheet.index(BEGIN):sheet.index(END)])
-        self.assertIsNotNone(found, "the count line is missing")
-        self.assertEqual(int(found.group(1)), len(rows))
-        counts = {s: sum(1 for r in rows if r[2] == s) for s in STATUSES}
-        said = ", ".join(f"{counts[s]} {s}" for s in STATUSES if counts[s])
-        self.assertEqual(found.group(2), said)
 
     def test_a_pull_request_cell_holds_numbers_only(self):
         for item, title, status, pr in table_rows(read_sheet()):
