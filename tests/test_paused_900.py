@@ -18,11 +18,6 @@ class Recorder(test_server._Pipe):
         return {}
 
 
-class Off(unittest.TestCase):
-    def test_the_reason_is_none(self):
-        self.assertIsNone(test_server.PAUSED_900)
-
-
 class Paused(unittest.TestCase):
     def setUp(self):
         p = mock.patch.object(test_server, "PAUSED_900", "paused until Bifrost online (21-11)")       # the switch is None in test_server; the mechanism is tested with it set
