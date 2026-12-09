@@ -561,7 +561,7 @@ def reveal(word):
 
 # Every team first name and full persona name. A name that is not an English word counts in any case; a name that is one
 # (and is also a surname or a first name in common use) counts only when capitalised and whole.
-PEOPLE_ANY_CASE = tuple(reveal(w) for w in ("Nyna", "Angnfun", "Znkvzbss", "Znuba"))   # the owner's real first name stays listed (owner ruling 05-12, Wanda 08-12)
+PEOPLE_ANY_CASE = tuple(reveal(w) for w in ("Nyna", "Angnfun", "Znkvzbss", "Znuba"))   # the owner's real first name stays listed (owner ruling 05-12)
 PEOPLE_CAPITALISED = tuple(reveal(w) for w in ("Fpbgg", "Crgre", "Oehpr", "Gbal", "Fgrir", "Ebtref"))
 PRIVATE_NAMES = tuple(reveal(w) for w in ("pernvgr-pbasvqragvny", "pernvgr-cyna", "Grnz-Niratref", "pynex-cyna"))
 HOSTING_WORDS = tuple(reveal(w) for w in ("Urgmare", "PNK41"))
