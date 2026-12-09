@@ -539,12 +539,6 @@ export function AskPanel() {
             ) : null}
           </div>
         ))}
-        {classic && busy && shownPartial ? (
-          <div class="ask-turn assistant ask-partial" data-role="assistant" data-partial>
-            <div class="ask-who">{W.REPLY}</div>
-            <FormattedAnswer text={shownPartial} sources={[]} open={openCite} />
-          </div>
-        ) : null}
       </div>
       {busy ? (
         <>
@@ -568,6 +562,12 @@ export function AskPanel() {
             </>
           );
         })() : null}
+        {partialShown ? (
+          <div class="ask-turn assistant ask-partial" data-role="assistant" data-partial>
+            <div class="ask-who">{W.REPLY}</div>
+            <FormattedAnswer text={shownPartial} sources={[]} open={openCite} />
+          </div>
+        ) : null}
         {partialShown ? null : <>{classic ? <p class="ask-streamnote" id="ask-streamnote">{W.NOT_STREAMED}</p> : null}</>}
         </>
       ) : (state === "ready" || state === "off") && !text.trim() ? (

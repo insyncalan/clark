@@ -34,7 +34,7 @@ class Partial(unittest.TestCase):
     def setUpClass(cls):
         assert shutil.which("node"), "node is not installed: these tests run askPartial.js under node, install node to run them"
 
-    def test_partial_text_is_the_last_turn_above_the_ask_work_line_and_the_final_answer_replaces_it(self):
+    def test_partial_text_is_the_last_turn_below_the_ask_work_line_and_the_final_answer_replaces_it(self):
         r = node("""
           const enc = new TextEncoder();
           const chunks = [enc.encode('{"partial": "One line\\\\n"}\\n{"par'), enc.encode('tial": "Two\\\\n"}\\n{"final": {"ok": true, "answer": "Done"}, "status": 200}\\n')];
@@ -51,9 +51,10 @@ class Partial(unittest.TestCase):
         self.assertRegex(STATE, r"export const partial = signal\(\"\"\)")
         work = PANEL.index('<p class="ask-work" id="ask-work">')
         shown = PANEL.index("data-partial")
-        self.assertLess(PANEL.index('<div class="ask-log"'), shown)
-        self.assertLess(shown, work, "the partial text sits in the log, above the ask-work line and the stage list")
-        self.assertRegex(PANEL, r"classic && busy && shownPartial", "Classic only, only while the question is out and there is text")
+        stages = PANEL.index('id="ask-stages"')
+        self.assertLess(work, shown, "the partial text sits below the ask-work line")
+        self.assertLess(stages, shown, "the partial text sits below the ticked stage list, where the final answer will appear")
+        self.assertRegex(PANEL, r"\{partialShown \? \(\s*<div class=\"ask-turn assistant ask-partial\"", "Classic only, only while the question is out and there is text")
         self.assertRegex(PANEL, r"pending\.value = false;\n    setRunId\(\"\"\);[^\n]*\n    partial\.value = \"\";", "the final answer (or its failure) replaces the partial text in the same step")
         self.assertIn('"Accept": "application/x-ndjson"', PANEL)
         self.assertRegex(PANEL, r"classicTheme\(\)\s*\?\s*\{ \"Accept\"", "only Classic asks for a streamed reply")
@@ -76,7 +77,7 @@ class Partial(unittest.TestCase):
         self.assertEqual(r["word"], "CITES are fine\nCHANGED my mind\n", "a line that only starts with those letters is text")
         self.assertEqual(r["junk"], ["", "", ""])
         self.assertTrue(r["long"], "what is held is capped")
-        shown = re.search(r"\{classic && busy && shownPartial \? \(.*?\) : null\}", PANEL, re.S)
+        shown = re.search(r"\{partialShown \? \(.*?\) : null\}", PANEL, re.S)
         self.assertTrue(shown, "the partial block")
         self.assertIn("sources={[]}", shown.group(0), "no source chip is made from partial text")
         block = shown.group(0)
@@ -88,7 +89,7 @@ class Partial(unittest.TestCase):
         self.assertRegex(PANEL, r"pending\.value = false;\n    setRunId\(\"\"\);[^\n]*\n    partial\.value = \"\";", "the end of the POST, answered or failed, drops it")
         self.assertRegex(PANEL, r"const r = await postAsk\(body, \(piece\) => \{ if \(epoch === chatEpoch\.value && !stopped\.current\) partial\.value = ", "a piece that comes after Stop or after the chat was left is not kept")
         self.assertIn("partial.value = \"\"", STATE, "a new chat starts with none")
-        self.assertRegex(PANEL, r"\{classic && busy && shownPartial", "nothing is drawn when no question is out")
+        self.assertRegex(PANEL, r"\{partialShown", "nothing is drawn when no question is out")
 
 
 class Streams(TAP.Stub):
@@ -116,7 +117,7 @@ class InChrome(T1292.LayeredBase):
         self.stub.hold.set()
         self.s.httpd.ask = self.stub
 
-    def test_the_partial_text_is_drawn_above_the_ask_work_line_and_the_final_answer_replaces_it(self):
+    def test_the_partial_text_is_drawn_below_the_ask_work_line_and_the_final_answer_replaces_it(self):
         """By eye at 1400 and 900 (set CLARK_SHOTS to a folder to keep the pictures)."""
         with chrome() as cdp:
             p = self.opened(cdp)
@@ -125,12 +126,12 @@ class InChrome(T1292.LayeredBase):
             for width in (1400, 900):
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, p.sid)
                 p.until("document.querySelector('#ask-panel').getAnimations().length === 0", "the panel has settled")
-                got = p.js("(() => { const e = document.querySelector('[data-partial]'); return {text: e.innerText, scroll: e.scrollWidth, client: e.clientWidth, before: !!(e.compareDocumentPosition(document.querySelector('#ask-step')) & Node.DOCUMENT_POSITION_FOLLOWING), note: !!document.querySelector('#ask-streamnote'), chips: document.querySelectorAll('[data-partial] .ask-used, [data-partial] .ask-sources, [data-partial] button').length}; })()")
+                got = p.js("(() => { const e = document.querySelector('[data-partial]'); return {text: e.innerText, scroll: e.scrollWidth, client: e.clientWidth, after: !!(e.compareDocumentPosition(document.querySelector('#ask-step')) & Node.DOCUMENT_POSITION_PRECEDING), note: !!document.querySelector('#ask-streamnote'), chips: document.querySelectorAll('[data-partial] .ask-used, [data-partial] .ask-sources, [data-partial] button').length}; })()")
                 self.assertIn("Alpha line", got["text"])
                 self.assertIn("Beta line", got["text"])
                 self.assertNotIn("CITE", got["text"], "no CITE line while partial")
                 self.assertNotIn("Gamma", got["text"], "a line is held back until its end is seen")
-                self.assertTrue(got["before"], "the partial text is above the ask-work line")
+                self.assertTrue(got["after"], "the partial text is below the ask-work line")
                 self.assertFalse(got["note"], "the 'not streamed' line is not drawn while text comes in")
                 self.assertEqual(got["chips"], 0)
                 self.assertLessEqual(got["scroll"], got["client"] + 1, "not clipped at %d" % width)

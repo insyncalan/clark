@@ -37,7 +37,7 @@ class Reading(Fake):
         ended = time.monotonic()
         self.assertEqual(out.strip(), "banana apple cherry", "the final answer is still the result event, read whole")
         self.assertEqual([g[0] for g in got], ["banana apple cherry\n"], "the text of the assistant text block only: no tool name, no input, no result")
-        self.assertLess(got[0][1], ended - 0.2, "the text came only when the run was over")
+        self.assertLess(got[0][1], ended - 0.2, "the text came while the command still ran")
         # a fault in the text hook never ends or changes the run
         def boom(_t):
             raise RuntimeError("x")
