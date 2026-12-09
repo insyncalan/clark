@@ -175,6 +175,7 @@ class AskService:
         self.runs = []                               # row 1306 test 7: the questions on their way to or at the provider, each a Run (its own, never shared)
         self.using_lock = threading.Lock()
         self.cancels = set()                         # one threading.Event per question being prepared or asked; Stop sets them all
+        self.texts = threading.local()                # row 1419 slice 2: the hook of ask_streamed, per thread
         self.cancels_lock = threading.Lock()
 
     def fail(self, code, message=None):
@@ -358,6 +359,15 @@ class AskService:
             with self.cancels_lock:
                 self.cancels.discard(cancel)
 
+    def ask_streamed(self, body, on_text):
+        """Row 1419 slice 2: the same as ask, and `on_text` gets the answer text as the command writes it (screened first, whole lines only). The hook is held for this
+        thread's question only, so another question never gets it."""
+        self.texts.hook = on_text
+        try:
+            return self.ask(body)
+        finally:
+            self.texts.hook = None
+
     def ask_one(self, body, cancel):
         got = self.read_body(body)
         if got is None:
@@ -442,7 +452,7 @@ class AskService:
         if cancel.is_set():                          # a Stop that came before the record went in: the request goes out cancelled, so the provider never starts it
             run.cancel.set()
         try:
-            reply = ask.ask_provider(self.provider, replace(request, owner=self.owner, on_step=step, connectors=on_connectors, person=settings.profile(self.data_dir)["name"], cancel=run.cancel), codes=(code,), exists=lambda ref: ref in facts,
+            reply = ask.ask_provider(self.provider, replace(request, owner=self.owner, on_step=step, on_text=getattr(self.texts, "hook", None), connectors=on_connectors, person=settings.profile(self.data_dir)["name"], cancel=run.cancel), codes=(code,), exists=lambda ref: ref in facts,
                                      facts=lambda ref: facts.get(ref))
         finally:
             with self.using_lock:
