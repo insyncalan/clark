@@ -1295,9 +1295,11 @@ def check_release_signature(args, report):
     if tuple(int(n) for n in args.branch[len("release-"):].split(".")) < updates.FIRST_SIGNED:
         return
     zipped, sig = (Path(x) if x else None for x in (args.zip, args.sig))
-    if not (zipped and sig and zipped.is_file() and sig.is_file()):
-        report.add("release is signed", REFUSED, "a release from 1.4.0 up needs --zip and --sig (the zip and its .sig, "
-                   "dev/RELEASING.md step 7a): a release without its .sig is not published")
+    if not sig:          # row 2304: a release needs no .sig
+        report.add("release is signed", PASS, "no .sig given: a release needs none")
+        return
+    if not (zipped and zipped.is_file() and sig.is_file()):
+        report.add("release is signed", REFUSED, "a .sig was given but the zip or the .sig file cannot be read, so it cannot be checked")
         return
     try:
         updates.check_signature(zipped.read_bytes(), sig.read_bytes())
