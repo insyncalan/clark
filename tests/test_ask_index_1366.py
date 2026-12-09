@@ -856,19 +856,21 @@ class UsedLine(unittest.TestCase):
 
 
     def test_people_contract_warning_and_used_line_with_index_passages(self):
-        """AP28: (a) the Used line lists the indexed file; (b) PARITY PIN ONLY: main has no caller of sensitive_names in the answer path, so the answer
-        carries the same warning field(s) and value(s) for index passages as for raw passages (both empty today)."""
-        (self.d / "saved" / "staff.txt").write_text(
-            "The zqusedline tank rota: Marta Quillfeather signs the zqusedline service contract with Brightwell Fictional Ltd.", encoding="utf-8")
+        """AP28 (amended, Romanoff 21:37 09-12): the warning lives in the Settings folders reply (row 1365), no code puts it in an ask answer, so (a) with the index
+        answering, the Used line lists the indexed file as the raw reader does, and (b) the folders reply for the same folder still carries the people and contract
+        warning for a folder whose name holds a contract word, with the index built over it."""
+        from clark import ask_folders
+        (self.d / "saved" / "Contract 2026").mkdir()
+        (self.d / "saved" / "Contract 2026" / "terms.txt").write_text("The zqusedline service terms: Brightwell Fictional Ltd.", encoding="utf-8")
         by_index, by_raw = self.ask(True), self.ask(False)
         files = sorted(s["file"] for s in by_index["sources"] if s["file"])
-        self.assertIn("saved/staff.txt", files, by_index["sources"])
         self.assertIn("saved/plan.txt", files, by_index["sources"])
         self.assertEqual(files, sorted(s["file"] for s in by_raw["sources"] if s["file"]))
-        keys = lambda got: sorted(k for k in got if "warn" in k.lower() or "sensitive" in k.lower() or "contract" in k.lower() or "people" in k.lower())
-        self.assertEqual(keys(by_index), keys(by_raw))
-        for k in keys(by_index):
-            self.assertEqual(by_index[k], by_raw[k], k)
+        self.assertTrue(ix.path_for(self.d / "data", "ABC").exists(), "the index is built over the folder")
+        svc = ask_folders.AskFolders(self.d / "clark.db", [], data_dir=self.d / "data", home=self.d, by_user=lambda: "tester")
+        saved = str(self.d / "saved")
+        self.assertEqual(svc.warned([saved]), [{"folder": saved, "accepted": False,
+                                                "items": [{"name": "Contract 2026", "readable_files": 1, "dir": True}]}])
 
 
 if __name__ == "__main__":
