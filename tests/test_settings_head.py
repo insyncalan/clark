@@ -38,7 +38,7 @@ CLASSIC_GROUPS = [("You", [("profile", "Profile", [("Essentials", "essentials-h"
                   ("Project settings", [("reports", "Reports and pages", [("Freshness", "review-days-h"), ("Gantt", "gantt-setting-h"), ("Work items board", "board-setting-h")]),
                                         ("brand", "Brand and publishing", [("Publishing", "client-folder-h"), ("Brands", "brands-h")]), ("people", "People", [("People", "people-h")]),
                                         ("claude", "ask clark", [("Asking", "ask-settings-h")]), ("data", "Data", [("Data", "data-card-h")])]),
-                  ("Help and about", [("version", "Version and updates", [("Version and updates", "update-h"), ("Quit", "quit-h")]), ("logs", "Logs and diagnostics", [("Logs and diagnostics", "diagnostics-h")])])]
+                  ("Help and about", [("version", "Version and updates", [("Version and updates", "update-h"), ("Notices", "notices-settings-h"), ("Quit", "quit-h")]), ("logs", "Logs and diagnostics", [("Logs and diagnostics", "diagnostics-h")])])]
 CLASSIC_PAGES = [page for _, pages in CLASSIC_GROUPS for page in pages]
 GROUPS = OLD_GROUPS      # row 1299 1a: the four groups are the Classic theme's only; these tests run with the Cards look, which keeps the five groups
 PAGES = [page for _, pages in GROUPS for page in pages]      # (slug, menu name, cards)
