@@ -18,7 +18,7 @@ from test_work_items import bundled
 
 LOGIC = SRC / "clark" / "page" / "src" / "edit" / "projectsBulk.js"
 WIDTHS = (1400, 900)
-COPY_COLUMNS = ("asking", "brand", "review_days", "read folders")
+COPY_COLUMNS = ("brand", "review_days", "read folders")
 
 
 def table(db):
@@ -91,6 +91,7 @@ class Bulk(Base):
                     self.assertEqual(p.js("[...document.querySelectorAll('#ov-bulk button')].map(b => b.textContent)"),
                                      ["Asking on", "Asking off", "Apply", "Use defaults", "Copy", "Clear"])
                     self.assertEqual(p.js("document.querySelector('#ov-bulk [data-bulk-copy-from]').getAttribute('aria-label')"), "Copy settings from")
+                    self.assertEqual(p.js("document.querySelector('#ov-bulk [data-bulk=asking-hint]').textContent"), "Asking is one switch for all projects on this computer.")
                     # Apply Review days 60
                     p.js("(() => { const s = document.querySelector('#ov-bulk [data-bulk-days]'); s.value = '60'; s.dispatchEvent(new Event('change', {bubbles: true})); })()")
                     p.js("document.querySelector('#ov-bulk [data-bulk=apply]').click()")
@@ -123,7 +124,7 @@ class Bulk(Base):
                     self.assertEqual(self.stored(), start)
 
     def test_bulk_bar_apply_copy_and_one_undo_rules(self):
-        """Part 2 of AP1: the page's rules with a fake API: Asking on/off, Copy moves the 4 values (asking, brand, review days, read folders), one Undo takes back every step."""
+        """Part 2 of AP1: the page's rules with a fake API: Asking on/off, Asking is one step that counts no project, Copy moves brand, review days and read folders and leaves Asking alone, one Undo takes back every step."""
         script = (bundled(LOGIC, "PB") + ";\n(async () => {" + """
           const log = [], rows = [
             { code: "SRC", asking: true, brand: "generic", review_days: 30, folders: 2 },
@@ -140,8 +141,13 @@ class Bulk(Base):
           const on = await PB.runBulk(api, { kind: "asking", on: true }, rows, ["AAA", "BBB"]);
           const copy = await PB.runBulk(api, { kind: "copy", from: "SRC" }, rows, ["AAA", "BBB"]);
           await PB.undoBulk(api, copy.steps);
+          const off = await PB.runBulk(api, { kind: "asking", on: false }, rows, ["SRC"]);
+          const askLog = log.filter((e) => e[0] === "asking").length;
+          const copyOnly = await PB.runBulk(api, { kind: "copy", from: "SRC" }, [{ ...rows[0] }, { ...rows[1], brand: "generic", review_days: 30 }], ["AAA"]);
           const none = await PB.runBulk(api, { kind: "days", days: 30 }, rows, ["BBB"]);
           return JSON.stringify({ on: [on.changed, on.steps.length], copy: [copy.changed, copy.steps.length], none: [none.changed, none.steps.length],
+            all: [on.all, copy.all, off.all, off.changed, askLog], copyOnly: [copyOnly.changed, copyOnly.all, copyOnly.steps.length],
+            askWords: [PB.WORDS.asking_all, PB.WORDS.asking_hint],
             words: [PB.changedWords(1), PB.changedWords(2), PB.selectedWords(3)], log });
         })()""")
         with chrome() as cdp:
@@ -151,7 +157,12 @@ class Bulk(Base):
             self.assertNotIn("exceptionDetails", res, res)
             out = json.loads(res["result"]["value"])
         self.assertEqual(out["words"], ["Changed 1 project.", "Changed 2 projects.", "3 selected"])
-        self.assertEqual(out["on"], [2, 1], "Asking on: two projects change, in one step (asking is one switch for this computer)")
+        self.assertEqual(out["on"], [0, 1], "Asking on: one step for the computer, no per-project count")
+        self.assertEqual(out["all"][:4], [True, False, True, 0], "only the Asking button answers 'all'; Copy never does; Asking counts no project")
+        self.assertEqual(out["askWords"], ["Changed for all projects.", "Asking is one switch for all projects on this computer."])
+        self.assertNotIn(out["askWords"][0], out["words"], "the Asking toast is not 'Changed 2 projects.'")
+        self.assertEqual(out["all"][4], 2, "setAsking ran for the two Asking buttons only (not for Copy from SRC whose Asking differs)")
+        self.assertEqual(out["copyOnly"][1:], [False, out["copyOnly"][2]], "Copy: no 'all'")
         log = out["log"]
         self.assertIn(["change", "AAA", {"brand": "generic", "review_after_days": 30}], log, "brand and review days copied to AAA in one change")
         self.assertIn(["folder", "BBB", "/b"], log, "BBB had /a already: only /b is added")

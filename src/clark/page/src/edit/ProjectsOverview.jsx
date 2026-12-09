@@ -53,7 +53,7 @@ export function ProjectsOverview({ read = () => zoneFetch("/api/projects-overvie
     try {
       const done = await runBulk(bulk, action, rows, mine);
       await load();
-      if (done.steps.length) sayLocalUndo("done", changedWords(done.changed), async () => { await undoBulk(bulk, done.steps); await load(); say("done", "Undone."); });
+      if (done.steps.length) sayLocalUndo("done", done.all ? WORDS.asking_all : changedWords(done.changed), async () => { await undoBulk(bulk, done.steps); await load(); say("done", "Undone."); });
     } finally { setBusy(false); }
   };
   const defaultDays = Number.isInteger(body.default_review_days) ? body.default_review_days : DAYS[1];
@@ -80,6 +80,7 @@ export function ProjectsOverview({ read = () => zoneFetch("/api/projects-overvie
           </select>
           <button type="button" class="btn sm" data-bulk="copy" disabled={busy || !from} onClick={() => run({ kind: "copy", from })}>{WORDS.copy}</button>
           <button type="button" class="btn sm quiet" data-bulk="clear" onClick={() => setPicked([])}>{WORDS.clear}</button>
+          <p class="muted" data-bulk="asking-hint">{WORDS.asking_hint}</p>
         </div>
       ) : null}
       <table class="items ov-table" aria-label="Projects overview">
