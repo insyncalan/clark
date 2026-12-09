@@ -143,6 +143,8 @@ export const askEnabledChange = (enabled) => changing("POST", "/api/ask-enabled"
 
 // Row 1046: the notices in the file or folder set in Settings. GET /api/notices answers {ok, why, notices}; read only.
 export const noticesRead = () => call("GET", "/api/notices");
+// Row 1710: POST /api/notices takes {path} (a full path; an empty text turns notices off) and answers {ok, path} or {ok: false, code, message}; GET also answers `path`, what is saved ("" for none).
+export const noticesChange = (path) => call("POST", "/api/notices", { path });
 // The theme for this computer (row 1269): GET /api/theme answers {ok, theme: "classic" | "cards", saved}; POST takes {theme}.
 export const themeRead = () => call("GET", "/api/theme");
 export const themeChange = (theme) => call("POST", "/api/theme", { theme });
