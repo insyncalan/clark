@@ -16,7 +16,7 @@ on:
 
 concurrency:
   group: bifrost-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
