@@ -1,6 +1,6 @@
 // Row 1299 (S3, read only, Classic only): the Projects overview at the head of the All projects page. One row for each live project with the values
 // that matter (GET /api/projects-overview, projects_overview.py), a click on a value opens that setting for that project, a filter for what needs a look.
-// Grey is the default, amber is an override or something to fix. Row 1299 AP16: tick rows and a bar changes them in one step (POST /api/projects-overview), with one Undo. The words are the ticket's ruling.
+// Grey is the default, amber is an override or something to fix. Row 1706 AP16: tick rows and a bar changes them in one step (POST /api/projects-overview), with one Undo. The words are the ticket's ruling.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { zoneFetch } from "../api.js";
 import { token, showSettings, chooseSettingsProject, switchTabs } from "../stores/report.js";
@@ -8,7 +8,7 @@ import { token, showSettings, chooseSettingsProject, switchTabs } from "../store
 export const INTRO = "Every project at a glance. Click a value to open that setting for the project. Grey is the default, amber is an override or something to fix.";
 export const TICK = "Tick rows to change several at once.";
 export const DAYS = [7, 14, 30, 60];
-export const changed = (n) => `Changed ${n} project(s).`;
+export const changed = (n) => `Changed ${n} project${n === 1 ? "" : "s"}.`;
 export const COLUMNS = ["Project", "Asking", "Brand", "Read folders", "Review days", "Client folder", "Last backup"];
 export const NOT_SET = "Not set";
 export const looking = (n) => `${n} to look at`;
@@ -106,7 +106,7 @@ export function ProjectsOverview({ read = fetchOverview, send = postBulk }) {
           {shown.map((r) => (
             <tr key={r.code} data-ov-project={r.code}>
               <td><input type="checkbox" aria-label={`Select ${r.code}`} checked={codes.includes(r.code)} onChange={(e) => tick(r.code, e.currentTarget.checked)} /> <b>{r.name}</b> <span class="muted">{r.code}</span></td>
-              {val(r, "asking", r.asking ? "On" : "Off", r.attention.includes("asking_no_folders"))}
+              {val(r, "asking", r.ask_off || !r.asking ? "Off" : "On", r.ask_off || r.attention.includes("asking_no_folders"))}
               {val(r, "brand", brandWords(r.brand), r.brand_override)}
               {val(r, "folders", String(r.folders), r.attention.includes("asking_no_folders"))}
               {val(r, "review", String(r.review_days), r.review_override)}

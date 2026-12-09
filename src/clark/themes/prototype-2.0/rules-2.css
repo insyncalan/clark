@@ -133,7 +133,7 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .ov .ov-val { all: unset; box-sizing: border-box; cursor: pointer; color: var(--grey-700); text-decoration: underline; text-decoration-color: var(--grey-300); }
 .ov .ov-val.ov-amber { color: var(--status-amber-text); }
 .ov .ov-val:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
-/* Row 1299 AP16 (bulk bar, Classic only): the bar over the table once a row is ticked, wrapping inside the content width at 1400 and 900, and the result line with its one Undo. Lengths in rem and tokens. */
+/* Row 1706 AP16 (bulk bar, Classic only): the bar over the table once a row is ticked, wrapping inside the content width at 1400 and 900, and the result line with its one Undo. Lengths in rem and tokens. */
 .ov .ov-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--grey-300); border-radius: var(--radius-2, 0.5rem); }
 .ov .ov-bar label { display: inline-flex; align-items: center; gap: var(--space-1); }
 .ov .ov-result { margin: 0 0 var(--space-3); }

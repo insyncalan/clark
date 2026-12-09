@@ -12,7 +12,7 @@ newest backup of this computer (backups are not per project), as whole days; non
 Answer: (200, {ok, projects: [{code, name, asking, brand, brand_override, folders, review_days, review_override, client_folder, last_backup_days,
 attention: [code, ...]}], attention_count, default_brand, default_review_days}) or (status, {ok: False, code, message}). `attention_count` is the number
 of projects with at least one thing to look at. The page words everything; this module sends codes and numbers.
-The Asking cell shows the computer-wide switch; a project's own ask_off is written by the bulk bar and is not shown there (by design until a ruling).
+The Asking cell shows the project's own ask_off: amber Off when it is set, else the computer-wide switch (Romanoff's ruling).
 """
 import re
 import threading
@@ -94,7 +94,7 @@ def overview_rows(projects, folder_counts, shared, asking, default_days, backup_
         name, brand, client = p.get("name"), p.get("brand"), p.get("publish_client")
         brand = brand if isinstance(brand, str) and brand else BRAND_DEFAULT
         days = review_days_for(p)
-        row = {"code": p["code"], "name": name if isinstance(name, str) and name.strip() else p["code"], "asking": asking is True,
+        row = {"code": p["code"], "name": name if isinstance(name, str) and name.strip() else p["code"], "asking": asking is True, "ask_off": bool(p.get("ask_off")),
                "brand": brand, "brand_override": brand != BRAND_DEFAULT,
                "folders": effective_folders(folder_counts.get(p["code"], []), shared),
                "review_days": days, "review_override": days != default_days,
@@ -151,7 +151,7 @@ class ProjectsOverview:
                      "default_brand": BRAND_DEFAULT, "default_review_days": default_days}
 
 
-    # ----- bulk change (row 1299 AP16): tick rows, Apply, Copy from, one Undo -----
+    # ----- bulk change (row 1706 AP16): tick rows, Apply, Copy from, one Undo -----
     def shape(self, body):
         """(kind, codes, value) for a body this module takes, or (None, code, None) with the refusal's code. Takes only
         {"undo": step} or {"codes": [...], "action": one of ACTIONS} with "on" (asking), "days" (days) or "from" (copy)."""
@@ -178,7 +178,7 @@ class ProjectsOverview:
         return action, codes, value
 
     def answer(self, step, n):
-        body = {"ok": True, "changed": n, "message": f"Changed {n} project(s)."}
+        body = {"ok": True, "changed": n, "message": f"Changed {n} project{'' if n == 1 else 's'}."}
         if step:
             body["apply_id"] = step
         return 200, body
