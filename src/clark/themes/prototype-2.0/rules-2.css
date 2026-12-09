@@ -681,6 +681,8 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 .set-win .set-cards .set-row-ctl input.defaults-days { width: 4.375rem; flex: none; }
 /* Row 1705: the Dashboard Milestones Today pill text is --white (4.5:1 on the navy fill in light and dark); shell.css (shared with Cards, frozen) keeps its own rule. rules.css and rules-1b.css are at the 128 KiB limit, so the rule lives here. */
 .msv[data-place^="sec-"] .mv-today b { color: var(--white); }
+/* Row 2293 (Classic only): .slash-test input (rules-1b.css) gives every input in the Test it panel width 100%, which pushed the picker checkboxes onto their own line; the picker checkbox keeps its natural size, beside its label. */
+.slash-live-pick .slash-live-item input[type="checkbox"] { width: auto; vertical-align: middle; }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
 .fline-tail .vicons .seg.lsw button[aria-pressed="true"]:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
 @media (max-width: 900px) { .vtabs { flex-wrap: wrap; overflow-x: visible; } }
