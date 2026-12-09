@@ -541,13 +541,13 @@ class TheFilesRules(Base):
     def test_a_change_answers_with_its_step_and_no_message(self):
         status, got = self.api("POST", {"on": False})
         self.assertEqual(status, 200)
-        self.assertEqual(sorted(got), ["allowed", "apply_id", "off_here", "ok", "on", "saved"])
+        self.assertEqual(sorted(got), ["allowed", "apply_id", "off_here", "ok", "on", "pictures_allowed", "pictures_off_here", "pictures_on", "saved"])
         self.assertEqual((got["ok"], got["saved"], got["on"], got["off_here"], got["allowed"]), (True, True, False, False, False))
         self.assertIsInstance(got["apply_id"], int)
         status, got = self.api("POST", {"on": True})
         self.assertEqual((got["on"], got["saved"]), (True, True))
         status, got = self.api("POST", {"project": "PUB", "off_here": True})
-        self.assertEqual(sorted(got), ["allowed", "apply_id", "off_here", "ok", "on", "saved"])
+        self.assertEqual(sorted(got), ["allowed", "apply_id", "off_here", "ok", "on", "pictures_allowed", "pictures_off_here", "pictures_on", "saved"])
         self.assertEqual((got["on"], got["off_here"], got["allowed"]), (True, True, False))
 
     def test_the_same_setting_again_says_so_and_writes_no_step(self):
