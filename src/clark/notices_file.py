@@ -102,3 +102,20 @@ class Notices:
             return 200, {"ok": True, "why": "off", "notices": []}
         found, why = read_within(place, self.timeout)
         return 200, {"ok": True, "why": why, "notices": found}
+
+    def saved(self):
+        """The saved place as text, "" when none is set: what the Settings card shows in its field."""
+        place = settings.notices_path(self.data_dir)
+        return str(place) if place else ""
+
+    def change(self, body):
+        """(status, body) for POST /api/notices {path}: the path text is saved, or turns notices off when empty. A text that is not a full path
+        is refused in the setter's own words and nothing is saved. Any other body is a bad request."""
+        if not isinstance(body, dict) or set(body) != {"path"} or not (body["path"] is None or isinstance(body["path"], str)):
+            return 400, {"ok": False, "code": "bad_request", "message": "That request was not understood. Nothing was changed."}
+        try:
+            saved = settings.set_notices_path(self.data_dir, body["path"])
+        except ValueError as e:
+            code = "unreadable" if str(e) == settings.NOTICES_UNREADABLE else "bad_path"
+            return (409 if code == "unreadable" else 400), {"ok": False, "code": code, "message": str(e)}
+        return 200, {"ok": True, "path": str(saved) if saved else ""}
