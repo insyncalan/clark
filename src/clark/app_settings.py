@@ -28,7 +28,7 @@ ASK_FIELDS = ("ask_enabled", "updated_at")
 THEME_FIELDS = ("theme", "updated_at")
 CODE_FULL = re.compile(CODE_RE)
 CONNECTOR_FIELDS = ("is_on", "off", "updated_at")
-FILES_FIELDS = ("ask_files", "ask_files_off", "updated_at")
+FILES_FIELDS = ("ask_files", "ask_files_off", "ask_pictures", "ask_pictures_off", "updated_at")
 NEW_FIELDS = ("ask_new_projects", "ask_off", "updated_at")
 
 MESSAGES = {
@@ -343,11 +343,16 @@ class AppSettings:
     # turn-off (false without a project), `allowed` is on and not off_here (false without a project). POST takes exactly one of {"on": bool} (every project),
     # {"project", "off_here": bool} (that project alone) or {"undo": apply_id}; every POST answers the same body. Only the two flags are kept. The ask route reads
     # the same two flags again for every question that carries files (ask_service.py), so a stale page cannot send one.
+    # Row 1786: the Pictures switch rides the same route, beside the files fields: the answer also has `pictures_on`, `pictures_off_here` and `pictures_allowed` (the
+    # same meaning, for a PNG or JPEG), and POST also takes exactly {"pictures": bool} (every project) or {"project", "pictures_off_here": bool} (that project alone).
     def answer_files(self, store, project=None, message=None, apply_id=None):
         on = store.ask_files_on()
         off_here = bool(project) and store.ask_files_off_here(project)
         body = {"ok": True, "saved": "ask_files" in columns(store.con, "app_settings") and store.settings_ready(), "on": on, "off_here": off_here,
                 "allowed": bool(project) and on and not off_here}
+        pictures_on = store.ask_pictures_on()
+        pictures_off_here = bool(project) and store.ask_pictures_off_here(project)
+        body.update({"pictures_on": pictures_on, "pictures_off_here": pictures_off_here, "pictures_allowed": bool(project) and pictures_on and not pictures_off_here})
         if message:
             body["message"] = message
         if apply_id:
@@ -387,6 +392,16 @@ class AppSettings:
                 return 400, self.fail("bad_value")
             if type(body["project"]) is not str or not CODE_FULL.fullmatch(body["project"]):
                 return 400, self.fail("bad_project")
+        elif keys == {"pictures"}:
+            kind = "pictures"
+            if type(body["pictures"]) is not bool:
+                return 400, self.fail("bad_value")
+        elif keys == {"project", "pictures_off_here"}:
+            kind = "pictures_project"
+            if type(body["pictures_off_here"]) is not bool:
+                return 400, self.fail("bad_value")
+            if type(body["project"]) is not str or not CODE_FULL.fullmatch(body["project"]):
+                return 400, self.fail("bad_project")
         else:
             return 400, self.fail("bad_request")
         with self.lock:
@@ -396,6 +411,8 @@ class AppSettings:
                 return 409, self.fail("busy", MESSAGES["busy"])
             try:
                 if not store.settings_ready() or "ask_files" not in columns(store.con, "app_settings"):
+                    return 409, self.fail("not_ready")
+                if kind in ("pictures", "pictures_project") and ("ask_pictures" not in columns(store.con, "app_settings") or "ask_pictures_off" not in columns(store.con, "projects")):
                     return 409, self.fail("not_ready")
                 if kind == "undo":
                     rows = store.step_rows(body["undo"])
@@ -417,9 +434,23 @@ class AppSettings:
                     if step is False:
                         return 409, self.fail("cant_save")
                     return self.answer_files(store, None, None, step)
+                if kind == "pictures":
+                    if store.ask_pictures_on() == body["pictures"]:
+                        return self.answer_files(store, None, MESSAGES["same"])
+                    step = self.save(store, lambda st: st.update("app_settings", "1", {"ask_pictures": 1 if body["pictures"] else 0}))
+                    if step is False:
+                        return 409, self.fail("cant_save")
+                    return self.answer_files(store, None, None, step)
                 project = body["project"]
                 if not self.project_known(store, project):
                     return 404, self.fail("bad_project")
+                if kind == "pictures_project":
+                    if store.ask_pictures_off_here(project) == body["pictures_off_here"]:
+                        return self.answer_files(store, project, MESSAGES["same"])
+                    step = self.save(store, lambda st: st.update("projects", project, {"ask_pictures_off": 1 if body["pictures_off_here"] else 0}))
+                    if step is False:
+                        return 409, self.fail("cant_save")
+                    return self.answer_files(store, project, None, step)
                 if store.ask_files_off_here(project) == body["off_here"]:
                     return self.answer_files(store, project, MESSAGES["same"])
                 step = self.save(store, lambda st: st.update("projects", project, {"ask_files_off": 1 if body["off_here"] else 0}))
