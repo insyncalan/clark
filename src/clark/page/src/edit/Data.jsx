@@ -22,11 +22,16 @@ async function downloadTemplate() {
 // NOT BUILT (needs the guarded server export): one workbook with a Project column. Until then each ticked project downloads its own workbook.
 // The note under the button ("One workbook, a Project column on every sheet") is the ticket's wording; the page still saves one workbook per ticked project.
 // A project that fails does not stop the rest; with more than one project and any failure the last message is "Saved N of M".
+let runningTicked = false;                          // a second click while a run is going does nothing, so a busy project is never counted as a failure
 async function exportTicked(codes) {
+  if (runningTicked) return;
+  runningTicked = true;
   let saved = 0;
-  for (const c of codes) {
-    try { if (await exportExcel(c)) saved++; } catch (e) { /* the next project still runs; the summary below counts it */ }
-  }
+  try {
+    for (const c of codes) {
+      try { if (await exportExcel(c)) saved++; } catch (e) { /* the next project still runs; the summary below counts it */ }
+    }
+  } finally { runningTicked = false; }
   if (codes.length > 1 && saved < codes.length) say("problem", L.savedOf(saved, codes.length));
 }
 
