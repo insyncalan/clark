@@ -660,6 +660,12 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .pal-row[data-kind="ask clark"] .pal-more { color: var(--status-blue-text); }
 .pal-row[data-kind="ask clark"].on { background: var(--brand-blue-tint); outline-color: var(--brand-blue-strong); }
 
+/* Row 1203 fix after the by-eye at 1400 and 900 (Classic only): the Commitment head no longer runs into Next steps (150px, the head word in 14px capitals needs more than the 110px it had), and the first column keeps room for a use case name to wrap at its spaces, never inside a word (the other columns give it back the width). */
+.ucl-table .c-item { min-width: 150px; }
+.ucl-table .c-cm { width: 150px; }
+@media (min-width: 901px) { .ucl-table .c-where { width: 22%; } .ucl-table .c-owner { width: 160px; } .ucl-table .c-ms { width: 150px; } }      /* above 900 only: the 900 widths (Where it stands 25%, Owner 88px) stay as the older 1325 test pins them */
+.ucl-table .uctitle { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+@media (max-width: 900px) { .ucl-table .c-cm { width: 136px; } .ucl-table.items .c-where { width: 24.5%; } }      /* 900: Commitment is a little narrower and Where it stands gives back a little (still inside the 1325 test's 25% +-1), so the name column can wrap Month end close in 2 lines */
 /* Row 1592 (Classic only; Cards keeps its own rule in shell.css): a full width image section shows its heading (number and title) above the picture, in View and in the published file, like every other section. shell.css hides it for the Cards page; the section's own heading display is the one the shared .sec-head rule gives (flex), so no new size or token. The per-section heading switch (.no-head) still hides it in View. */
 .secs .sec[data-type="imagecap"] > .sec-head:has(~ .tpl-fullimg) { display: flex; }
 /* Row 1606 (Classic only; Cards untouched): a Tile-off section is clear, so the band-coloured strip the comfortable-density left slot paints beside it (rules.css item 1311) goes too. */
