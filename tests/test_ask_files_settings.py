@@ -21,7 +21,7 @@ from clark import store as st
 
 WIDTHS = (1400, 900)
 FAKE = """
-window.__f = {calls: [], on: true, off_here: false};
+window.__f = {calls: [], on: true, off_here: false, pictures: true, pictures_off_here: false};
 const real = window.fetch;
 window.fetch = function (url, opts) {
   if (String(url).indexOf('/api/ask-files') < 0) return real.apply(this, arguments);
@@ -29,7 +29,9 @@ window.fetch = function (url, opts) {
   window.__f.calls.push(body);
   if (body && body.on !== undefined) window.__f.on = body.on;
   if (body && body.off_here !== undefined) window.__f.off_here = body.off_here;
-  return Promise.resolve(new Response(JSON.stringify({ok: true, on: window.__f.on, off_here: window.__f.off_here, allowed: true, apply_id: 7}), {status: 200, headers: {'Content-Type': 'application/json'}}));
+  if (body && body.pictures !== undefined) window.__f.pictures = body.pictures;
+  if (body && body.pictures_off_here !== undefined) window.__f.pictures_off_here = body.pictures_off_here;
+  return Promise.resolve(new Response(JSON.stringify({ok: true, on: window.__f.on, off_here: window.__f.off_here, allowed: true, pictures_on: window.__f.pictures, pictures_off_here: window.__f.pictures_off_here, pictures_allowed: true, apply_id: 7}), {status: 200, headers: {'Content-Type': 'application/json'}}));
 };
 """
 ORDER = "[...document.querySelectorAll('section.setting')].map(s => s.id).filter(i => %s)"
@@ -65,8 +67,8 @@ class FilesCards(unittest.TestCase):
             self.assertTrue(wait(lambda: js("!!document.querySelector('[data-files-switch]')"), 10))
             ids = "['ask-instructions-all-card','ask-files-all','ask-all-folders'].indexOf(i) >= 0"
             self.assertEqual(js("JSON.stringify(" + ORDER % ids + ")"), '["ask-instructions-all-card","ask-files-all","ask-all-folders"]')
-            self.assertEqual(js("document.querySelector('#ask-files-all h2').innerText"), "Files")
-            self.assertEqual(js("[...document.querySelectorAll('#ask-files-all button')].map(b => (b.getAttribute('role') || 'button') + '/' + b.getAttribute('aria-label') + '/' + b.getAttribute('aria-checked')).join()"), "switch/Files/true")
+            self.assertEqual(js("document.querySelector('#ask-files-all h2').innerText"), "Files and pictures")
+            self.assertEqual(js("[...document.querySelectorAll('#ask-files-all button')].map(b => (b.getAttribute('role') || 'button') + '/' + b.getAttribute('aria-label') + '/' + b.getAttribute('aria-checked')).join()"), "switch/Files/true,switch/Pictures/true")
             self.assertFalse(js("!!document.querySelector('#ask-files-project')"), "the project's card is not on the All tab")
             for w in WIDTHS:
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": 900, "deviceScaleFactor": 1, "mobile": False}, self.sid)
@@ -85,8 +87,8 @@ class FilesCards(unittest.TestCase):
             self.assertTrue(wait(lambda: js("!!document.querySelector('[data-files-here]')"), 10))
             ids = "['ask-folders-card','ask-instructions-own-card','ask-files-project'].indexOf(i) >= 0"
             self.assertEqual(js("JSON.stringify(" + ORDER % ids + ")"), '["ask-folders-card","ask-instructions-own-card","ask-files-project"]')
-            self.assertEqual(js("document.querySelector('#ask-files-project h2').innerText"), "Files in ABC")
-            self.assertEqual(js("[...document.querySelectorAll('#ask-files-project button')].map(b => (b.getAttribute('role') || 'button') + '/' + b.getAttribute('aria-label') + '/' + b.getAttribute('aria-checked')).join()"), "switch/Files in ABC/true")
+            self.assertEqual(js("document.querySelector('#ask-files-project h2').innerText"), "Files and pictures in ABC")
+            self.assertEqual(js("[...document.querySelectorAll('#ask-files-project button')].map(b => (b.getAttribute('role') || 'button') + '/' + b.getAttribute('aria-label') + '/' + b.getAttribute('aria-checked')).join()"), "switch/Files in ABC/true,switch/Pictures in ABC/true")
             self.assertFalse(js("!!document.querySelector('#ask-files-all')"), "the All card is not on a project's tab")
             for w in WIDTHS:
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": 900, "deviceScaleFactor": 1, "mobile": False}, self.sid)
@@ -96,8 +98,8 @@ class FilesCards(unittest.TestCase):
             self.assertTrue(wait(lambda: js("document.querySelector('[data-files-here]').getAttribute('aria-checked')") == "false", 10))
             self.assertEqual(js("JSON.stringify(window.__f.calls.slice(-1)[0])"), '{"project":"ABC","off_here":true}')
 
-    def test_there_is_no_pictures_switch_on_either_tab_at_1400_and_900(self):
-        """Row 1294 AP4: nothing reads a picture yet, so Files for asking has no Pictures switch: the card has the one Files control and only its own words, and nothing on the tab speaks of pictures."""
+    def test_the_card_has_the_files_switch_and_the_pictures_switch_and_only_their_words_at_1400_and_900(self):
+        """Row 1786 (replaces row 1294 AP4's no-Pictures-switch check): the card has the Files control and the one Pictures control and only their own words, and the only words about pictures on the tab are the heading and the Pictures switch."""
         kinds = "button, input, select, textarea, a, [role], [tabindex]"
         card_probe = ("(function(){const c = document.querySelector('%s');"
                       " const attrs = e => ['title', 'alt', 'placeholder', 'aria-label'].map(a => e.getAttribute(a) || '').join(' ');"
@@ -109,22 +111,23 @@ class FilesCards(unittest.TestCase):
                 " const names = ['title', 'alt', 'placeholder', 'aria-label', 'value'].map(a => e.getAttribute(a) || '').join(' ').trim();"
                 " return [own, names].filter(x => /picture|image|photo|screenshot/i.test(x));}))")
         sections = "JSON.stringify([...document.querySelectorAll('section.setting')].map(s => s.id))"
-        line = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself."
-        cases = (("all", "#ask-files-all", "[data-files-switch]", ALL_SECTIONS,
-                  {"controls": ["BUTTON/switch/Files", "DIV/alert/"], "text": "Files" + line, "names": ["Files"]}),
-                 ("project", "#ask-files-project", "[data-files-here]", PROJECT_SECTIONS,
-                  {"controls": ["BUTTON/switch/Files in ABC", "DIV/alert/"], "text": "Files in ABCFiles On for all projects. Turn it off here for ABC only.", "names": ["Files in ABC"]}))
-        for tab, card, switch, order, expected in cases:
+        line = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm), PowerPoint, PNG and JPEG (5 files of 10 MB, for that question only). A project can turn these off for itself."
+        cases = (("all", "#ask-files-all", "[data-pictures-switch]", ALL_SECTIONS,
+                  {"controls": ["BUTTON/switch/Files", "BUTTON/switch/Pictures", "DIV/alert/"], "text": "Files and pictures" + line + "FilesPictures", "names": ["Files", "Pictures"]},
+                  ["Files and pictures", "Pictures", "Pictures"]),
+                 ("project", "#ask-files-project", "[data-pictures-here]", PROJECT_SECTIONS,
+                  {"controls": ["BUTTON/switch/Files in ABC", "BUTTON/switch/Pictures in ABC", "DIV/alert/"],
+                   "text": "Files and pictures in ABCFiles On for all projects. Turn it off here for ABC only.Pictures On for all projects.", "names": ["Files in ABC", "Pictures in ABC"]},
+                  ["Files and pictures in ABC", "Pictures", "Pictures in ABC"]))
+        for tab, card, switch, order, expected, hits in cases:
             for w in WIDTHS:
                 with self.subTest(tab=tab, width=w), chrome() as cdp:
                     js = self.show(cdp, tab)
                     cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": 900, "deviceScaleFactor": 1, "mobile": False}, self.sid)
                     self.assertTrue(wait(lambda: js("!!document.querySelector('%s')" % switch), 10))
-                    self.assertEqual(json.loads(js(card_probe % card)), expected, "the card has the one Files control and only its own words")
+                    self.assertEqual(json.loads(js(card_probe % card)), expected, "the card has the Files and Pictures controls and only their own words")
                     self.assertEqual(json.loads(js(sections)), order, "the tab has exactly these cards")
-                    for hit in json.loads(js(scan)):
-                        self.assertIn("text, Markdown, CSV, PDF, Word, Excel", hit, "a word about pictures on the Claude tab outside the known Files line")
-                        self.assertEqual(hit, line)
+                    self.assertEqual(json.loads(js(scan)), hits, "the only words about pictures are the heading and the Pictures switch")
 
     # The migration (schema 32 to 33): the two columns, added once, no value changed.
     def test_the_migration_keeps_an_old_file_and_a_second_run_keeps_a_set_switch(self):

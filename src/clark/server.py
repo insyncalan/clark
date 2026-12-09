@@ -49,7 +49,7 @@ Routes:
 - POST /api/logging      set Normal or Debug (#110); POST /api/logging/open-folder shows the log folder
 - POST /api/draft-email  Draft email (#50): the ticks and the email text from the builder; read only, never sends (draft_email_feed.make)
 - POST /api/draft-email/sent  "I sent it" (#50): records the ids, the mode and the day, and one History sentence (the recipient's name and the subject, composed here; never the address or the body) (draft_email_feed.make_sent)
-- GET  /api/ask-files[?project=CODE] and POST /api/ask-files {on} | {project, off_here} | {undo}: the Files switch, for all projects and one project's own turn-off (row 1294; app_settings.py)
+- GET  /api/ask-files[?project=CODE] and POST /api/ask-files {on} | {project, off_here} | {undo}: the Files switch, for all projects and one project's own turn-off (row 1294; app_settings.py); row 1786 adds {pictures} | {project, pictures_off_here} for the Pictures switch
 - GET  /api/ask-commands?project=CODE and POST /api/ask-commands {scope, project?, action: save | remove | reset, ...}: the slash commands of ask clark (row 1295; ask_commands_service.py)
 - GET  /api/projects-overview  each live project's settings values for the Projects overview, read only (row 1299 S3; projects_overview.py)
 - GET  /api/ask-new-projects[?project=CODE] and POST /api/ask-new-projects {on} | {project, off_here} | {undo}: the starting value of asking for new projects and a project's own asking (row 1294; app_settings.py)
