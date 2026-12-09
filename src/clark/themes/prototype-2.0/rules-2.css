@@ -145,7 +145,7 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .set-tile { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: var(--space-2); border-radius: 7px; background: var(--brand-blue); color: var(--set-tile-ink); }
 .set-tile .i { width: 16px; height: 16px; }
 /* Row 1299 AP6 (ruling Q1): each page's tile has its own fill, the mock-up's (FINAL-settings-A7.html:46), the same in light and dark, with a white glyph (3:1 or more). The fills are Theme-only tokens in tokens.css (--set-tile-<slug>; no colour literal here: the Row 1336, 1350 and 1393 tests read this stretch of the file). Brand's amber is one step darker than the mock-up's, which measures 2.996 to 1 against white. */
-.set-tile-profile { background: var(--set-tile-profile); } .set-tile-appearance { background: var(--set-tile-appearance); } .set-tile-theme { background: var(--set-tile-theme); } .set-tile-projects { background: var(--set-tile-projects); } .set-tile-backups { background: var(--set-tile-backups); } .set-tile-reports { background: var(--set-tile-reports); } .set-tile-folder { background: var(--set-tile-folder); } .set-tile-brand { background: var(--set-tile-brand); } .set-tile-people { background: var(--set-tile-people); } .set-tile-claude { background: var(--set-tile-claude); } .set-tile-data { background: var(--set-tile-data); } .set-tile-version { background: var(--set-tile-version); } .set-tile-logs { background: var(--set-tile-logs); }
+.set-tile-profile { background: var(--set-tile-profile); } .set-tile-appearance { background: var(--set-tile-appearance); } .set-tile-theme { background: var(--set-tile-theme); } .set-tile-projects { background: var(--set-tile-projects); } .set-tile-defaults { background: var(--set-tile-defaults); } .set-tile-backups { background: var(--set-tile-backups); } .set-tile-reports { background: var(--set-tile-reports); } .set-tile-folder { background: var(--set-tile-folder); } .set-tile-brand { background: var(--set-tile-brand); } .set-tile-people { background: var(--set-tile-people); } .set-tile-claude { background: var(--set-tile-claude); } .set-tile-data { background: var(--set-tile-data); } .set-tile-version { background: var(--set-tile-version); } .set-tile-logs { background: var(--set-tile-logs); }
 /* Row 1299 AP5: the menu row is padding 5px 8px with 9px corners, as the mock-up's .p (FINAL-settings-A7.html:12). */
 .set-win .set-chip { padding: 5px 8px; }
 .set-win .set-chip, .set-win .set-chip[aria-current], .set-win .set-chip[aria-current]:hover { border-radius: 9px; }      /* every row incl. the open one is 9px (ruling 23-11, mock-up A7:12 '.p{padding:5px 8px;border-radius:9px}'; '.p.on' only adds colour); wins over rules.css's 10px of the ruling of 20-11 */
@@ -205,6 +205,37 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .bell-acts { display: flex; gap: 12px; align-items: center; }
 .bell-act { all: unset; cursor: pointer; padding: 2px 10px; border: 1px solid currentColor; border-radius: var(--radius-sm); }
 .bell-empty { margin: 0; }
+/* Row 1626 (the splash and the failure card, Classic only; Cards keeps its page): the accepted mock-up's measures. The splash covers the whole window (position fixed, inset 0); the panel is min(520px, 92%) wide at 1400 and at 900. */
+:root { --ready-bg: var(--grey-50); --ready-panel: var(--surface); --ready-border: var(--grey-200); --ready-edge: var(--control-edge); --ready-title: var(--heading); --ready-muted: var(--text-muted); --ready-ink: var(--text); --ready-done: var(--status-green-text); --ready-run: var(--status-blue-text); }
+.ready-splash { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; background: var(--ready-bg); }
+.ready-panel { box-sizing: border-box; width: min(520px, 92%); padding: 28px; border: 1px solid var(--ready-edge); border-radius: 8px; background: var(--ready-panel); box-shadow: 0 1px 2px var(--set-shadow), 0 2px 8px var(--set-shadow); }
+.ready-panel h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; color: var(--ready-title); }
+.ready-line { margin: 0 0 18px; font-size: 14px; line-height: 1.5; color: var(--ready-muted); }
+.ready-steps { margin: 0; padding: 0; list-style: none; }
+.ready-steps li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--ready-border); font-size: 14px; line-height: 1.5; color: var(--ready-title); }
+.ready-steps li[data-state="todo"] { color: var(--ready-muted); }
+.ready-mark { flex: none; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid var(--ready-edge); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; }
+.ready-steps li[data-state="done"] .ready-mark { border-color: var(--ready-done); color: var(--ready-done); }
+.ready-steps li[data-state="running"] .ready-mark { border-color: var(--ready-edge); border-top-color: var(--ready-run); }
+.ready-label { flex: 1; min-width: 0; }
+.ready-note { color: var(--ready-muted); }
+.ready-time { flex: none; text-align: right; font-size: 13px; color: var(--ready-muted); }
+.ready-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; font-size: 13px; color: var(--ready-muted); }
+.ready-foot .btn { font-size: 14px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--ready-edge); background: var(--ready-panel); color: var(--ready-ink); }
+.ready-skipped { margin: 12px 0 0; font-size: 13px; color: var(--ready-muted); }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) .ready-spin { animation: ready-spin 1s linear infinite; } }
+@keyframes ready-spin { to { transform: rotate(360deg); } }
+.ready-card { box-sizing: border-box; margin: 16px 20px 0; padding: 14px 16px; border: 1px solid var(--ready-edge); border-radius: 8px; background: var(--ready-panel); color: var(--ready-ink); }
+.ready-card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.ready-card p { margin: 0 0 8px; font-size: 14px; }
+.ready-card .ready-actions { margin: 8px 0 0; }
+.ready-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--ready-ink); }
+.ready-picker .ready-picker-label { margin-right: 4px; font-size: 14px; }
+.ready-picker .btn { padding: 5px 12px; border-radius: 6px; font-size: 14px; border: 1px solid var(--ready-edge); background: var(--ready-panel); color: var(--ready-ink); }
+.ready-picker .btn[aria-checked="true"] { background: var(--ready-title); color: var(--ready-panel); font-weight: 600; }
+.ready-card .btn { padding: 5px 12px; border-radius: 6px; font-size: 14px; border: 1px solid var(--ready-edge); background: var(--ready-panel); color: var(--ready-ink); }
+.set-cards .frame:not(#gantt-setting) .ready-card .btn:not(.pri):not(.ok), .set-cards .frame:not(#gantt-setting) .ready-card .btn:not(.pri):not(.ok):hover,
+.set-cards .frame:not(#gantt-setting) .ready-picker .btn:not(.pri):not(.ok), .set-cards .frame:not(#gantt-setting) .ready-picker .btn:not(.pri):not(.ok):hover { border-color: var(--ready-edge); }
 /* Row 1364: font colour. The six colours are design tokens (never a hex); the same classes colour the text in the editor, in the page and in the published file. */
 .rt-c-grey { color: var(--text-muted); }
 .rt-c-brand { color: var(--brand-blue); }
@@ -516,6 +547,7 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 #usecases .ucl-table .ucl-steps { background: none; }
 .ucl-wrap > .wgroup:not(.ucl-group):not(:has(+ .ucl-group)) table.ucl-table thead th.c-eye .cols-btn { margin-right: -6px; }   /* the Columns icon stays at the right end of the header row with the 16px head padding */
 
+.set-used-by { display: block; margin-top: var(--space-1); color: var(--text-muted); font-size: var(--size-small); }
 /* Row 1591 (Classic only; Cards keeps its own rule): in Edit the section title box fills the heading row (it was as wide as its text, about 65px), stays on one line, never breaks inside a word, and ends with an ellipsis until it is focused; focused, it scrolls so the whole text is reachable. */
 .sec-t:has(> .sec-title) { width: 100%; }   /* stays inline-block (rules.css .sec-t), so the section head's line box and height are the ones main has; a shrink-to-fit box would give the title's 100% only its own text width */
 .sec-t > .sec-title { vertical-align: top; box-sizing: border-box; width: 100%; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
@@ -588,6 +620,10 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .ask-stages { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; list-style: none; font-size: var(--size-caption); color: var(--text-muted); }
 .ask-stages li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-stages li[data-state="done"] { color: var(--text); }
+.ask-steps { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; list-style: none; font-size: var(--size-caption); color: var(--text-muted); }
+.ask-steps li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-steps li[data-state="done"] { color: var(--text); }
+.ask-streamnote { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; font-size: var(--size-caption); color: var(--text-muted); overflow-wrap: break-word; }
 .ask-stage-mark { display: inline-block; min-width: 1em; }
 .ask-stage-state { font-style: italic; margin-inline-start: var(--space-2); }
 .ask-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -617,6 +653,19 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 #usecases #ucl-group, #usecases #ucl-sort { width: 2.125rem; height: 2rem; min-width: 0; padding: 2px var(--space-2); gap: 0; }
 #usecases .head { align-items: center; }
 #usecases .head .ucl-tools { margin-bottom: 0; }
+/* Row 1630 (Classic only; Cards keeps the ordinary row): the ask clark row in the quick bar is highlighted, as the approved mock-up (row 1630, option A) draws it: a brand-blue-tint wash, a 3px left edge in brand-blue-strong, an AI badge (an outlined pill with the spark, in status-blue-text) in place of the kind word, the label at weight 500, the send key in status-blue-text. The same first or last. Selected, it keeps the wash and its outline is brand-blue-strong (brand-blue on the dark wash is only 2.83:1). Tokens only; 12px, 7px, 14px and 3px are the mock-up's own lengths, with no token. */
+.pal-row[data-kind="ask clark"] { background: var(--brand-blue-tint); box-shadow: inset 3px 0 0 var(--brand-blue-strong); }
+.pal-row[data-kind="ask clark"] .ai-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 7px; border: 1px solid var(--status-blue-text); border-radius: 999px; color: var(--status-blue-text); font-size: 12px; font-weight: 600; letter-spacing: .04em; line-height: 1.3; }
+.pal-row[data-kind="ask clark"] .pal-label { font-weight: 500; }
+.pal-row[data-kind="ask clark"] .pal-more { color: var(--status-blue-text); }
+.pal-row[data-kind="ask clark"].on { background: var(--brand-blue-tint); outline-color: var(--brand-blue-strong); }
+
+/* Row 1203 fix after the by-eye at 1400 and 900 (Classic only): the Commitment head no longer runs into Next steps (150px, the head word in 14px capitals needs more than the 110px it had), and the first column keeps room for a use case name to wrap at its spaces, never inside a word (the other columns give it back the width). */
+.ucl-table .c-item { min-width: 150px; }
+.ucl-table .c-cm { width: 150px; }
+@media (min-width: 901px) { .ucl-table .c-where { width: 22%; } .ucl-table .c-owner { width: 160px; } .ucl-table .c-ms { width: 150px; } }      /* above 900 only: the 900 widths (Where it stands 25%, Owner 88px) stay as the older 1325 test pins them */
+.ucl-table .uctitle { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+@media (max-width: 900px) { .ucl-table .c-cm { width: 136px; } .ucl-table.items .c-where { width: 24.5%; } }      /* 900: Commitment is a little narrower and Where it stands gives back a little (still inside the 1325 test's 25% +-1), so the name column can wrap Month end close in 2 lines */
 /* Row 1592 (Classic only; Cards keeps its own rule in shell.css): a full width image section shows its heading (number and title) above the picture, in View and in the published file, like every other section. shell.css hides it for the Cards page; the section's own heading display is the one the shared .sec-head rule gives (flex), so no new size or token. The per-section heading switch (.no-head) still hides it in View. */
 .secs .sec[data-type="imagecap"] > .sec-head:has(~ .tpl-fullimg) { display: flex; }
 /* Row 1606 (Classic only; Cards untouched): a Tile-off section is clear, so the band-coloured strip the comfortable-density left slot paints beside it (rules.css item 1311) goes too. */
@@ -628,6 +677,8 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 @media (max-width: 56.25rem) { .set-win .set-cards { padding-left: 1rem; padding-right: 1rem; } }
 .set-win .set-cards .frame { border-radius: 0.75rem; padding: 0.125rem 1rem; }
 .set-win .set-cards .set-row { min-height: 2.875rem; box-sizing: border-box; }
+/* Row 1299 AP19, AP20, AP21 (the Defaults page, Classic only): the Not reviewed after box is 70 pixels wide at the 16 pixel root (the mock-up's inp(...,70), FINAL-settings-A7.html:82), the Used by line is a small muted line under the help. The Defaults tile's fill is --set-tile-defaults in tokens.css. */
+.set-win .set-cards .set-row-ctl input.defaults-days { width: 4.375rem; flex: none; }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
 .fline-tail .vicons .seg.lsw button[aria-pressed="true"]:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
 @media (max-width: 900px) { .vtabs { flex-wrap: wrap; overflow-x: visible; } }

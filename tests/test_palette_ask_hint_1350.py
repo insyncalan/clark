@@ -32,7 +32,7 @@ class SendKeyPick(_test_palette_ask_row_logic.AskRowLogic):
 
     def test_the_row_carries_the_word_and_the_rest_of_the_row_is_unchanged(self):
         got = self.js(LAYER + "Object.defineProperty(navigator, 'userAgentData', {value: undefined, configurable: true}); Object.defineProperty(navigator, 'platform', {value: 'Linux x86_64', configurable: true}); const r = PAL.askRow('zzqx'); return [r.more, r.label, r.kind, r.first];")
-        self.assertEqual(got, ["Ctrl+Enter", "Ask “zzqx” in ask clark", "ask clark", False], "the platform is pinned to Linux, so a Mac run reads the same")
+        self.assertEqual(got, ["Ctrl+Enter", "Ask clark about zzqx", "ask clark", False], "the platform is pinned to Linux, so a Mac run reads the same")
 
     def test_cards_has_no_hint_and_the_rest_of_the_row_is_the_same(self):
         got = self.js("const r = PAL.askRow('zzqx'); return [r.more, r.label, r.kind, r.first, r.id, r.disabled, r.question];")

@@ -272,7 +272,7 @@ class Ranking(unittest.TestCase):
         self.assertEqual(self.kept(["first", "plain filler", "THE QUASAR IS HERE"], "quasar", 2), ([0, 2], 1))       # capitals in the passage
         self.assertEqual(self.kept(["first", "alpha beta gamma", "abc-a-002"], "ABC-A-002 alpha beta gamma", 2), ([0, 2], 1))
 
-    @mock.patch.object(ask, "BUDGET", 40000)      # a small budget for this test only, so a few passages reach it; the real value is pinned above
+    @mock.patch.object(ask, "BUDGET", 200000)      # a small budget for this test only, so a few big passages reach it while 300 passages of 500 characters (150,000) still fit; the real value is pinned above
     def test_too_many_passages_and_over_the_budget_together(self):
         n = ask.MAX_PASSAGES + 5
         r = ask.build_request("Q?", [ask.Passage("a.md", "x" * 3000)] * n)
@@ -281,7 +281,7 @@ class Ranking(unittest.TestCase):
         self.assertEqual((len(r.passages), r.left_out), (kept, n - kept))
         r = ask.build_request("Q?", [ask.Passage("a.md", "x" * 500)] * n)                  # the ceiling binds here, the budget does not
         self.assertEqual((len(r.passages), r.left_out), (ask.MAX_PASSAGES, 5))
-        r = ask.build_request("Q?", [ask.Passage("a.md", "x" * 700)] * n)                  # 65 x 700 is over both: the ceiling is the nearer
+        r = ask.build_request("Q?", [ask.Passage("a.md", "x" * 700)] * n)                  # MAX_PASSAGES + 5 x 700 is over both: the nearer one cuts
         self.assertEqual((len(r.passages), r.left_out), (min(ask.MAX_PASSAGES, ask.BUDGET // 700), n - min(ask.MAX_PASSAGES, ask.BUDGET // 700)))
 
 
