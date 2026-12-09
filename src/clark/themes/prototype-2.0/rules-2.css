@@ -133,6 +133,12 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .ov .ov-val { all: unset; box-sizing: border-box; cursor: pointer; color: var(--grey-700); text-decoration: underline; text-decoration-color: var(--grey-300); }
 .ov .ov-val.ov-amber { color: var(--status-amber-text); }
 .ov .ov-val:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+/* Row 1736 AP1, AP2 (Projects overview bulk bar, Classic only): the bar sits between the filters and the table, a wrapping row of controls on the Settings ground with the window's ring; with the banner it never passes the 760px content width at 1400 or 900 and never needs a sideways scroll (dark follows the tokens). */
+.ov .ov-issues, .ov .ov-bulk { max-width: 760px; box-sizing: border-box; overflow-wrap: anywhere; }
+.ov .ov-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--grey-200); border-radius: 12px; background: var(--grey-50); }
+.ov .ov-bulk-n { margin-right: var(--space-2); color: var(--heading); }
+.ov .ov-bulk-sel { min-width: 0; max-width: 100%; min-height: 1.875rem; border: 1px solid var(--grey-300); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.ov .ov-pick { margin: 0 var(--space-1) 0 0; vertical-align: middle; }
 /* Row 1470 (the approved Dashboard peek mock-up, Classic only, Cards keeps today's rules): the Latest update box text is 15 px / 1.55 and the stamp under it is 12 px muted at the left, margin 6px 2px 0 (it was right-aligned in row 1257);
    in dark the box takes the mock-up's tokens --soft 192440, --line 25324D and the stamp --muted 9AA9BD (the Theme's own dark greys differ). A focused box keeps its own look. */
 .pk-lbox .rt-view, .pk-lbox .rt-view:hover, .pk-lbox .rt-host .ProseMirror { font-size: 15px; line-height: 1.55; }
