@@ -1722,7 +1722,10 @@ class _Pipe:
     # for SETUP_STUCK_AFTER seconds is sent again, up to SETUP_RESENDS times, before the 300 s guard counts. Whether a second ask wakes a
     # Chrome that is stuck for good is not proven off a Mac; it costs nothing when the answer comes.
     SETUP_METHODS = frozenset({"Page.enable", "Emulation.setDeviceMetricsOverride", "Emulation.setEmulatedMedia",
-                               "Emulation.setFocusEmulationEnabled"})
+                               "Emulation.setFocusEmulationEnabled",
+                               # Row 1609: the first hang of run 45403876632 was Target.attachToTarget; Target.getTargets only lists, so both
+                               # are safe to ask again (a second attach of the same target gives another session id; the first answer read wins).
+                               "Target.getTargets", "Target.attachToTarget"})
     SETUP_STUCK_AFTER = 30.0
     SETUP_RESENDS = 2
 
@@ -2025,6 +2028,18 @@ class SetupCallsAskAgain(unittest.TestCase):
         self.assertEqual(self.call(p, patches), {"ok": 2})
         self.assertEqual(len(state["copies"]), 1)
         self.assertEqual(state["now"] - 1000.0, 29.0)
+
+    def test_the_target_calls_are_sent_again_row_1609(self):
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+        for method in ("Target.getTargets", "Target.attachToTarget"):
+            with self.subTest(method=method):
+                p, state, patches = self.chrome_side(on_copy={2: [{"id": 1, "result": {"ok": 2}}]})
+                with patches[0], patches[1]:
+                    self.assertEqual(p._call_once(method, {}, None), {"ok": 2})
+                self.assertEqual(p.n, 1, "the same id, not a new call")
+                self.assertEqual(len(state["copies"]), 2)      # the first send and one more after 30 s
+                self.assertEqual({json.loads(c)["method"] for c in state["copies"]}, {method})
 
     def test_another_call_is_not_sent_again(self):
         p, state, patches = self.chrome_side(on_copy={2: [{"id": 1, "result": {}}]})
