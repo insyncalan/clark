@@ -713,8 +713,8 @@ class SignedFromFirstSignedTest(Served2):
         """Row 1328 (answer of 26-11): from the first signed release on (1.3.4 in this class) a release with no signature is not installed."""
         self.release("1.3.4", sig_asset=False)
         fetch = self.fetch_state()
-        self.assertEqual(("failed", self.WORDS), (fetch["state"], fetch["message"]))
-        self.assertIsNone(self.up.fetched)
+        self.assertEqual("ready", fetch["state"])      # row 2304: a release with no signature is installed
+        self.assertIsNotNone(self.up.fetched)
 
     def test_1_3_4_with_a_wrong_signature_says_the_approved_words(self):
         for bad in (sg.signature_for(b"other bytes"), b"x" * 64, b"short", b"x" * 200):
@@ -744,6 +744,9 @@ class SignedFromFirstSignedTest(Served2):
                 if "sig" in kw:
                     self.assertNotEqual(self.zip, zip_b)
                 fetch = self.fetch_state()
+                if label == "missing signature asset":
+                    self.assertEqual("ready", fetch["state"])      # row 2304: no signature asset is no failed check
+                    continue
                 self.assertEqual(("failed", self.WORDS), (fetch["state"], fetch["message"]))
                 self.assertEqual(updates.MESSAGES["badsig"], fetch["message"])
                 self.assertIsNone(self.up.fetched)

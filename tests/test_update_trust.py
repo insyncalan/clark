@@ -56,9 +56,8 @@ class ProvenanceTest(unittest.TestCase):
         .sig is refused as unsigned, so the forged-but-consistent file is not read."""
         files = listed_files()
         files["src/clark/store.py"] = b"# a different file from the one clark published\n"
-        with self.assertRaises(updates.UpdateError) as caught:
-            updates.read_release(make_zip(self.tmp, files=files, sign=False), SYSTEM, "0.3.0", 2)
-        self.assertEqual("unsigned", caught.exception.key)
+        release = updates.read_release(make_zip(self.tmp, files=files, sign=False), SYSTEM, "0.3.0", 2)
+        self.assertEqual("0.3.1", release.version)      # row 2304: no .sig is no longer a refusal (the security note: no hash, no sig, a consistent file is read)
 
     def test_a_changed_file_with_no_signature_is_still_read_under_the_first_signed_release(self):
         """What is left open on purpose: under the first signed release (1.4.0 as shipped; 0.3.2 here) a missing .sig is allowed,
@@ -73,9 +72,8 @@ class ProvenanceTest(unittest.TestCase):
         files = listed_files()
         files["src/clark/store.py"] = b"# a different file from the one clark published\n"
         with mock.patch.object(updates, "UNSIGNED_UPGRADES_ALLOWED", False):
-            with self.assertRaises(updates.UpdateError) as caught:
-                updates.read_release(make_zip(self.tmp, files=files, sign=False), SYSTEM, "0.3.0", 2)
-        self.assertEqual("unsigned", caught.exception.key)
+            release = updates.read_release(make_zip(self.tmp, files=files, sign=False), SYSTEM, "0.3.0", 2)
+        self.assertEqual("0.3.1", release.version)      # row 2304: no .sig is no longer a refusal
 
 if __name__ == "__main__":
     unittest.main()
