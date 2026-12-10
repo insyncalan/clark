@@ -65,22 +65,23 @@ export async function preview() {
 
 const exporting = new Set();                         // one export at a time for a project: a second click on it while one runs does nothing (#181)
 
-export async function exportExcel() {
-  const code = project.value;
-  if (exporting.has(code)) return;
+export async function exportExcel(which) {
+  const code = which || project.value;
+  if (exporting.has(code)) return false;                 // true only when the file was saved (Data's "Saved N of M" counts it)
   exporting.add(code);
   let r;
   try { r = await exportRequest(code); } finally { exporting.delete(code); }
   if (r.status !== 200 || !r.blob) {
     say("problem", isAnswer(r) && [400, 404, 409].includes(r.status) ? r.body.message : words(r, "export"));
-    return;
+    return false;
   }
   // A download anchor on a blob: this saves a file, it does not navigate (only router.js touches history or the address).
   const url = URL.createObjectURL(r.blob), a = document.createElement("a");
-  a.href = url; a.download = r.name || `${project.value}.xlsx`; a.hidden = true;
+  a.href = url; a.download = r.name || `${code}.xlsx`; a.hidden = true;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   say("done", `Your browser has saved “${a.download}”.${r.warning ? " " + r.warning : ""}`);
+  return true;
 }
 
 export function ProfileMenu() {
