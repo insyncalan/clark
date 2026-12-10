@@ -5,7 +5,12 @@ rule, Previous item, Next item, then (right side) Draft email, Copy link, More. 
 Delete. There is no Share menu, no Preview as client, and no separate Duplicate, Archive or Delete button. A read-only peek (View)
 keeps Close, Open full page, Previous and Next and has no Draft email, Copy link or More.
 """
+import itertools
+import sys
+import time
+import types
 import unittest
+from unittest import mock
 
 import test_peek as TP
 from test_server import chrome, wait
@@ -28,12 +33,16 @@ class Toolbar(unittest.TestCase):
         if edit:
             self.edit_mode(cdp, sid)
             ids = self.ids_on_page(cdp, sid)
-            click(cdp, sid, f"#work tbody tr[data-id='{ids[1]}'] .c-item")
+            opened = "clarkPage.peek() && clarkPage.peek().id"
+            end = time.time() + 10      # row 2301: a click lost on a busy box opens nothing; click again (only while no peek is open), up to 10 s
+            while time.time() < end and cdp.js(opened, sid) != ids[1]:
+                click(cdp, sid, f"#work tbody tr[data-id='{ids[1]}'] .c-item")
+                wait(lambda: cdp.js(opened, sid) == ids[1], 1.5)
         else:      # Work items is always editable (row 804); the read-only peek is the Dashboard in View
             cdp.js("document.querySelector('[data-view=dashboard]').click()", sid)
             self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[data-mode=view][aria-pressed=true]')", sid)), "the Dashboard is in View")
             cdp.js(f"clarkPage.openPeek({ids[1]!r}, 'item')", sid)
-        self.assertTrue(wait(lambda: cdp.js("clarkPage.peek() && clarkPage.peek().id", sid) == ids[1]))
+        self.assertTrue(wait(lambda: cdp.js("clarkPage.peek() && clarkPage.peek().id", sid) == ids[1]), "the peek opened on the second row (the row click was repeated for 10 s)")
         self.assertTrue(wait(lambda: cdp.js("document.querySelector('#peek').getAnimations().length === 0", sid)), "the slide-in has ended")
         return sid
 
@@ -160,6 +169,50 @@ class Toolbar(unittest.TestCase):
             self.assertTrue(wait(lambda: cdp.js("clarkPage.peek().id", sid) == ids[1]))
             click(cdp, sid, "[data-pk-close]")
             self.assertTrue(wait(lambda: cdp.js("clarkPage.peek()", sid) is None))
+
+
+class FakeCdp:
+    """Row 2301: stands in for the browser. A row click opens the peek unless it is one of the first `lose` clicks (lost)."""
+
+    def __init__(self, lose):
+        self.lose, self.clicks, self.open_id = lose, 0, None
+
+    def js(self, expr, sid=None):
+        if "clarkPage.peek()" in expr:
+            return self.open_id
+        return True
+
+
+class OpenPeekRetry(unittest.TestCase):
+    """Row 2301: open_peek clicks the row again when no peek has opened. No Mac, no Chrome: open_peek runs against a fake page."""
+
+    def run_open_peek(self, lose):
+        cdp = FakeCdp(lose)
+        t = Toolbar("open_peek")
+        t.load_page = lambda c, w: (None, "sid")
+        t.ids_on_page = lambda c, sid: ["a", "b", "c"]
+        t.edit_mode = lambda c, sid: None
+
+        def fake_click(c, sid, selector):
+            c.clicks += 1
+            if c.clicks > c.lose:
+                c.open_id = "b"
+        return t, cdp, fake_click
+
+    def test_a_click_lost_the_first_time_is_repeated_and_open_peek_returns(self):
+        t, cdp, fake_click = self.run_open_peek(lose=2)
+        with mock.patch.object(sys.modules[__name__], "click", fake_click), mock.patch.object(sys.modules[__name__], "wait", lambda f, s=15: (time.sleep(0.01), f())[1]):
+            self.assertEqual(t.open_peek(cdp, 1400), "sid")
+        self.assertEqual(cdp.clicks, 3, "clicked again after each lost click, and not after it worked")
+
+    def test_a_peek_that_never_opens_fails_after_the_bound_with_the_message(self):
+        t, cdp, fake_click = self.run_open_peek(lose=10 ** 6)
+        with mock.patch.object(sys.modules[__name__], "click", fake_click), mock.patch.object(sys.modules[__name__], "wait", lambda f, s=15: (time.sleep(0.2), f())[1]), \
+                mock.patch.object(sys.modules[__name__], "time", types.SimpleNamespace(time=itertools.count(0, 1.0).__next__, sleep=lambda s: None)):
+            with self.assertRaises(AssertionError):
+                t.open_peek(cdp, 1400)
+        self.assertGreaterEqual(cdp.clicks, 2)
+        self.assertLess(cdp.clicks, 50, "the retry is bounded")
 
 
 if __name__ == "__main__":
