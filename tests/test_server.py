@@ -2034,9 +2034,12 @@ class SetupCallsAskAgain(unittest.TestCase):
             self.skipTest("select does not take pipes on Windows")
         for method in ("Target.getTargets", "Target.attachToTarget"):
             with self.subTest(method=method):
-                p = self.pipe(answer_on_send=2)
-                self.assertEqual(p._call_once(method, {}, None), {"ok": 2})
+                p, state, patches = self.chrome_side(on_copy={2: [{"id": 1, "result": {"ok": 2}}]})
+                with patches[0], patches[1]:
+                    self.assertEqual(p._call_once(method, {}, None), {"ok": 2})
                 self.assertEqual(p.n, 1, "the same id, not a new call")
+                self.assertEqual(len(state["copies"]), 2)      # the first send and one more after 30 s
+                self.assertEqual({json.loads(c)["method"] for c in state["copies"]}, {method})
 
     def test_another_call_is_not_sent_again(self):
         p, state, patches = self.chrome_side(on_copy={2: [{"id": 1, "result": {}}]})
