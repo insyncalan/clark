@@ -56,6 +56,7 @@ ENTRIES = (
     _e("settings.json:ai_model", _FILE + ", settings.json", APP, "empty (the provider's own)", "text: a model name"),
     _e("settings.json:ai_claude_off", _FILE + ", settings.json", APP, "false", "true or false"),
     _e("settings.json:ai_claude_place", _FILE + ", settings.json", APP, "empty (the usual order of places)", "text: a place pattern of a Claude clark found, no version folder"),
+    _e("settings.json:ai_ready_passed", _FILE + ", settings.json", APP, "false (no check has passed yet: the first start shows the splash)", "true or false"),
     _e("settings.json:ai_chatgpt_on", _FILE + ", settings.json", APP, "false", "true or false"),
     _e("settings.json:ai_accepted", _FILE + ", settings.json", APP, "empty list", "list of text: model names accepted"),
     _e("settings.json:ask_size_value", _FILE + ", settings.json", APP, "not checked (see settings.ask_size)", "whole number of tokens, 10,000 to 500,000"),
