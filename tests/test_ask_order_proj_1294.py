@@ -42,7 +42,7 @@ class ProjectTabEnd(unittest.TestCase):
                 self.assertEqual(at, sorted(at), f"order at {w}: {got}")
                 self.assertEqual(got[-1], "ask-usage-project", f"the Usage card is the last card at {w}: {got}")
                 self.assertEqual(got[-4:], ["slash-project", "ask-files-project", "ask-chats-project", "ask-usage-project"], f"at {w}: {got}")
-                self.assertEqual(js("document.querySelector('#ask-files-project h2').textContent"), "Files in ABC")
+                self.assertEqual(js("document.querySelector('#ask-files-project h2').textContent"), "Files and pictures in ABC")
 
 
 if __name__ == "__main__":
