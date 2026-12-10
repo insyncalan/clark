@@ -981,7 +981,7 @@ class PinnedPublicFiles(unittest.TestCase):
 
     def test_the_pdf_language_key_is_the_only_listed_word_allowance(self):
         key = ci_scan.PDF_LANG_KEY.decode()
-        self.assertEqual(pp.guard_kinds("", self.PDF), {"a person's name"})      # as the scan reads it: the key alone is a hit
+        self.assertEqual(pp.guard_kinds("", self.PDF), set())      # the key was a hit only while a team alias was a listed word (owner ruling 05-12)
         self.assertEqual(pp.guard_kinds("", self.PDF.replace(ci_scan.PDF_LANG_KEY, b"")), set())
         self.assertEqual(key, "/La" + "ng (en-GB)")
 
@@ -1196,7 +1196,7 @@ class VendoredPdfLibrary(unittest.TestCase):
     Anything else under vendor/pypdf/ is scanned in full, and every other rule (secrets, size, links, programs, archives, the path
     itself, the executable bit) still applies to the pinned files too."""
     FOLDER = "vendor/pypdf/"
-    PINNED = ("vendor/pypdf/LICENSE", "vendor/pypdf/_codecs/adobe_glyphs.py", "vendor/pypdf/constants.py", "vendor/pypdf/pagerange.py")
+    PINNED = ("vendor/pypdf/LICENSE", "vendor/pypdf/pagerange.py")      # the glyph-table and constants pins were for a team alias, no longer listed (owner ruling 05-12)
 
     def refused_one(self, name, data, needle, mode="w"):
         r = Repo()
@@ -1346,22 +1346,37 @@ class AddedLinesOnly(unittest.TestCase):
         return r
 
     CAPPED = "system/prototype/help.js"
-    TEMPLATE = pp.reveal("Onaare")                  # the one allowed use per capped file, built here so this file does not carry it
+    TEMPLATE = pp.reveal("Fpbgg")                   # a real listed name (stand-in), built here so this file does not carry it
+
+    def capped(self):
+        """The per-file count mechanism, empty in the tool now: one use of a real listed name (stand-in) allowed in one path."""
+        patch = mock.patch.dict(pp.GUARD_ALLOWED, {self.CAPPED: ({self.TEMPLATE: 1}, "stand-in for the mechanism")})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_the_capped_table_is_empty_in_the_tool(self):
+        self.assertEqual(pp.GUARD_ALLOWED, {})
+        self.assertEqual(pp.TEMPLATE_NAME_PATHS, {})
 
     def test_second_use_in_capped_file_still_fails(self):
-        for path in sorted(pp.GUARD_ALLOWED):
-            with self.subTest(path=path):
-                r = self.repo({path: "a %s b\n" % self.TEMPLATE})
-                r.write(path, "a %s b\nc %s d\n" % (self.TEMPLATE, self.TEMPLATE))
-                r.commit("second use")
-                rc, out = r.scan()
-                self.assertEqual(rc, 1, out)
-                self.assertNotIn(self.TEMPLATE, out)
+        self.capped()
+        r = self.repo({self.CAPPED: "a %s b\n" % self.TEMPLATE})
+        r.write(self.CAPPED, "a %s b\nc %s d\n" % (self.TEMPLATE, self.TEMPLATE))
+        r.commit("second use")
+        rc, out = r.scan()
+        self.assertEqual(rc, 1, out)
+        self.assertNotIn(self.TEMPLATE, out)
 
-    def test_the_capped_paths_are_the_views_file_and_the_template_files(self):
-        self.assertTrue({"system/prototype/views.js", self.CAPPED, *pp.TEMPLATE_NAME_PATHS} <= set(pp.GUARD_ALLOWED))
+    def test_capped_file_with_its_one_use_and_another_changed_line_passes(self):
+        self.capped()
+        r = self.repo({self.CAPPED: "a %s b\nplain\n" % self.TEMPLATE})
+        r.write(self.CAPPED, "a %s b\nplain changed\n" % self.TEMPLATE)
+        r.commit("edit")
+        rc, out = r.scan()
+        self.assertEqual(rc, 0, out)
 
     def test_a_path_that_only_starts_like_a_capped_one_is_not_capped(self):
+        self.capped()
         for path in (self.CAPPED + ".orig", "a/other/help.js"):
             with self.subTest(path=path):
                 r = self.repo({path: "a %s b\nplain\n" % self.TEMPLATE})
@@ -1371,6 +1386,7 @@ class AddedLinesOnly(unittest.TestCase):
                 self.assertEqual(rc, 0, out)
 
     def test_a_pure_move_of_a_capped_file_to_another_path_is_refused(self):
+        self.capped()
         r = self.repo({self.CAPPED: "a %s b\nplain\n" % self.TEMPLATE})
         Path(r.path, "src").mkdir()
         r.git("mv", self.CAPPED, "src/moved.js")
@@ -1407,13 +1423,6 @@ class AddedLinesOnly(unittest.TestCase):
         r.commit("move")
         rc, out = r.scan()
         self.assertEqual(rc, 1, out)
-
-    def test_capped_file_with_its_one_use_and_another_changed_line_passes(self):
-        r = self.repo({self.CAPPED: "a %s b\nplain\n" % self.TEMPLATE})
-        r.write(self.CAPPED, "a %s b\nplain changed\n" % self.TEMPLATE)
-        r.commit("edit")
-        rc, out = r.scan()
-        self.assertEqual(rc, 0, out)
 
     def test_non_capped_file_with_old_hit_and_unrelated_added_line_passes(self):
         r = self.repo({"src/other.js": "a %s b\nx\n" % self.TEMPLATE})
