@@ -39,7 +39,7 @@ SCHEMA_V2 = Path(__file__).with_name("schema_v2.sql")      # #126: version 2's t
 SCHEMA_V9 = Path(__file__).with_name("schema_v9.sql")      # #115: the people table, frozen: migrate_people reads this, never schema.sql
 SCHEMA_V6 = Path(__file__).with_name("schema_v6.sql")      # #47: app_settings (the ask switch), frozen: migrate_settings reads this, never schema.sql
 SCHEMA_USE_CASES_DONE = Path(__file__).with_name("schema_v11.sql")   # #412: use_cases taking 'Done', frozen: migrate_use_case_done reads this, never schema.sql
-SCHEMA_VERSION = 39          # 2 (#126): documents can be archived; 3 (#48): item_events takes the route 'word'; 4: a section may be of type needs or tracker; 5 (#123): applies.utc_offset and the wider places; 6 (#47): app_settings, the ask switch; 7 (#50): the sent record of the Draft email; 8 (#96): the section template types; 9 (#115): the people table and owner_id; 10 (#120): publications.number, one counter per project; 11 (#412): a use case can be Done; 12 (#325): the publications update trigger also guards client_path; 13 (#368): a web page and its Word copy can share one publication number; 14 (#171): projects.review_after_days; 15 (#269): publications.pdf_name, the name of the PDF saved with a publication; 16 (#709): use_cases.commitment, the flag; 17 (row 811): actions.client_action and raid.client_action, needed from the client; 18 (row 926): the gantt_lines table and the project's six Gantt columns; 19 (row 926): report_sections.type takes 'gantt'; 20 (#944): projects.brand; 21 (row 1061): the commitment Candidate is stored as Planned 2026; 22 (row 875): use_cases.owner and use_cases.owner_id; 23 (row 1068): report_sections.type takes 'gantttable'; 24 (row 1107): the use_case_milestones table, a use case linked straight to a milestone; 25 (item 1185): raid.latest_update and milestones.latest_update; 26 (row 1195): decisions.priority and decisions.latest_update; 27 (row 1269): app_settings.theme, Classic for a new file and Cards for every file that already exists.; 28 (row 1261): report_sections.type takes 'reportheadline'; 29 (row 1264): report_sections.type takes 'glancetemplate'; 30 (row 1300): install_defaults, the install's one row of Defaults values; 31 (row 1294): app_settings.ask_instructions and projects.ask_instructions; 32 (row 1306): connector_switches and project_connectors; 33 (row 1294): app_settings.ask_files and projects.ask_files_off, and app_settings.ask_new_projects and projects.ask_off; 34 (row 1365): source_folders.excluded, the subfolders left out, and source_folders.accepted, 0 = declined, 1 = accepted; 35 (row 1534): projects.column_orders, the saved column order of the work item tables; 36 (row 1417): workstreams.start, workstreams.end and workstreams.latest_update; 37 (row 1533): projects.show_board_client, the author's switch for the client's Work items board; 38 (row 1252): the added_pages table; 39 (row 1628): step 33 again, for a file that reached 33 before ask_new_projects and ask_off joined that step. The number is written as a literal beside its step in MIGRATIONS below too (a test pins them equal)
+SCHEMA_VERSION = 40          # 2 (#126): documents can be archived; 3 (#48): item_events takes the route 'word'; 4: a section may be of type needs or tracker; 5 (#123): applies.utc_offset and the wider places; 6 (#47): app_settings, the ask switch; 7 (#50): the sent record of the Draft email; 8 (#96): the section template types; 9 (#115): the people table and owner_id; 10 (#120): publications.number, one counter per project; 11 (#412): a use case can be Done; 12 (#325): the publications update trigger also guards client_path; 13 (#368): a web page and its Word copy can share one publication number; 14 (#171): projects.review_after_days; 15 (#269): publications.pdf_name, the name of the PDF saved with a publication; 16 (#709): use_cases.commitment, the flag; 17 (row 811): actions.client_action and raid.client_action, needed from the client; 18 (row 926): the gantt_lines table and the project's six Gantt columns; 19 (row 926): report_sections.type takes 'gantt'; 20 (#944): projects.brand; 21 (row 1061): the commitment Candidate is stored as Planned 2026; 22 (row 875): use_cases.owner and use_cases.owner_id; 23 (row 1068): report_sections.type takes 'gantttable'; 24 (row 1107): the use_case_milestones table, a use case linked straight to a milestone; 25 (item 1185): raid.latest_update and milestones.latest_update; 26 (row 1195): decisions.priority and decisions.latest_update; 27 (row 1269): app_settings.theme, Classic for a new file and Cards for every file that already exists.; 28 (row 1261): report_sections.type takes 'reportheadline'; 29 (row 1264): report_sections.type takes 'glancetemplate'; 30 (row 1300): install_defaults, the install's one row of Defaults values; 31 (row 1294): app_settings.ask_instructions and projects.ask_instructions; 32 (row 1306): connector_switches and project_connectors; 33 (row 1294): app_settings.ask_files and projects.ask_files_off, and app_settings.ask_new_projects and projects.ask_off; 34 (row 1365): source_folders.excluded, the subfolders left out, and source_folders.accepted, 0 = declined, 1 = accepted; 35 (row 1534): projects.column_orders, the saved column order of the work item tables; 36 (row 1417): workstreams.start, workstreams.end and workstreams.latest_update; 37 (row 1533): projects.show_board_client, the author's switch for the client's Work items board; 38 (row 1252): the added_pages table; 39 (row 1628): step 33 again, for a file that reached 33 before ask_new_projects and ask_off joined that step; 40 (row 1786): app_settings.ask_pictures and projects.ask_pictures_off, the Pictures switch for asking. The number is written as a literal beside its step in MIGRATIONS below too (a test pins them equal)
 
 # ── Rules (mirror schema.sql; the schema is still the final check) ─────────────
 
@@ -446,7 +446,7 @@ def is_archived(con, code):
 # Every column the schema holds as a 0/1 flag (CHECK (x IN (0,1))). `archived` is validated like the rest (#126), but only
 # archive and restore (and the Undo of them) ever set it: refuse_archived_field turns it away from a new row and an update. tests/test_store_flags.py reads schema.sql and fails if a flag column is not named here,
 # so a new flag can't slip past the rule (#89).
-FLAG_COLUMNS = frozenset({"active", "builtin", "suggested", "state_set", "client_visible", "beside", "hidden", "word", "archived", "ask_enabled", "ask_files", "ask_files_off", "ask_new_projects", "ask_off", "needs_details", "client_action", "client",
+FLAG_COLUMNS = frozenset({"active", "builtin", "suggested", "state_set", "client_visible", "beside", "hidden", "word", "archived", "ask_enabled", "ask_files", "ask_files_off", "ask_pictures", "ask_pictures_off", "ask_new_projects", "ask_off", "needs_details", "client_action", "client",
                           "show", "show_gantt_editor", "show_gantt_client", "gantt_editor", "gantt_client", "is_on", "off", "accepted", "show_board_client"})      # row 1365: source_folders.accepted, 0 = declined, 1 = accepted; row 926: a Gantt line's eye and the project's two Gantt switches; row 1300: the install's two Gantt defaults
 FLAGS_ELSEWHERE = frozenset({"archived"})       # also named here: the flags test still reads it (#89)
 
@@ -3342,6 +3342,24 @@ def migrate_ask_columns_again(con):
     ensure_settings_row(con)
 
 
+ASK_PICTURES_STEP = 40        # row 1786's step number, written once here and used by MIGRATIONS
+ASK_PICTURES_COLUMNS = (
+    ("app_settings", "ask_pictures INTEGER NOT NULL DEFAULT 1 CHECK (ask_pictures IN (0,1))"),
+    ("projects", "ask_pictures_off INTEGER NOT NULL DEFAULT 0 CHECK (ask_pictures_off IN (0,1))"),
+)      # the same text as schema.sql's two columns
+
+
+def migrate_ask_pictures(con):
+    """Schema version 39 to 40 (row 1786): app_settings.ask_pictures (a picture may be added to a question, 1 for every file) and
+    projects.ask_pictures_off (a project's own turn-off, 0 for every project), so pictures are read as they were. Each is added at the end of its
+    table, so no table is made again and no value changes; a column already there (a new database, or a second run) is skipped, and so is a
+    table that is missing. Runs inside the caller's transaction and does not touch the version (the runner does). It is step 40 in MIGRATIONS."""
+    for table, column in ASK_PICTURES_COLUMNS:
+        have = columns(con, table)
+        if have and column.split()[0] not in have:
+            con.execute(f"ALTER TABLE {_table(table)} ADD COLUMN " + column)      # fixed text per table, never a person's value
+
+
 def ensure_settings_row(con):
     """Row 1628: app_settings' one row (id 1) is made when the table is there and the row is not (a file that lost it). The row is the table's
     column defaults, so no value of a file that has it changes; nothing is done when the table is missing or the row is there."""
@@ -3464,7 +3482,8 @@ MIGRATIONS = ((2, migrate_to_2), (3, migrate_to_3), (4, migrate_section_bodies),
               (WORKSTREAM_COLUMNS_STEP, migrate_workstream_columns),
               (BOARD_CLIENT_STEP, migrate_board_client),
               (ADDED_PAGES_STEP, migrate_added_pages),
-              (ASK_COLUMNS_AGAIN_STEP, migrate_ask_columns_again))
+              (ASK_COLUMNS_AGAIN_STEP, migrate_ask_columns_again),
+              (ASK_PICTURES_STEP, migrate_ask_pictures))
 
 
 def migration_plan(version, table=None):
@@ -4548,6 +4567,32 @@ class Store:
     def ask_files_allowed(self, project):
         """True only when the computer-wide Files switch is on and `project` has not turned files off for itself: off wins. Read only."""
         return self.ask_files_on() and not self.ask_files_off_here(project)
+
+    def ask_pictures_on(self):
+        """True only while a picture may be added to a question on this computer (row 1786): the one row's ask_pictures is exactly 1. A file without
+        the column, a value that is not 1 and any database error read as False: it never fails open. Read only."""
+        try:
+            if not self.settings_ready() or "ask_pictures" not in columns(self.con, "app_settings"):
+                return False
+            row = self.con.execute("SELECT ask_pictures FROM app_settings WHERE id = 1").fetchone()
+        except sqlite3.Error:
+            return False
+        return row is not None and row[0] == 1
+
+    def ask_pictures_off_here(self, project):
+        """True when `project` keeps pictures off for itself (row 1786). An unknown project, a file without the column and any database error read
+        as True (off): it never fails open. Read only."""
+        try:
+            if "ask_pictures_off" not in columns(self.con, "projects"):
+                return True
+            row = self.con.execute("SELECT ask_pictures_off FROM projects WHERE code = ?", (project,)).fetchone()
+        except sqlite3.Error:
+            return True
+        return row is None or row[0] != 0
+
+    def ask_pictures_allowed(self, project):
+        """True only when the computer-wide Pictures switch is on and `project` has not turned pictures off for itself: off wins. Read only."""
+        return self.ask_pictures_on() and not self.ask_pictures_off_here(project)
 
     def ask_new_projects_on(self):
         """True only while a project made now starts with asking on (row 1294): the one row's ask_new_projects is exactly 1. A file without the
