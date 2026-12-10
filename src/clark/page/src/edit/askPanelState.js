@@ -24,6 +24,7 @@ export const panelWidth = signal(initialWidth());
 export const panelFocus = signal(0);                  // bumped to ask the panel to focus its question box
 export const turns = signal([]);                       // the chat: [{role: "user" | "assistant", text, kind?}]; kept while the panel is closed
 export const pending = signal(false);                  // a question is out
+export const partial = signal("");                      // row 1419 slice 2: the answer text that has arrived so far while a question is out (Classic only), drawn through askPartial.partialView; "" when none
 export const queue = signal([]);                       // row 1220: messages typed while an answer is made, [{id, text}] in the order they are sent; kept only while the panel is open
 export const queueHeld = signal("");                   // row 1220: "" (the queue goes on by itself), "stopped" or "failed" (it waits for Send them or Clear)
 export const queueDrop = signal(0);                    // row 1220: the number of waiting messages the person has been told would be dropped
@@ -168,6 +169,7 @@ export function newChat() {
   draft.value = null;
   subject.value = null;
   turns.value = [];
+  partial.value = "";
   chatId.value = null; histOpen.value = false;
 }
 
