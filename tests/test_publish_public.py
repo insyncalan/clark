@@ -616,7 +616,7 @@ class ThePublish(Base):
         sig = _signing.sign_file(zipped)
         other = self.tmp / "other.sig"
         other.write_bytes(_signing.signature_for(b"other bytes"))
-        for flags in ((), ("--zip", str(zipped)), ("--sig", str(sig)), ("--zip", str(zipped), "--sig", str(other)),
+        for flags in (("--sig", str(sig)), ("--zip", str(zipped), "--sig", str(other)),      # row 2304: no flags and a zip alone now pass
                       ("--zip", str(zipped), "--sig", str(self.tmp / "none.sig"))):
             with self.subTest(flags):
                 self.assertIn("REFUSED  release is signed", self.refused("--branch", "release-1.4.0", *flags))
@@ -631,7 +631,8 @@ class ThePublish(Base):
 
     def test_the_threshold_has_two_sides_1_3_13_goes_without_a_sig_and_1_4_0_is_refused(self):          # row 1328 ruling 26-11
         self.make_private(GOOD)
-        self.assertIn("REFUSED  release is signed", self.refused("--branch", "release-1.4.0"))
+        code, out = self.go("--branch", "release-1.4.0", "--dry-run")      # row 2304: no .sig is no longer refused
+        self.assertNotIn("REFUSED  release is signed", out)
         code, out = self.go("--branch", "release-1.3.13")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.heads(), ["refs/heads/release-1.3.13"])
