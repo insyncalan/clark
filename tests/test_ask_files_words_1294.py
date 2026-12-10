@@ -19,7 +19,7 @@ class FilesWords(unittest.TestCase):
         self.assertEqual(m.group(1), ".txt,.md,.csv,.pdf,.docx,.xlsx,.xlsm,.pptx,.png,.jpg,.jpeg")
         accepted = {a.lstrip(".") for a in m.group(1).split(",")}
         line = re.search(r'FILES_LINE = "([^"]*)"', (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")).group(1)
-        self.assertEqual(line, "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself.")
+        self.assertEqual(line, "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm), PowerPoint, PNG and JPEG (5 files of 10 MB, for that question only). A project can turn these off for itself.")
         named = {"txt", "md", "csv", "pdf", "docx", "xlsx", "xlsm", "pptx", "png", "jpg", "jpeg"}  # the types the line and the picture words name (row 1743: the Settings line is held)
         self.assertEqual(accepted, named)
         srv = (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8")
@@ -41,15 +41,22 @@ class FilesWords(unittest.TestCase):
         for ext, word in words.items():
             self.assertIn(word, line, f".{ext} is read by the server, so the line names {word}")
         self.assertIn(".xlsx and .xlsm", line)
-        for other in ("Pictures", "picture", "image", "PNG", "JPEG"):
-            self.assertNotIn(other, line, "AP2 words are not approved: no picture type in the line")
+        for other in ("PNG", "JPEG"):
+            self.assertIn(other, line, "row 1786: the Pictures switch exists, so the line names the two picture types the server reads")
+        self.assertEqual(set(re.search(r'PICTURE_KIND = re\.compile\(r"\\\.\(([a-z|?]+)\)\$"', srv).group(1).split("|")), {"png", "jpe?g"})
+        self.assertNotIn("image", line, "no word for pictures beyond the two types")
 
     def test_approved_words(self):
         fs = (EDIT / "FilesSettings.jsx").read_text(encoding="utf-8")
         self.assertIn('"Off for all projects."', fs)
-        self.assertIn("<h2>Files</h2>", fs)
+        self.assertIn("<h2>Files and pictures</h2>", fs)
         self.assertIn('aria-label="Files"', fs)
-        self.assertIn("<h2>{`Files in ${code}`}</h2>", fs)
+        self.assertIn("<h2>{`Files and pictures in ${code}`}</h2>", fs)
+        self.assertIn('aria-label="Pictures"', fs)
+        self.assertIn("aria-label={`Pictures in ${code}`}", fs)
+        self.assertIn('"On for all projects."', fs)
+        self.assertIn('PICTURES_OFF = "Pictures are off for this project, so none were sent.";', (EDIT / "askFiles.js").read_text(encoding="utf-8"))
+        self.assertIn('PICTURES_OFF = "Pictures are off for this project, so none were sent."', (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8"))
         self.assertIn("aria-label={`Files in ${code}`}", fs)
         self.assertIn('ATTACH_LABEL = "Add a file";', (EDIT / "askFiles.js").read_text(encoding="utf-8"))
         line = "Files cannot be checked just now. They are checked again when you ask, and none are sent if they are off."
