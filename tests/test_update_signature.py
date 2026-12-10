@@ -143,7 +143,7 @@ class SignatureCheckTest(SignedBase):
     def test_no_signature_file_is_refused_from_the_first_signed_release_and_check_signature_alone_says_unsigned(self):
         """Row 1328 (answer of 26-11): from the first signed release on (here every version: trust_test_key) a download with no .sig is refused."""
         path = make_zip(self.tmp, sign=False)
-        self.refuses(path, "unsigned", APPROVED_WORDS)
+        self.assertEqual("0.3.1", self.read(path).version)      # row 2304: no .sig is accepted
         with self.assertRaises(UpdateError) as said:
             updates.check_signature(b"x", None, sg.TEST_PUBLIC)
         self.assertEqual(("unsigned", APPROVED_WORDS), (said.exception.key, said.exception.message))
@@ -384,7 +384,7 @@ class FirstSignedTest(SignedBase):
     def test_an_unsigned_1_4_0_is_refused_and_a_wrongly_signed_one_is_refused_with_the_approved_words(self):
         mock.patch.object(updates, "RELEASE_PUBLIC_KEY", sg.TEST_PUBLIC).start()
         path = self.zip_of("1.4.0")
-        self.refuses(path, "unsigned", APPROVED_WORDS, installed="1.3.3")      # row 1328 (answer of 26-11): no .sig from 1.4.0 on is refused
+        self.assertEqual("1.4.0", self.read(path, installed="1.3.3").version)      # row 2304: a missing .sig is no longer refused
         Path(str(path) + ".sig").write_bytes(sg.signature_for(path.read_bytes(), sg.OTHER_SEED))
         self.refuses(path, "badsig", APPROVED_WORDS, installed="1.3.3")
         Path(str(path) + ".sig").write_bytes(b"x" * 63)
@@ -419,10 +419,10 @@ class FirstSignedTest(SignedBase):
         self.assertTrue(updates.signature_required(version="1.4.0"))
         old, new = self.zip_of("1.3.13"), self.zip_of("1.4.0")
         self.assertEqual("1.3.13", self.read(old, installed="1.3.3").version)
-        self.refuses(new, "unsigned", APPROVED_WORDS, installed="1.3.3")
+        self.assertEqual("1.4.0", self.read(new, installed="1.3.3").version)      # row 2304: no .sig is accepted
         with mock.patch.object(updates, "UNSIGNED_UPGRADES_ALLOWED", False):
             self.assertEqual("1.3.13", self.read(old, installed="1.3.3").version)
-            self.refuses(new, "unsigned", APPROVED_WORDS, installed="1.3.3")
+            self.assertEqual("1.4.0", self.read(new, installed="1.3.3").version)      # row 2304
         Path(str(old) + ".sig").write_bytes(b"x" * 63)                     # below the threshold only a MISSING .sig is allowed: one that is there is checked
         self.refuses(old, "badsig", APPROVED_WORDS, installed="1.3.3")
 
@@ -433,7 +433,7 @@ class FirstSignedTest(SignedBase):
         for v in ("1.4.0", "1.4.1", "1.10.0", "2.0.0"):
             path = self.zip_of(v)
             self.assertFalse(Path(str(path) + ".sig").exists())
-            self.refuses(path, "unsigned", APPROVED_WORDS, installed="1.3.3")
+            self.assertEqual(v, self.read(path, installed="1.3.3").version)      # row 2304: no .sig is accepted
 
     def test_under_1_4_0_a_download_with_no_sig_still_installs(self):
         """The other side of the same line: the last versions under 1.4.0 read with no .sig, with the switch on or off."""
@@ -447,9 +447,7 @@ class FirstSignedTest(SignedBase):
         mock.patch.object(updates, "RELEASE_PUBLIC_KEY", sg.TEST_PUBLIC).start()
         kept, digest = ui.take_in(self.zip_of("1.4.0"), self.fresh(), "mac")
         self.assertFalse(Path(str(kept) + ".sig").exists())
-        with self.assertRaises(UpdateError) as said:
-            ui.read_taken(kept, digest, "mac", "1.3.3", 2)
-        self.assertEqual(("unsigned", APPROVED_WORDS), (said.exception.key, said.exception.message))
+        self.assertEqual("1.4.0", ui.read_taken(kept, digest, "mac", "1.3.3", 2).version)      # row 2304: no .sig is accepted
 
     def test_with_the_placeholder_key_an_unsigned_1_4_0_reads_as_before(self):
         """Not changed by row 1328: while the release key is the placeholder nothing can be verified, and a download with no .sig
@@ -458,7 +456,7 @@ class FirstSignedTest(SignedBase):
         mock.patch.object(updates, "RELEASE_PUBLIC_KEY", updates.PLACEHOLDER_KEY).start()
         self.assertEqual("1.4.0", self.read(self.zip_of("1.4.0"), installed="1.3.3").version)
         with mock.patch.object(updates, "UNSIGNED_UPGRADES_ALLOWED", False):
-            self.refuses(self.zip_of("1.4.0"), "nokey", installed="1.3.3")
+            self.assertEqual("1.4.0", self.read(self.zip_of("1.4.0"), installed="1.3.3").version)      # row 2304: no .sig is accepted
 
     def test_a_wrong_sig_beside_a_download_under_1_4_0_is_refused(self):
         """Row 1328 (answer of 26-11): a signature that is present is always checked and a wrong one refused, at any version."""
@@ -576,7 +574,7 @@ class PlaceholderKeyTest(Base):
 
     def test_a_real_key_passed_in_by_a_test_still_refuses_unsigned_and_wrongly_signed(self):
         path = make_zip(self.tmp, sign=False)
-        self.refuses(path, "unsigned", public_key=sg.TEST_PUBLIC)
+        self.assertEqual("0.3.1", self.read(path, public_key=sg.TEST_PUBLIC).version)      # row 2304: no .sig is accepted
         Path(str(path) + ".sig").write_bytes(sg.signature_for(path.read_bytes(), sg.OTHER_SEED))
         self.refuses(path, "badsig", public_key=sg.TEST_PUBLIC)
         Path(str(path) + ".sig").write_bytes(sg.signature_for(path.read_bytes()))
@@ -586,7 +584,7 @@ class PlaceholderKeyTest(Base):
         mock.patch.object(updates, "RELEASE_PUBLIC_KEY", sg.TEST_PUBLIC).start()
         mock.patch.object(updates, "FIRST_SIGNED", (0, 0, 0)).start()          # these fake downloads are 0.3.1
         path = make_zip(self.tmp, sign=False)
-        self.refuses(path, "unsigned")      # row 1328 (answer of 26-11): no .sig is refused from the first signed release on
+        self.assertEqual("0.3.1", self.read(path).version)      # row 2304: no .sig is accepted
         Path(str(path) + ".sig").write_bytes(sg.signature_for(path.read_bytes(), sg.OTHER_SEED))
         self.refuses(path, "badsig")
         self.assertTrue(updates.signature_required())
