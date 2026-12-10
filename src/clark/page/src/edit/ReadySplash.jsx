@@ -12,7 +12,7 @@ const MARK = { done: "✓", running: "", failed: "!", todo: "" };
 export function ReadySplash() {
   useEffect(() => { if (classicTheme()) loadReady(); }, []);
   const v = ready.value;
-  if (!classicTheme() || !v || !v.show || skipped.value) return null;
+  if (!classicTheme() || !v || !v.show || v.later || skipped.value) return null;
   return (
     <div class="ready-splash" data-ready-splash role="dialog" aria-modal="false" aria-labelledby="ready-title">
       <div class="ready-panel">
