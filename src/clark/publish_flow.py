@@ -851,10 +851,14 @@ class Publisher:
             got = self.previews.pop(nonce, None)
         return got[0] if got and time.monotonic() - got[1] <= PREVIEW_SECONDS else None
 
-    def export(self, code):
+    def export(self, code, also=()):
         """GET /api/export?project=: the project's workbook (excel.export_project), made in a temporary folder that is removed
-        afterwards. On success (200, {"name": "<name>(<CODE>) YYYY.MM.DD HH.MM.SS.xlsx", "data": bytes}); a refusal is a plain sentence."""
+        afterwards. On success (200, {"name": "<name>(<CODE>) YYYY.MM.DD HH.MM.SS.xlsx", "data": bytes}); a refusal is a plain sentence.
+        Row 1737: `also` (&also=A,B) puts those projects' rows in the same workbook, named by `code`; one that cannot be read is
+        left out and its code is in "skipped" (a list)."""
         if not isinstance(code, str) or not PROJECT_CODE.fullmatch(code):
+            return 400, self.fail("bad_project_code")
+        if not all(isinstance(c, str) and PROJECT_CODE.fullmatch(c) for c in also):
             return 400, self.fail("bad_project_code")
         from clark import excel         # here, not at the top: the launcher imports this module before the vendored openpyxl is reachable
         store = self.store()
@@ -864,7 +868,7 @@ class Publisher:
                 return 404, self.fail("project_not_found")
             today = str(self.today())
             folder = Path(tempfile.mkdtemp(prefix="clark-export-"))
-            warnings = []
+            warnings, skipped = [], []
             name = excel.download_name((store.read("projects", ref=code) or {}).get("name"), code, self.now())      # row 1143; the workbook is made under a plain name, the person is given this one
             work = f"{code}-{today}.xlsx"
             here = Path(self.db_path).parent                                      # beside clark.db, where the record is kept
@@ -875,7 +879,8 @@ class Publisher:
                 # in the temporary folder, which is removed. Each export has its own id, so neither replaces the other, and
                 # save_state and prune_hash_records hold excel.STATE_LOCK, so two exports at once both keep their record.
                 made = excel.export_project(store, code, folder / work, folder / "state.json", on=today, warnings=warnings, branding=self.project_brand(store, code),
-                                       exported_by=self.by_user(), exporter_name=settings.profile(here)["name"], reuse=excel.latest_export(here / excel.STATE_FILE, code))      # the name publish records; the owner has no source yet (projects has none), so the Cover says "the person who sent it to you"
+                                       exported_by=self.by_user(), exporter_name=settings.profile(here)["name"], reuse=excel.latest_export(here / excel.STATE_FILE, code),
+                                       also=also, skipped=skipped)      # the name publish records; the owner has no source yet (projects has none), so the Cover says "the person who sent it to you"
                 data = Path(made).read_bytes()
                 record = excel.load_state(folder / "state.json", made)
                 key = (excel.id_key(code, record["export_id"]) if record.get("export_id")
@@ -890,7 +895,7 @@ class Publisher:
                 excel.prune_hash_records(here / excel.STATE_FILE, self.today(), live=live, keep=key)       # older than 30 days, over the cap, or an archived project's: gone (#181)
             except (excel.Refused, OSError, ValueError, platform.PlatformError):          # excel.TooBig is a Refused too
                 return 409, self.fail("export_failed")
-            return 200, {"name": name, "data": data, "warnings": warnings}
+            return 200, {"name": name, "data": data, "warnings": warnings, "skipped": skipped}
         finally:
             store.close()
             if folder is not None:
