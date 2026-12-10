@@ -27,7 +27,10 @@ class Included(ui.Overview):
                 p.js("document.querySelector('li[data-di-project=ABC] input').click()")
                 self.assertEqual(p.js("document.querySelector('#data-di-for').textContent"), "Data for 2 projects")
                 self.assertEqual(p.js("document.querySelector('#export-workbook').textContent.trim()"), "Export workbook (2)")
-                self.assertEqual(p.js("document.querySelector('#data-di-note').textContent"), "One workbook, a Project column on every sheet")
+                self.assertEqual(p.js("!!document.querySelector('#data-di-note')"), False, "no One workbook note until epic 1706 part C")
+                self.assertEqual(p.js("document.querySelector('#data-card').textContent.includes('One workbook')"), False)
+                self.assertEqual(p.js("(() => { const w = document.querySelector('#word-export'); return [w.tagName, w.type, w.textContent.trim(), w.hasAttribute('data-word-export'), w.disabled]; })()"),
+                                 ["BUTTON", "button", "Export to Word…", True, False], "#word-export is the same with the Projects included list")
 
     test_O_the_page_draws_the_ruled_words_and_one_row_for_each_project = None
     test_O_needs_attention_keeps_only_the_projects_with_something_to_look_at = None

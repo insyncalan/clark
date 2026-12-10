@@ -14,7 +14,6 @@ export const DATA = {
   note: "The workbook has a sheet each for actions, risks and issues, decisions, milestones and use cases.",
   included: "Projects included",              // row 1299 AP24 (ruling 19-11 23:2x answer 6, 20-11 05:2x Q15)
   tabProject: "The project in the tab. Always included.",
-  oneWorkbook: "One workbook, a Project column on every sheet",
   layout: "Excel file layout",
   template: "Download the empty template",   // NEEDS APPROVAL (row 1299 line 9: the ticket's own words)
 };

@@ -20,7 +20,7 @@ async function downloadTemplate() {
 
 // Row 1299 AP24: the Excel export covers the projects ticked in "Projects included"; the tab project is always ticked. The list shows from 2 projects.
 // NOT BUILT (needs the guarded server export): one workbook with a Project column. Until then each ticked project downloads its own workbook.
-// The note under the button ("One workbook, a Project column on every sheet") is the ticket's wording; the page still saves one workbook per ticked project.
+// No "One workbook" note under the list until epic 1706 part C builds it (ruled 10-12 09:24).
 // A project that fails does not stop the rest; with more than one project and any failure the last message is "Saved N of M".
 let runningTicked = false;                          // a second click while a run is going does nothing, so a busy project is never counted as a failure
 async function exportTicked(codes) {
@@ -88,7 +88,6 @@ export function Data() {
               </li>
             ))}
           </ul>
-          <p class="muted dc-note" id="data-di-note">{L.DATA.oneWorkbook}</p>
         </div>
       ) : null}
       <p class="muted dc-note">{L.DATA.note}</p>
