@@ -638,6 +638,30 @@ class InThePage(PageBase):
         sel = f"[data-id=\"{ref}\"] .wil-table tbody tr" if part == "table" else f"[data-id=\"{ref}\"] .wil-lines li"
         return p.js(f"[...document.querySelectorAll({json.dumps(sel)})].filter(e => e.offsetParent).map(e => e.dataset.id)")
 
+    def open_columns_menu(self, p, head):
+        """-> the columns menu's lines as 'Name:ticked'. The wait is for the menu OPEN WITH ITS COLUMNS LISTED, and on every poll that finds it shut the same right click
+        opens it again (row 1702: a resize or scroll can shut it, MenuPanel closes on both, between a wait that only saw it open and the read of its items)."""
+        p.until(f"(() => {{ if (!document.querySelector('.cols-menu')) document.querySelector({json.dumps(head)}).dispatchEvent(new MouseEvent('contextmenu', {{bubbles: true, cancelable: true}})); "
+                "return document.querySelectorAll('.cols-menu [role=menuitemcheckbox]').length > 0; })()", "the menu opened and listed its columns")
+        return p.js("[...document.querySelectorAll('.cols-menu [role=menuitemcheckbox]')].map(b => b.dataset.colName + ':' + b.getAttribute('aria-checked'))")
+
+    def test_a_columns_menu_shut_by_a_resize_right_after_it_opens_is_opened_again_and_lists_its_columns(self):
+        """Row 1702 (macOS run 46868666743, job 143416780687: 'ID:true' not found in []): the first read of the menu came after a wait that only saw the menu OPEN. A
+        resize or scroll that shuts it (MenuPanel closes on both) between that wait and the read left no items. Here a resize is sent the moment the menu first opens."""
+        ref = self.add({"mode": "all", "columns": ["id", "owner"], "owner": ["Pat Demo", "Lee Demo"]})
+        with chrome() as cdp:
+            p = self.show(cdp)
+            p.edit()
+            head = f"[data-id=\"{ref}\"] [data-wil-edit] .wil-table th.wil-c-owner"
+            p.until(f"!!document.querySelector({json.dumps(head)})", "the list drew in Edit")
+            p.js("window.__shut = 0; new MutationObserver((_, o) => { if (document.querySelector('.cols-menu') && !window.__shut) { window.__shut = 1; window.dispatchEvent(new Event('resize')); } }).observe(document.body, {childList: true, subtree: true})")
+            p.js(f"document.querySelector({json.dumps(head)}).dispatchEvent(new MouseEvent('contextmenu', {{bubbles: true, cancelable: true}}))")
+            names = self.open_columns_menu(p, head)
+            self.assertEqual(p.js("window.__shut"), 1, "the menu was shut once right after it opened")
+            self.assertIn("ID:true", names)
+            self.assertIn("Owner:true", names)
+            self.assertIn("Due:false", names)
+
     def test_a_right_click_on_a_column_heading_lists_the_columns_and_a_press_turns_one_off_and_on(self):
         ref = self.add({"mode": "all", "columns": ["id", "owner"], "owner": ["Pat Demo", "Lee Demo"]})
         with chrome() as cdp:
@@ -646,8 +670,7 @@ class InThePage(PageBase):
             head = f"[data-id=\"{ref}\"] [data-wil-edit] .wil-table th.wil-c-owner"
             p.until(f"!!document.querySelector({json.dumps(head)})", "the list drew in Edit")
             p.js(f"document.querySelector({json.dumps(head)}).dispatchEvent(new MouseEvent('contextmenu', {{bubbles: true, cancelable: true}}))")
-            p.until("!!document.querySelector('.cols-menu')", "the menu opened")
-            names = p.js("[...document.querySelectorAll('.cols-menu [role=menuitemcheckbox]')].map(b => b.dataset.colName + ':' + b.getAttribute('aria-checked'))")
+            names = self.open_columns_menu(p, head)          # row 1702: waits for the listed columns, not only for an open menu
             self.assertIn("ID:true", names)
             self.assertIn("Owner:true", names)
             self.assertIn("Due:false", names)
