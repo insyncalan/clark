@@ -50,9 +50,9 @@ class Migration(unittest.TestCase):
 
     def test_step_is_the_last_and_schema_version_matches(self):
         self.assertEqual(STEP, 38)      # 35 to 37 are other rows' steps
-        self.assertEqual(sm.SCHEMA_VERSION, sm.ASK_COLUMNS_AGAIN_STEP)      # row 1628's step 39 follows this one; this step is the one before it
-        self.assertEqual(sm.MIGRATIONS[-1][0], sm.ASK_COLUMNS_AGAIN_STEP)
-        self.assertEqual(sm.MIGRATIONS[-2][0], STEP)
+        self.assertEqual(sm.SCHEMA_VERSION, sm.BRAND_DEFAULT_STEP)      # row 1628's step 39 and row 1299's step 40 follow this one
+        self.assertEqual(sm.MIGRATIONS[-1][0], sm.BRAND_DEFAULT_STEP)      # row 1299 step 40 is last
+        self.assertEqual(sm.MIGRATIONS[-3][0], STEP)
         self.assertEqual([m[0] for m in sm.MIGRATIONS], sorted({m[0] for m in sm.MIGRATIONS}))
 
     def test_file_before_the_step_with_gantt_switches_keeps_values_and_gets_table_and_index(self):

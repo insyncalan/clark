@@ -39,7 +39,7 @@ SCHEMA_V2 = Path(__file__).with_name("schema_v2.sql")      # #126: version 2's t
 SCHEMA_V9 = Path(__file__).with_name("schema_v9.sql")      # #115: the people table, frozen: migrate_people reads this, never schema.sql
 SCHEMA_V6 = Path(__file__).with_name("schema_v6.sql")      # #47: app_settings (the ask switch), frozen: migrate_settings reads this, never schema.sql
 SCHEMA_USE_CASES_DONE = Path(__file__).with_name("schema_v11.sql")   # #412: use_cases taking 'Done', frozen: migrate_use_case_done reads this, never schema.sql
-SCHEMA_VERSION = 39          # 2 (#126): documents can be archived; 3 (#48): item_events takes the route 'word'; 4: a section may be of type needs or tracker; 5 (#123): applies.utc_offset and the wider places; 6 (#47): app_settings, the ask switch; 7 (#50): the sent record of the Draft email; 8 (#96): the section template types; 9 (#115): the people table and owner_id; 10 (#120): publications.number, one counter per project; 11 (#412): a use case can be Done; 12 (#325): the publications update trigger also guards client_path; 13 (#368): a web page and its Word copy can share one publication number; 14 (#171): projects.review_after_days; 15 (#269): publications.pdf_name, the name of the PDF saved with a publication; 16 (#709): use_cases.commitment, the flag; 17 (row 811): actions.client_action and raid.client_action, needed from the client; 18 (row 926): the gantt_lines table and the project's six Gantt columns; 19 (row 926): report_sections.type takes 'gantt'; 20 (#944): projects.brand; 21 (row 1061): the commitment Candidate is stored as Planned 2026; 22 (row 875): use_cases.owner and use_cases.owner_id; 23 (row 1068): report_sections.type takes 'gantttable'; 24 (row 1107): the use_case_milestones table, a use case linked straight to a milestone; 25 (item 1185): raid.latest_update and milestones.latest_update; 26 (row 1195): decisions.priority and decisions.latest_update; 27 (row 1269): app_settings.theme, Classic for a new file and Cards for every file that already exists.; 28 (row 1261): report_sections.type takes 'reportheadline'; 29 (row 1264): report_sections.type takes 'glancetemplate'; 30 (row 1300): install_defaults, the install's one row of Defaults values; 31 (row 1294): app_settings.ask_instructions and projects.ask_instructions; 32 (row 1306): connector_switches and project_connectors; 33 (row 1294): app_settings.ask_files and projects.ask_files_off, and app_settings.ask_new_projects and projects.ask_off; 34 (row 1365): source_folders.excluded, the subfolders left out, and source_folders.accepted, 0 = declined, 1 = accepted; 35 (row 1534): projects.column_orders, the saved column order of the work item tables; 36 (row 1417): workstreams.start, workstreams.end and workstreams.latest_update; 37 (row 1533): projects.show_board_client, the author's switch for the client's Work items board; 38 (row 1252): the added_pages table; 39 (row 1628): step 33 again, for a file that reached 33 before ask_new_projects and ask_off joined that step. The number is written as a literal beside its step in MIGRATIONS below too (a test pins them equal)
+SCHEMA_VERSION = 40          # 2 (#126): documents can be archived; 3 (#48): item_events takes the route 'word'; 4: a section may be of type needs or tracker; 5 (#123): applies.utc_offset and the wider places; 6 (#47): app_settings, the ask switch; 7 (#50): the sent record of the Draft email; 8 (#96): the section template types; 9 (#115): the people table and owner_id; 10 (#120): publications.number, one counter per project; 11 (#412): a use case can be Done; 12 (#325): the publications update trigger also guards client_path; 13 (#368): a web page and its Word copy can share one publication number; 14 (#171): projects.review_after_days; 15 (#269): publications.pdf_name, the name of the PDF saved with a publication; 16 (#709): use_cases.commitment, the flag; 17 (row 811): actions.client_action and raid.client_action, needed from the client; 18 (row 926): the gantt_lines table and the project's six Gantt columns; 19 (row 926): report_sections.type takes 'gantt'; 20 (#944): projects.brand; 21 (row 1061): the commitment Candidate is stored as Planned 2026; 22 (row 875): use_cases.owner and use_cases.owner_id; 23 (row 1068): report_sections.type takes 'gantttable'; 24 (row 1107): the use_case_milestones table, a use case linked straight to a milestone; 25 (item 1185): raid.latest_update and milestones.latest_update; 26 (row 1195): decisions.priority and decisions.latest_update; 27 (row 1269): app_settings.theme, Classic for a new file and Cards for every file that already exists.; 28 (row 1261): report_sections.type takes 'reportheadline'; 29 (row 1264): report_sections.type takes 'glancetemplate'; 30 (row 1300): install_defaults, the install's one row of Defaults values; 31 (row 1294): app_settings.ask_instructions and projects.ask_instructions; 32 (row 1306): connector_switches and project_connectors; 33 (row 1294): app_settings.ask_files and projects.ask_files_off, and app_settings.ask_new_projects and projects.ask_off; 34 (row 1365): source_folders.excluded, the subfolders left out, and source_folders.accepted, 0 = declined, 1 = accepted; 35 (row 1534): projects.column_orders, the saved column order of the work item tables; 36 (row 1417): workstreams.start, workstreams.end and workstreams.latest_update; 37 (row 1533): projects.show_board_client, the author's switch for the client's Work items board; 38 (row 1252): the added_pages table; 39 (row 1628): step 33 again, for a file that reached 33 before ask_new_projects and ask_off joined that step. 40 (row 1299): install_defaults.brand, the brand a new project starts with. The number is written as a literal beside its step in MIGRATIONS below too (a test pins them equal)
 
 # ── Rules (mirror schema.sql; the schema is still the final check) ─────────────
 
@@ -3232,7 +3232,8 @@ INSTALL_DEFAULTS_DDL = (
   gantt_editor  INTEGER NOT NULL DEFAULT 0 CHECK (gantt_editor IN (0,1)),
   gantt_client  INTEGER NOT NULL DEFAULT 0 CHECK (gantt_client IN (0,1)),
   gantt_name    TEXT NOT NULL DEFAULT 'Gantt',
-  updated_at    TEXT
+  updated_at    TEXT,
+  brand         TEXT NOT NULL DEFAULT 'generic' CHECK (length(brand) BETWEEN 1 AND 60)
 )""",
     "INSERT OR IGNORE INTO install_defaults (id) VALUES (1)",
 )      # frozen here, as EMAIL_SENT_DDL is: tests/test_install_defaults_store.py pins it to what schema.sql creates
@@ -3245,6 +3246,34 @@ def migrate_install_defaults(con):
     version (the runner does). It is step 30 in MIGRATIONS."""
     for statement in INSTALL_DEFAULTS_DDL:
         con.execute(statement)
+
+
+BRAND_DEFAULT_STEP = 40        # row 1299's step number (AP22), written once here and used by MIGRATIONS
+BRAND_DEFAULT_COLUMN = "brand TEXT NOT NULL DEFAULT 'generic' CHECK (length(brand) BETWEEN 1 AND 60)"      # the same text as schema.sql's column
+
+
+def migrate_brand_default(con):
+    """Schema version 39 to 40 (row 1299, AP22): install_defaults.brand, the brand id a new project starts with, 'generic' (shown as "clark
+    default") for the row that is there, so nothing changes. Added at the end of the table; a column already there (a new database, step 30
+    run on an older file, or a second run) is skipped, and so is a missing table. Runs inside the caller's transaction and does not touch
+    the version (the runner does). It is step 40 in MIGRATIONS."""
+    have = columns(con, "install_defaults")
+    if have and "brand" not in have:
+        con.execute("ALTER TABLE install_defaults ADD COLUMN brand TEXT NOT NULL DEFAULT 'generic' CHECK (length(brand) BETWEEN 1 AND 60)")      # one literal (test_sql_fixed_identifiers_1387), the same text as BRAND_DEFAULT_COLUMN and schema.sql
+
+
+def brand_default(con):
+    """Named read 1 (row 1299): the brand id a new project starts with, from install_defaults; 'generic' when the row or column is missing."""
+    if "brand" not in columns(con, "install_defaults"):
+        return "generic"
+    row = con.execute("SELECT brand FROM install_defaults WHERE id = 1").fetchone()
+    return row[0] if row and row[0] else "generic"
+
+
+def brand_default_label(con):
+    """Named read 2 (row 1299): the words that show the default brand: 'generic' shows as "clark default", any other brand as its id."""
+    brand = brand_default(con)
+    return "clark default" if brand == "generic" else brand
 
 
 ASK_INSTRUCTIONS_STEP = 31        # row 1294's step number, written once here and used by MIGRATIONS
@@ -3464,7 +3493,8 @@ MIGRATIONS = ((2, migrate_to_2), (3, migrate_to_3), (4, migrate_section_bodies),
               (WORKSTREAM_COLUMNS_STEP, migrate_workstream_columns),
               (BOARD_CLIENT_STEP, migrate_board_client),
               (ADDED_PAGES_STEP, migrate_added_pages),
-              (ASK_COLUMNS_AGAIN_STEP, migrate_ask_columns_again))
+              (ASK_COLUMNS_AGAIN_STEP, migrate_ask_columns_again),
+              (BRAND_DEFAULT_STEP, migrate_brand_default))
 
 
 def migration_plan(version, table=None):
@@ -4786,6 +4816,8 @@ class Step:
         is the opposite of app_settings.ask_new_projects, written in this same step, unless the caller says its own."""
         if kind == "projects" and "ask_off" not in values and "ask_off" in columns(self.con, "projects"):
             values = {**values, "ask_off": 0 if self.store.ask_new_projects_on() else 1}
+        if kind == "projects" and "brand" not in values and "brand" in columns(self.con, "projects"):          # row 1299 AP22: a new project starts with the Defaults brand
+            values = {**values, "brand": brand_default(self.con)}
         return write_item(self.con, {"table": kind, "op": "new", "values": dict(values)}, self)
 
     def seed_sections(self, code):
