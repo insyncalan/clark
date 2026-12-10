@@ -352,6 +352,61 @@ class Types(Base):
         self.assertTrue(self.found("zqppbig"))
         self.assertTrue(self.found("zqhtmeg"))
 
+    def test_excel_external_link_is_not_followed(self):
+        import socket
+        import urllib.request
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Plan"
+        ws.append(["item", "owner"])
+        ws.append(["zqxlcached", "Ana"])
+        ws["B2"].hyperlink = "http://example.invalid/zqxllink"      # a cell link to a made-up address
+        buf = io.BytesIO()
+        wb.save(buf)
+        ext = (b'<?xml version="1.0"?><externalLink xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+               b'<externalBook><sheetNames><sheetName val="Far"/></sheetNames><sheetDataSet><sheetData sheetId="0">'
+               b'<row r="1"><cell r="A1" t="str"><v>zqxlfar</v></cell></row></sheetData></sheetDataSet></externalBook></externalLink>')
+        rels = (b'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                b'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath" '
+                b'Target="http://example.invalid/zqxlbook.xlsx" TargetMode="External"/></Relationships>')
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+            for i in zin.infolist():
+                zout.writestr(i.filename, zin.read(i.filename))
+            zout.writestr("xl/externalLinks/externalLink1.xml", ext)
+            zout.writestr("xl/externalLinks/_rels/externalLink1.xml.rels", rels)
+        self.put("ext.xlsx", out.getvalue(), binary=True)
+        boom = mock.Mock(side_effect=AssertionError("a network connection was opened"))
+        with mock.patch.object(socket, "socket", boom), mock.patch.object(socket, "create_connection", boom), \
+                mock.patch.object(urllib.request, "urlopen", boom):
+            self.build()
+            got = self.found("zqxlcached")
+        boom.assert_not_called()
+        self.assertEqual(len(got), 1)
+        self.assertIn("zqxlcached", got[0][1])
+        for w in ("zqxlfar", "zqxllink", "zqxlbook", "example.invalid"):
+            self.assertFalse(self.found(w), w)
+        self.assertEqual(ix.status(self.data, "P1", [self.box])["indexed"], 1)
+
+    def test_pptx_table_text_is_found_and_css_py_font_files_are_left_out(self):
+        tbl = (b'<?xml version="1.0"?><p:sld %s xmlns:p="p"><a:tbl><a:tr><a:tc><a:txBody><a:p><a:r><a:t>zqtblhead</a:t></a:r></a:p></a:txBody></a:tc>'
+               b'<a:tc><a:txBody><a:p><a:r><a:t>zqtblcell</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></p:sld>' % NS.encode())
+        self.put("grid.pptx", pptx({}, extra={"ppt/slides/slide1.xml": tbl}), binary=True)
+        for name in ("x.css", "x.py", "x.woff2", "x.ttf"):
+            self.put(name, b"zqleftout { a: 1 }", binary=True)
+        self.build()
+        got = self.found("zqtblcell")
+        self.assertEqual(len(got), 1)
+        self.assertIn("grid.pptx, slide 1", got[0][0])
+        self.assertTrue(self.found("zqtblhead"))
+        self.assertFalse(self.found("zqleftout"))
+        s = ix.status(self.data, "P1", [self.box])
+        self.assertEqual((s["indexed"], s["type"]), (1, 4))
+        self.assertEqual(sum(s[n] for n in ("indexed", "type", "online_only", "too_long", "safety", "not_yet") if n in s), 5, s)
+        left = [n for n, _ in ix.mod().files_left_out(self.data, "P1", 200)["files"]]
+        self.assertEqual(sorted(left), sorted(f"saved/x.{e}" for e in ("css", "py", "woff2", "ttf")))
+
 
 if __name__ == "__main__":
     unittest.main()
