@@ -42,7 +42,7 @@ class Toolbar(unittest.TestCase):
             cdp.js("document.querySelector('[data-view=dashboard]').click()", sid)
             self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[data-mode=view][aria-pressed=true]')", sid)), "the Dashboard is in View")
             cdp.js(f"clarkPage.openPeek({ids[1]!r}, 'item')", sid)
-        self.assertTrue(wait(lambda: cdp.js("clarkPage.peek() && clarkPage.peek().id", sid) == ids[1]), "the peek opened on the second row (the row click was repeated for 10 s)")
+        self.assertTrue(wait(lambda: cdp.js("clarkPage.peek() && clarkPage.peek().id", sid) == ids[1]), f"the peek opened on row {ids[1]!r}, the second row (the row click was repeated for 10 s)")
         self.assertTrue(wait(lambda: cdp.js("document.querySelector('#peek').getAnimations().length === 0", sid)), "the slide-in has ended")
         return sid
 
@@ -199,18 +199,25 @@ class OpenPeekRetry(unittest.TestCase):
                 c.open_id = "b"
         return t, cdp, fake_click
 
-    def test_a_click_lost_the_first_time_is_repeated_and_open_peek_returns(self):
+    def test_a_lost_click_is_repeated_until_the_peek_opens(self):
         t, cdp, fake_click = self.run_open_peek(lose=2)
         with mock.patch.object(sys.modules[__name__], "click", fake_click), mock.patch.object(sys.modules[__name__], "wait", lambda f, s=15: (time.sleep(0.01), f())[1]):
             self.assertEqual(t.open_peek(cdp, 1400), "sid")
         self.assertEqual(cdp.clicks, 3, "clicked again after each lost click, and not after it worked")
 
-    def test_a_peek_that_never_opens_fails_after_the_bound_with_the_message(self):
+    def test_an_open_peek_is_not_clicked_again(self):
+        t, cdp, fake_click = self.run_open_peek(lose=0)
+        with mock.patch.object(sys.modules[__name__], "click", fake_click), mock.patch.object(sys.modules[__name__], "wait", lambda f, s=15: (time.sleep(0.01), f())[1]):
+            self.assertEqual(t.open_peek(cdp, 1400), "sid")
+        self.assertEqual(cdp.clicks, 1, "a peek open at once is one click")
+
+    def test_a_peek_that_never_opens_fails_with_a_message(self):
         t, cdp, fake_click = self.run_open_peek(lose=10 ** 6)
         with mock.patch.object(sys.modules[__name__], "click", fake_click), mock.patch.object(sys.modules[__name__], "wait", lambda f, s=15: (time.sleep(0.2), f())[1]), \
                 mock.patch.object(sys.modules[__name__], "time", types.SimpleNamespace(time=itertools.count(0, 1.0).__next__, sleep=lambda s: None)):
-            with self.assertRaises(AssertionError):
+            with self.assertRaises(AssertionError) as caught:
                 t.open_peek(cdp, 1400)
+        self.assertIn("row 'b'", str(caught.exception), "the message names the row")
         self.assertGreaterEqual(cdp.clicks, 2)
         self.assertLess(cdp.clicks, 50, "the retry is bounded")
 
