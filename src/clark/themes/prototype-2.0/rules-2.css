@@ -684,6 +684,8 @@ html[data-density="comfortable"] .secs > .sec.slot-left.band.no-tile { box-shado
 .set-win .set-cards .set-row { min-height: 2.875rem; box-sizing: border-box; }
 /* Row 1299 AP19, AP20, AP21 (the Defaults page, Classic only): the Not reviewed after box is 70 pixels wide at the 16 pixel root (the mock-up's inp(...,70), FINAL-settings-A7.html:82), the Used by line is a small muted line under the help. The Defaults tile's fill is --set-tile-defaults in tokens.css. */
 .set-win .set-cards .set-row-ctl input.defaults-days { width: 4.375rem; flex: none; }
+/* Row 1705: the Dashboard Milestones Today pill text is --white (4.5:1 on the navy fill in light and dark); shell.css (shared with Cards, frozen) keeps its own rule. rules.css and rules-1b.css are at the 128 KiB limit, so the rule lives here. */
+.msv[data-place^="sec-"] .mv-today b { color: var(--white); }
 /* Row 2293 (Classic only): .slash-test input (rules-1b.css) gives every input in the Test it panel width 100%, which pushed the picker checkboxes onto their own line; the picker checkbox keeps its natural size, beside its label. */
 .slash-live-pick .slash-live-item input[type="checkbox"] { width: auto; vertical-align: middle; }
 /* Row 1314: three gaps in the Classic Work items page. The pressed layout tile keeps the Classic ring (the shared .seg rule is two classes stronger without this), the view tabs wrap at 900 and below as the prototype's do (Cards keeps its sideways scroll), and a line the filter cannot read is a red underline, not a red box. */
