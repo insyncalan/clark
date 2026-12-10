@@ -340,6 +340,18 @@ class Scan(unittest.TestCase):
                 r = self.shots(self.TESTS, self.TIMES_BASE.replace("  shard-times:", "  %sshard-times%s:" % (q, q)))
                 self.refused(r, "file #1: uses a secret or write access")
 
+    def test_an_anchor_in_the_shard_times_job_is_refused(self):
+        r = self.shots(self.TESTS, self.TIMES_BASE.replace("  shard-times:\n", "  shard-times:\n    &st\n") + "  other: *st\n")
+        self.refused(r, "file #1: uses a secret or write access")
+
+    def test_a_tag_before_the_anchor_in_the_shard_times_job_is_refused(self):
+        r = self.shots(self.TESTS, self.TIMES_BASE.replace("  shard-times:\n", "  shard-times:\n    !!map &st\n") + "  other: *st\n")
+        self.refused(r, "file #1: uses a secret or write access")
+
+    def test_a_scope_after_a_blank_line_is_refused(self):
+        r = self.shots(self.TESTS, self.TIMES_BASE.replace("      contents: write\n", "      contents: write\n\n      issues: read\n"))
+        self.refused(r, "file #1: uses a secret or write access")
+
     def test_shell_text_with_a_star_or_an_ampersand_in_the_job_still_passes(self):
         r = self.shots(self.TESTS, self.TIMES_BASE.replace("echo times", "ls *test && echo a &b"))
         rc, out = r.scan()
