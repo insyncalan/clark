@@ -134,7 +134,7 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .ov .ov-val.ov-amber { color: var(--status-amber-text); }
 .ov .ov-val:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
 /* Row 1736 AP1, AP2 (Projects overview bulk bar, Classic only): the bar sits between the filters and the table, a wrapping row of controls on the Settings ground with the window's ring; with the banner it never passes the 760px content width at 1400 or 900 and never needs a sideways scroll (dark follows the tokens). */
-.ov .ov-issues, .ov .ov-bulk { max-width: 760px; box-sizing: border-box; overflow-wrap: anywhere; }
+.ov .ov-issues, .ov .ov-bulk { max-width: 760px; box-sizing: border-box; overflow-wrap: break-word; }
 .ov .ov-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--grey-200); border-radius: 12px; background: var(--grey-50); }
 .ov .ov-bulk-n { margin-right: var(--space-2); color: var(--heading); }
 .ov .ov-bulk-sel { min-width: 0; max-width: 100%; min-height: 1.875rem; border: 1px solid var(--grey-300); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
