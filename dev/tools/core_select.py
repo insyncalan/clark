@@ -1,4 +1,4 @@
-"""Build tests/core_manifest.txt: the core test set, at most 10,000 TEST ids (never more).
+"""Build tests/core_manifest.txt: the core test set, at most 10,100 TEST ids (never more).
 
     python3 dev/tools/core_select.py --write     # rewrite tests/core_manifest.txt (needs the git history, takes minutes)
     python3 dev/tools/core_select.py --table     # print the per-area table (markdown) for the pull request
@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CAP = 10000
+CAP = 10100
 PER_AREA = 3
 EVERYDAY_CAP = 2499     # the owner, 06-12: the everyday set is under 2,500 ids
 TIERS = ("pin", "fix", "break", "edge", "basic")
