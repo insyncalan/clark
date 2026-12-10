@@ -517,14 +517,9 @@ def read_release(path, system, installed_version, installed_schema, reinstall=Fa
     version_in_name = check_name(path.name, system, chosen)
     data = read_once(path, max_zip)
     signature = read_signature(path)
-    if signature_required(public_key, version_in_name):
-        # Row 1328: from FIRST_SIGNED up a missing .sig is refused (unsigned) like a wrong one (badsig). The one case let through
-        # is as before: no .sig while the built-in key is still the placeholder (nothing can be verified then).
-        if not (signature is None and UNSIGNED_UPGRADES_ALLOWED and public_key is None and not signature_required()):
-            check_signature(data, signature, public_key)
-    elif signature is not None and signature_required():
-        # Row 1328: under FIRST_SIGNED only a MISSING .sig is allowed. One that is there is checked at any version and a wrong
-        # or short one refused (badsig); with the placeholder key nothing can be verified, so it is not looked at, as before.
+    # Row 2304 (owner 10-12: a release needs no sig): a MISSING .sig is never a refusal. One that is beside the download is still
+    # checked, and a wrong or short one refuses it (badsig); under FIRST_SIGNED with the placeholder key it is not looked at, as before.
+    if signature is not None and (signature_required(public_key, version_in_name) or signature_required()):
         check_signature(data, signature, public_key)
     digest = hashlib.sha256(data).hexdigest()
     if (member_count(data) or 0) > MAX_MEMBERS:
