@@ -14,7 +14,7 @@ export const REMOVE_FILE = (name) => `Remove ${name}`;
 export const TOO_MANY = `${FILE_MAX} files at most for one question. Remove one first.`;
 export const NOT_THIS_KIND = (name) => `${name} cannot be used. Add text, Markdown, CSV, PDF, Word, Excel, PowerPoint, PNG or JPEG files.`;
 export const TOO_BIG = (name) => `${name} is over ${FILE_BYTES / 1048576} MB. Add a smaller one.`;
-export const PICTURES_OFF = (name) => `${name} cannot be used. Pictures are off. Nothing was sent.`;      // row 1786: the same words the server says (ask_files.PICTURES_OFF)
+export const PICTURES_OFF = "Pictures are off for this project, so none were sent.";      // row 1786: the same words the server says (ask_files.PICTURES_OFF)
 export const EMPTY_FILE = (name) => `${name} is empty. Add one with something in it.`;
 
 export function sizeText(n) {
@@ -35,7 +35,7 @@ export function addFiles(current, incoming, picturesOk = true) {
     if (files.length >= FILE_MAX) { if (!notes.includes(TOO_MANY)) notes.push(TOO_MANY); continue; }
     const kind = kindOf(f.name);
     if (!kind) { notes.push(NOT_THIS_KIND(f.name)); continue; }
-    if (kind === "picture" && !picturesOk) { notes.push(PICTURES_OFF(f.name)); continue; }
+    if (kind === "picture" && !picturesOk) { if (!notes.includes(PICTURES_OFF)) notes.push(PICTURES_OFF); continue; }
     if (f.size > FILE_BYTES) { notes.push(TOO_BIG(f.name)); continue; }
     if (f.size < 1) { notes.push(EMPTY_FILE(f.name)); continue; }
     nextId = Math.max(nextId, ...files.map((x) => x.id + 1));

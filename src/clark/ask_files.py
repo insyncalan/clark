@@ -98,8 +98,8 @@ def _picture_text(name, raw):
 OFF_WORDS = "Files are turned off for asking, so none were sent. Turn them on in Settings, or ask again without them."
 
 
-# Row 1786: the words when the Pictures switch is off (logged in NEW-WORDS), the file named as the other refusals here name it
-PICTURES_OFF = "{name} cannot be used. Pictures are off. Nothing was sent."
+# Row 1786: the words when the Pictures switch is off (logged in NEW-WORDS), the words ruled in WO-M36413
+PICTURES_OFF = "Pictures are off for this project, so none were sent."
 
 
 def passages(files, allowed=True, pictures=True):
@@ -107,7 +107,7 @@ def passages(files, allowed=True, pictures=True):
     `ask.AskRefused` (plain words) for a wrong shape, too many or too large files, a bad name, bytes that are not base64, a kind
     that is not read yet, or a file that looks like it holds a password or a key. Row 1294: with `allowed` False (the Files switch is off for
     the computer or the project) any file at all is refused, in the words of OFF_WORDS. Row 1786: with `pictures` False (the Pictures switch is off for
-    the computer or the project) a PNG or JPEG is refused, naming it, in the words of PICTURES_OFF, before it is read; nothing is sent."""
+    the computer or the project) a PNG or JPEG is refused in the words of PICTURES_OFF, before it is read; nothing is sent."""
     if files is None or files == []:
         return []
     if not allowed:
@@ -124,7 +124,7 @@ def passages(files, allowed=True, pictures=True):
         if not ask._label_ok(name) or "/" in name or "\x00" in name:
             _refuse("A file has a name that cannot be used. Nothing was sent.")
         if not pictures and PICTURE_KIND.search(name):
-            _refuse(PICTURES_OFF.format(name=name))
+            _refuse(PICTURES_OFF)
         if len(item["data"]) > FILE_BYTES * 4 // 3 + 8:                 # base64 is a third longer: refuse before decoding
             _refuse(f"{name} is over 10 MB. Nothing was sent. Add a smaller one.")
         try:

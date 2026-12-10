@@ -4,7 +4,7 @@ Run: python3 dev/run_tests.py test_ask_pictures_switch_1415
 The switch sits beside the Files switch (row 1294), is read and changed through the same route (/api/ask-files, the pictures fields beside the files ones) and has its
 own Undo. A picture arriving while the computer's switch or the project's own turn-off is off is refused in the approved words and nothing is sent. Words (logged in
 NEW-WORDS): "Pictures"; headings "Files and pictures" and "Files and pictures in <project>"; the project row "On for all projects."; the refusal
-"{name} cannot be used. Pictures are off. Nothing was sent." The Chrome test is Classic only (Cards is frozen), at 1400 and 900, light and dark. Fictional text only.
+"Pictures are off for this project, so none were sent." The Chrome test is Classic only (Cards is frozen), at 1400 and 900, light and dark. Fictional text only.
 """
 import base64
 import tempfile
@@ -21,7 +21,7 @@ from clark import ask_picture, page, platform as pl
 from clark import store as st
 
 WIDTHS = (1400, 900)
-OFF = "{} cannot be used. Pictures are off. Nothing was sent."
+OFF = "Pictures are off for this project, so none were sent."
 
 
 def f(name, raw=b"x"):

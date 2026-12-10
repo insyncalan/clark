@@ -55,8 +55,8 @@ class FilesWords(unittest.TestCase):
         self.assertIn('aria-label="Pictures"', fs)
         self.assertIn("aria-label={`Pictures in ${code}`}", fs)
         self.assertIn('"On for all projects."', fs)
-        self.assertIn('PICTURES_OFF = (name) => `${name} cannot be used. Pictures are off. Nothing was sent.`;', (EDIT / "askFiles.js").read_text(encoding="utf-8"))
-        self.assertIn('PICTURES_OFF = "{name} cannot be used. Pictures are off. Nothing was sent."', (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8"))
+        self.assertIn('PICTURES_OFF = "Pictures are off for this project, so none were sent.";', (EDIT / "askFiles.js").read_text(encoding="utf-8"))
+        self.assertIn('PICTURES_OFF = "Pictures are off for this project, so none were sent."', (ROOT / "src/clark/ask_files.py").read_text(encoding="utf-8"))
         self.assertIn("aria-label={`Files in ${code}`}", fs)
         self.assertIn('ATTACH_LABEL = "Add a file";', (EDIT / "askFiles.js").read_text(encoding="utf-8"))
         line = "Files cannot be checked just now. They are checked again when you ask, and none are sent if they are off."
