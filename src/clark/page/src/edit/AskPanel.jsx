@@ -7,9 +7,10 @@ import { zoneFetch } from "../api.js";
 import { words, askFilesRead, askFoldersRead } from "./publishApi.js";
 import { stopRestore } from "../router.js";
 import { askProvider } from "./askState.js";
-import { draft, panelOpen, panelState, panelDocker, panelDisconnected, panelModel, panelStanding, panelWidth, panelFocus, turns, pending, chatEpoch, handed, answersReady, queue, queueHeld, queueDrop, QUEUE_MAX, subject, setQueue, closePanel, newChat, setWidth, resetWidth, clampWidth, widthRange, drawQuip, quipDelay } from "./askPanelState.js";
+import { draft, panelOpen, panelState, panelDocker, panelDisconnected, panelModel, panelStanding, panelWidth, panelFocus, turns, pending, partial, chatEpoch, handed, answersReady, queue, queueHeld, queueDrop, QUEUE_MAX, subject, setQueue, closePanel, newChat, setWidth, resetWidth, clampWidth, widthRange, drawQuip, quipDelay } from "./askPanelState.js";
 import * as W from "./askWords.js";
 import * as P from "./askProgress.js";
+import { partialView, readReply, MAX_PARTIAL } from "./askPartial.js";
 import { copyAnswer, hasActions, questionBefore, recallStep } from "./askActions.js";
 import { classicTheme } from "../components/Contents.jsx";
 import { pills, asking } from "./askPills.js";
@@ -27,6 +28,7 @@ import { AskDraft } from "./AskDraft.jsx";
 import { readDraft } from "./askDraft.js";
 import * as F from "./askFiles.js";
 import { nowMs } from "../workItems.js";
+import { ReadyCard } from "./ReadyCard.jsx";
 
 // Row 890: the files an answer used, as the server sends them ({id, label}). A long file is cut into parts labelled "name (part N)":
 // the suffix is dropped and each file is listed once, in the order first seen.
@@ -74,6 +76,16 @@ async function post(path, body) {
   }
 }
 
+// Row 1419 slice 2: the question's POST. Classic asks for a streamed reply: the pieces of answer text go to `onPiece` as they arrive, and the last line is the ordinary reply.
+async function postAsk(body, onPiece) {
+  try {
+    const r = await zoneFetch("/api/ask", { method: "POST", headers: { "X-Clark-Token": token(), "Content-Type": "application/json", ...(classicTheme() ? { "Accept": "application/x-ndjson" } : {}) }, body: JSON.stringify(body), cache: "no-store" });
+    return await readReply(r, onPiece);
+  } catch (e) {
+    return { status: 0, body: null };
+  }
+}
+
 const stillMotion = () => document.documentElement.dataset.motion === "reduce" || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 let nextId = 1;
@@ -94,6 +106,7 @@ export function AskPanel() {
   const open = panelOpen.value, state = panelState.value, model = panelModel.value, width = panelWidth.value;
   const list = turns.value, busy = pending.value;
   const classic = classicTheme();
+  const shownPartial = partialView(partial.value), partialShown = classic && busy && !!shownPartial;      // row 1419 slice 2: the whole lines that have arrived, drawn as the last turn
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [pick, setPick] = useState(0), [shut, setShut] = useState(false);   // #1292 S10: the slash menu's chosen row, and whether Esc has closed it
@@ -125,6 +138,7 @@ export function AskPanel() {
   const recalled = useRef(0);                  // row 1292: how many earlier questions Up-arrow has brought back since the box was last typed in
   const [secs, setSecs] = useState(0);
   const [runId, setRunId] = useState("");              // row 1419: the run id the server made for the question that is out (Classic only); "" when none
+  const [steps, setSteps] = useState([]);      // row 1745: the steps the server says the provider has reported for the question that is out
   const [prog, setProg] = useState({ done: [], at: 0 });      // what the server says is done, and when the page last saw that change
   const [quip, setQuip] = useState("");
   const [said, setSaid] = useState("");            // row 1220: what a screen reader is told when a message is queued or removed
@@ -194,12 +208,17 @@ export function AskPanel() {
   }, [busy]);
 
   useEffect(() => {      // row 1419: while a question is out, ask the server which of clark's own stages are done; no poll once it has ended or Stop was pressed
-    if (!busy || !runId) { setProg({ done: [], at: 0 }); return undefined; }
+    if (!busy || !runId) { setProg({ done: [], at: 0 }); setSteps([]); return undefined; }
     setProg({ done: [], at: nowMs() });
-    const stop = P.watch(async () => {
+    setSteps([]);      // a new run id: none of the last question's steps
+    let live = true;
+    const watching = P.watch(async () => {
       const r = await get("/api/ask/progress?run=" + encodeURIComponent(runId));
-      return r.status === 200 && r.body && r.body.ok === true && Array.isArray(r.body.done) ? r.body.done : null;
+      const ok = r.status === 200 && r.body && r.body.ok === true;
+      if (ok && live && Array.isArray(r.body.steps)) setSteps((was) => (JSON.stringify(was) === JSON.stringify(r.body.steps) ? was : r.body.steps));      // row 1745: only what the server reported
+      return ok && Array.isArray(r.body.done) ? r.body.done : null;
     }, (done) => setProg((was) => (was.done.length === done.length ? was : { done, at: nowMs() })));
+    const stop = () => { live = false; watching(); };
     return () => stop();
   }, [busy, runId]);
 
@@ -273,9 +292,10 @@ export function AskPanel() {
       const started = await post("/api/ask/start", {});
       if (started.status === 200 && started.body && started.body.ok === true && typeof started.body.run === "string" && epoch === chatEpoch.value && !stopped.current) { body.run = started.body.run; setRunId(started.body.run); }
     }
-    const r = await post("/api/ask", body);
+    const r = await postAsk(body, (piece) => { if (epoch === chatEpoch.value && !stopped.current) partial.value = (partial.value + piece).slice(0, MAX_PARTIAL); });
     pending.value = false;
     setRunId("");                                      // row 1419: the list is gone the moment the POST returns, whether it answered or failed
+    partial.value = "";                                // row 1419 slice 2: the final answer (or the failure) replaces the partial text
     setNote("");                                     // the Stopping line is over once the turn (answer or stopped line) is here
     if (epoch !== chatEpoch.value) return;           // row 1119: the page was left meanwhile; the answer belongs to a chat that is gone
     const b = r.body;
@@ -391,6 +411,7 @@ export function AskPanel() {
   async function stop() {
     stopped.current = true;
     setRunId("");                                      // row 1419: Stop ends the list at once
+    partial.value = "";                                // row 1419 slice 2: and the partial text
     setNote(W.STOPPING_LINE);
     await post("/api/ask/stop", {});
   }
@@ -442,6 +463,7 @@ export function AskPanel() {
         {busy ? (classic ? W.WORKING_CLASSIC : W.WORKING) : state === "checking" ? W.CHECKING_LINE : state === "unknown" ? null : state === "off" ? (classic ? W.CLASSIC_STATUS_READY : W.READY_LINE) : state === "signed-out" ? null : classic ? W.CLASSIC_STATUS_READY : model ? W.MODEL_LINE(model) : W.READY_LINE}
         {panelStanding.value && !busy && (state === "ready" || state === "signed-out") ? <> <a href="#settings&s=claude" id="ask-instr" data-ask-settings onClick={toSettings}>{classic ? W.CLASSIC_STANDING : W.STANDING_LINE}</a></> : null}
       </p>
+      <ReadyCard where="ask" />
       {state === "off" ? (
         <p class="ask-off" id="ask-off">{W.OFF_LINE} <a href="#settings&s=claude" data-ask-settings onClick={toSettings}>{W.OFF_LINK}</a></p>
       ) : null}
@@ -532,9 +554,21 @@ export function AskPanel() {
                 {rows.map((s) => <li key={s.id} data-stage={s.id} data-state={s.state}><span class="ask-stage-mark" aria-hidden="true">{s.state === W.STATE_DONE ? W.TICK : s.state === W.STATE_WORKING ? W.MOVING : ""}</span> <span class="ask-stage-name">{s.name}</span> <span class="ask-stage-dot" aria-hidden="true">·</span> <span class="ask-stage-state">{s.state}</span></li>)}
               </ol>
               <span class="ask-sr" role="status" aria-live="polite">{P.announce(rows)}</span>
+              {steps.length ? (
+                <ol class="ask-steps" id="ask-steps">
+                  {P.stepRows(steps, false).map((x) => <li key={x.id} data-state={x.state}><span class="ask-stage-mark" aria-hidden="true">{x.state === W.STATE_DONE ? W.TICK : W.MOVING}</span> <span class="ask-stage-name">{x.name}</span></li>)}
+                </ol>
+              ) : null}
             </>
           );
         })() : null}
+        {partialShown ? (
+          <div class="ask-turn assistant ask-partial" data-role="assistant" data-partial>
+            <div class="ask-who">{W.REPLY}</div>
+            <FormattedAnswer text={shownPartial} sources={[]} open={openCite} />
+          </div>
+        ) : null}
+        {partialShown ? null : <>{classic ? <p class="ask-streamnote" id="ask-streamnote">{W.NOT_STREAMED}</p> : null}</>}
         </>
       ) : (state === "ready" || state === "off") && !text.trim() ? (
         <div class="ask-pills" id="ask-pills" role="group" aria-label={W.PILLS_LABEL}>
@@ -613,7 +647,7 @@ export function AskPanel() {
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing) send(e);
           }} />
         <div class="ask-actions">
-          {filesOk ? <input ref={picker} type="file" id="ask-file-input" multiple hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.xlsm,.pptx" tabindex="-1" onChange={(e) => { addFiles(Array.from(e.currentTarget.files)); e.currentTarget.value = ""; }} /> : null}
+          {filesOk ? <input ref={picker} type="file" id="ask-file-input" multiple hidden accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.xlsm,.pptx,.png,.jpg,.jpeg" tabindex="-1" onChange={(e) => { addFiles(Array.from(e.currentTarget.files)); e.currentTarget.value = ""; }} /> : null}
           {filesOk ?
           <button type="button" class="pkp-btn" id="ask-attach" title={F.ATTACH_LABEL} aria-label={F.ATTACH_LABEL} disabled={state !== "ready"} onClick={() => picker.current && picker.current.click()}><Icon name="paperclip" /></button> : null}
           {busy ? (

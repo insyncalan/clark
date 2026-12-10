@@ -93,7 +93,7 @@ def set_backups_kept(data_dir, number):
 PROFILE_NAME = "profile_name"
 PROFILE_EMAIL = "profile_email"
 PROFILE_ALIAS = "profile_alias"
-NAME_MAX, EMAIL_MAX, ALIAS_MAX = 60, 254, 60
+NAME_MAX, EMAIL_MAX, ALIAS_MAX = 60, 254, 100
 NAME_TOO_LONG = f"Your name is too long. Use {NAME_MAX} characters or fewer. Nothing was saved."
 NAME_BAD = "Your name has a character that can't be kept. Remove it and try again. Nothing was saved."
 ALIAS_TOO_LONG = f"Your Alias is too long. Use {ALIAS_MAX} characters or fewer. Nothing was saved."
@@ -263,6 +263,7 @@ AI_MODEL = "ai_model"
 AI_CLAUDE_OFF = "ai_claude_off"
 AI_ACCEPTED = "ai_accepted"
 AI_CHATGPT_ON = "ai_chatgpt_on"
+AI_CLAUDE_PLACE = "ai_claude_place"      # row 1626: the place pattern of the Claude the person chose (no version folder)
 ASK_SIZE = "ask_size_value"
 ASK_SIZE_DEFAULT, ASK_SIZE_RANGE, ASK_SIZE_STEP = 300_000, (10_000, 500_000), 10_000      # Row 1293: Size of one question, in tokens
 ASK_SIZE_CHARS_PER_TOKEN = 4                                                               # the ruling: 4 characters to a token
@@ -275,6 +276,7 @@ def ai_read(data_dir):
     saved = read(data_dir)
     model, off, accepted = saved.get(AI_MODEL), saved.get(AI_CLAUDE_OFF), saved.get(AI_ACCEPTED)
     return {"model": model if isinstance(model, str) else "", "claude_off": off is True, "chatgpt_on": saved.get(AI_CHATGPT_ON) is True,
+            "claude_place": saved.get(AI_CLAUDE_PLACE) if isinstance(saved.get(AI_CLAUDE_PLACE), str) else "",
             "accepted": [m for m in accepted if isinstance(m, str)] if isinstance(accepted, list) else []}
 
 
@@ -304,7 +306,7 @@ def ai_write(data_dir, changes):
             readable = False
         if not readable:
             raise ValueError(AI_UNREADABLE)
-    keys = {"model": AI_MODEL, "claude_off": AI_CLAUDE_OFF, "accepted": AI_ACCEPTED, "chatgpt_on": AI_CHATGPT_ON, "size": ASK_SIZE}
+    keys = {"model": AI_MODEL, "claude_off": AI_CLAUDE_OFF, "accepted": AI_ACCEPTED, "chatgpt_on": AI_CHATGPT_ON, "size": ASK_SIZE, "claude_place": AI_CLAUDE_PLACE}
     current.update({keys[k]: v for k, v in changes.items()})
     platform.write_file(file, json.dumps(current, indent=2, sort_keys=True) + "\n")
 

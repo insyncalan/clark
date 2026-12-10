@@ -7,6 +7,8 @@ import { token } from "../stores/report.js";
 import { realAiClient } from "./aiClient.js";
 import { askProvider } from "./askState.js";
 import { classicTheme } from "../components/Contents.jsx";
+import { ReadyCard } from "./ReadyCard.jsx";
+import { loadReady } from "./readyStore.js";
 import { aiCancelSend, aiConnectRead, aiConnectSend, aiDisconnectSend, aiModelSend, aiProgressRead, aiSizeSend, aiTestSend, aiVerifySend, words } from "./publishApi.js";
 
 export const AI_CHECKING_LINE = "Checking whether AI suggestions are on…";
@@ -116,6 +118,7 @@ function ConnectCard() {
     back.current = `[data-ai-cancel=${id}]`;
     const poll = setInterval(() => aiProgressRead().then((p) => { const at = p.body && p.body.steps && p.body.steps[id]; if (at) setStep(at); }), 500);
     const r = await aiVerifySend(id);
+    loadReady();                                       // row 1626: the card of a failed check follows this one
     clearInterval(poll);
     busyNow.current = false;
     setBusy(false);
@@ -152,6 +155,7 @@ function ConnectCard() {
   }
   return (
     <>
+    <ReadyCard where="settings" />
     <p class="muted" data-ai-intro>{conn.intro}</p>
     {conn.profile_line ? <p class="muted" data-ai-profile>{conn.profile_line}</p> : null}
     <div class="ai-provs">

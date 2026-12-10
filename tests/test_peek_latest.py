@@ -18,7 +18,7 @@ import _testpage as testpage
 
 from clark import activity_read, changes, page, sneak, theme  # noqa: E402
 from test_peek import key  # noqa: E402
-from test_server import Running, chrome, wait  # noqa: E402
+from test_server import Running, chrome, load_seconds, wait  # noqa: E402
 from test_work_items import FIXED_DATE, load_demo, page_target  # noqa: E402
 from test_work_filters import click, where  # noqa: E402
 
@@ -225,20 +225,20 @@ class Browser(unittest.TestCase):
         cdp.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, sid)
         cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True}, sid)
         cdp.call("Page.navigate", {"url": for_url(f"http://127.0.0.1:{s.port}/#work&p={self.code}")}, sid)
-        self.assertTrue(wait(lambda: cdp.js("document.querySelectorAll('#work tbody tr[data-id]').length", sid) > 0))
+        self.assertTrue(wait(lambda: cdp.js("document.querySelectorAll('#work tbody tr[data-id]').length", sid) > 0, load_seconds()))
         if dark:
             cdp.js("document.documentElement.dataset.theme = 'dark'", sid)
         if edit:
             cdp.js("document.querySelector('[data-view=dashboard]').click()", sid)
-            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[data-mode=edit]')", sid)))
+            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[data-mode=edit]')", sid), load_seconds()))
             cdp.js("document.querySelector('[data-mode=edit]').click()", sid)
             cdp.js("document.querySelector('[data-view=work]').click()", sid)
-            self.assertTrue(wait(lambda: cdp.js("document.querySelectorAll('#work tbody tr[data-id]').length", sid) > 0))
+            self.assertTrue(wait(lambda: cdp.js("document.querySelectorAll('#work tbody tr[data-id]').length", sid) > 0, load_seconds()))
         if dash:
             cdp.js("document.querySelector('[data-view=dashboard]').click()", sid)
-            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[data-mode=edit]')", sid)))
+            self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('[data-mode=edit]')", sid), load_seconds()))
             cdp.js(f"document.querySelector('[data-mode={dash}]').click()", sid)
-            self.assertTrue(wait(lambda: cdp.js(f"document.querySelector('[data-mode={dash}]').getAttribute('aria-pressed') === 'true'", sid)), "the mode is set")
+            self.assertTrue(wait(lambda: cdp.js(f"document.querySelector('[data-mode={dash}]').getAttribute('aria-pressed') === 'true'", sid), load_seconds()), "the mode is set")
         cdp.js(f"clarkPage.openPeek({json.dumps(item)}{', ' + json.dumps(kind) if kind != 'item' else ''})", sid)
         self.assertTrue(wait(lambda: cdp.js("!!document.querySelector('#peek dt, #peek [data-pk-latest]')", sid), 20), cdp.js("JSON.stringify([document.body.innerText.slice(0,200), location.hash, JSON.stringify(clarkPage.peek()), !!document.querySelector('#peek'), (document.querySelector('#peek')||{}).innerText])", sid))
         return sent, sid

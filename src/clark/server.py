@@ -40,8 +40,11 @@ Routes:
 - POST /api/providers/connect {provider}: clark may use it; POST /api/providers/disconnect {provider}: clark stops using it, and the sign-in stays
 - POST /api/providers/model {model, accept?}: the model asking uses, from a fixed list
 - POST /api/providers/size {size}: Size of one question in tokens, a whole number from 10,000 to 500,000 (row 1293; settings.json)
+- POST /api/providers/place {provider, action: "choose" pattern | "remove" place, confirm}: the Claude chosen among several, and the optional removal of one broken shortcut (row 1626)
+- GET /api/providers/ready: the splash and the failure card of the readiness check (row 1626)
 - GET /api/providers/progress; POST /api/providers/verify {provider}: the re-check (row 1492), one real request; POST /api/providers/cancel {provider}
 - POST /api/providers/test {}: Test the connection (row 1294): one short question to each model that is on, and how long each took
+- POST /api/notices {path}: save the notices file or folder, "" turns notices off (row 1710; notices_file.py, settings.set_notices_path)
 - POST /api/page-error   the page reports a fault: one short line in the log at most, rate-limited (#110; log_routes.py)
 - GET  /api/diagnostics  the logging level, the last 7 days' errors and the Copy diagnostics text (#110)
 - POST /api/logging      set Normal or Debug (#110); POST /api/logging/open-folder shows the log folder
@@ -233,7 +236,7 @@ DROP_MAX_BYTES = 25 * 1024 * 1024          # the same number as section_files.MA
 DROP_TOO_BIG = "That file is larger than 25 MB, so it was not added."
 ROUTE_BODY_LIMITS = {"/api/change": CHANGE_BODY_LIMIT, "/api/section-body": SECTION_BODY_LIMIT, "/api/undo": 8 * 1024, "/api/sneak/read": 4 * 1024, "/api/backups/preview": 1024, "/api/backups/restore": 1024, "/api/backups/copy-folder": 4096,
                      "/api/section-image": (IMAGE_FILE_MB * 4 // 3 + 1) * 1024 * 1024,     # #96 R1: one picture, shrunk by the page, in base64 (the route checks it); row 1223: raised to one Full width image sent (11 MiB); row 1233: to one gallery picture sent (14 MiB), each template keeps its own size limit
-                     "/api/ask-folders": 4096, "/api/ask-enabled": 1024, "/api/ask-connectors": 1024, "/api/ask-files": 1024, "/api/ask-new-projects": 1024, "/api/ask-instructions": 24 * 1024, "/api/ask-commands": 8 * 1024, "/api/theme": 1024, "/api/providers/connect": 1024, "/api/providers/disconnect": 1024, "/api/providers/model": 1024, "/api/providers/size": 1024, "/api/providers/test": 1024, "/api/providers/verify": 1024, "/api/providers/cancel": 1024, "/api/ask": ASK_BODY_LIMIT, "/api/ask/start": 1024, "/api/ask/stop": 1024,
+                     "/api/ask-folders": 4096, "/api/notices": 8192, "/api/ask-enabled": 1024, "/api/ask-connectors": 1024, "/api/ask-files": 1024, "/api/ask-new-projects": 1024, "/api/ask-instructions": 24 * 1024, "/api/ask-commands": 8 * 1024, "/api/theme": 1024, "/api/providers/connect": 1024, "/api/providers/disconnect": 1024, "/api/providers/model": 1024, "/api/providers/size": 1024, "/api/providers/test": 1024, "/api/providers/verify": 1024, "/api/providers/place": 1024, "/api/providers/cancel": 1024, "/api/ask": ASK_BODY_LIMIT, "/api/ask/start": 1024, "/api/ask/stop": 1024,
                      "/api/ask/change/dry": 1024, "/api/ask/change/apply": 1024, "/api/ask/open-source": 1024, "/api/ai/suggest": 80 * 1024, "/api/ai/live": 80 * 1024, "/api/ai/stop": 1024,
                      "/api/publications/archive": 1024, "/api/publications/restore": 1024,     # #345: a project code and a number
                      "/api/people": PEOPLE_BODY_LIMIT, "/api/people/undo": 1024,     # #115: a person's few short fields; #454: or one paste of up to 500 rows; a step number
@@ -985,7 +988,7 @@ BUSY = {"n": 0}
 BUSY_KINDS = {"save": 0, "publish": 0}   # the running POST routes by kind: a Publish is "publish"; a POST that writes data or a file is "save"; any other is not a kind
 PUBLISH_PATHS = ("/api/publish",)
 SAVE_PATHS = ("/api/change", "/api/section-body", "/api/undo", "/api/section-image", "/api/section-file", "/api/section-file-drop", "/api/client-folder",
-              "/api/backups/restore", "/api/backups/copy-folder", "/api/ask/change/apply", "/api/ask-folders", "/api/ask-enabled", "/api/ask-connectors", "/api/ask-files", "/api/ask-new-projects", "/api/ask-instructions", "/api/ask-commands", "/api/theme",
+              "/api/backups/restore", "/api/backups/copy-folder", "/api/ask/change/apply", "/api/ask-folders", "/api/ask-enabled", "/api/ask-connectors", "/api/ask-files", "/api/ask-new-projects", "/api/ask-instructions", "/api/ask-commands", "/api/theme", "/api/notices",
               "/api/profile", "/api/preferences", "/api/people", "/api/people/undo", "/api/project", "/api/publications/archive", "/api/publications/restore",
               "/api/draft-email/sent", "/api/word-import", "/api/word-export", "/api/excel-import", "/api/demo/clear",
               "/api/brands/install", "/api/brands/remove", "/api/brands/undo")     # the POST routes that write project data or a file; the rest (ask, suggest, preview, reads) count as busy only
@@ -1365,13 +1368,50 @@ def ask_route(method, attr="ask"):
         service = getattr(handler.server, attr, None)
         if service is None:
             return handler.send(404, error_body("not_found"))
-        status, body = getattr(service, method)(*req)
+        streamed = getattr(service, "ask_streamed", None) if method == "ask" and STREAM_TYPE in (handler.headers.get("Accept") or "").lower() else None
+        streaming = Streaming(handler) if streamed else None
+        status, body = streamed(*req, streaming.piece) if streaming else getattr(service, method)(*req)
         if method == "ask" and isinstance(body, dict) and "held" in body:
             if body["held"] is True:
                 LOG.warning("question answer dropped, it held the private marker")     # #277: a fixed line; no reply, no marker
             body = {k: v for k, v in body.items() if k != "held"}                 # #300: the log needs the flag; the page does not
+        if streaming and streaming.begun:
+            return streaming.end(status, body)
         return handler.send(status, body)
     return route
+
+
+STREAM_TYPE = "application/x-ndjson"
+
+
+class Streaming:
+    """Row 1419 slice 2: the ask route's reply sent in pieces. Nothing is sent until the first piece of answer text comes (a question that fails early, or whose
+    command hands on no text, gets the ordinary one JSON reply). Then the reply is one response with no Content-Length, one JSON object per line: {"partial": text}
+    for each piece (whole lines only; ask.PartialText screens them) and last {"final": the ordinary body, "status": the ordinary status}. The request was read
+    whole, with its Content-Length, before this runs (the 411 refusal is do_POST's, unchanged). A client that has gone is a write that fails: the piece hook
+    raises, the reader drops it and the run goes on."""
+
+    def __init__(self, handler):
+        self.handler, self.begun = handler, False
+
+    def line(self, obj):
+        self.handler.wfile.write(json.dumps(obj).encode() + b"\n")
+        self.handler.wfile.flush()
+
+    def piece(self, text):
+        h = self.handler
+        if not self.begun:
+            h.send_response(200)
+            h.send_header("Content-Type", STREAM_TYPE + "; charset=utf-8")
+            h.send_header("Connection", "close")
+            h.close_connection = True
+            h.end_headers()
+            self.begun = True
+        self.line({"partial": text})
+
+    def end(self, status, body):
+        self.line({"final": body, "status": status})
+        self.handler.close_connection = True
 
 
 def ask_progress_route(handler, *req):
@@ -1474,6 +1514,17 @@ def notices_route(handler):
     if handler.headers.get("Content-Length") not in (None, "0") or handler.headers.get("Transfer-Encoding") or urlsplit(handler.path).query:
         return handler.send(400, error_body("bad_request"))
     status, body = seam.read()
+    return handler.send(status, {**body, "path": seam.saved()} if isinstance(body, dict) else body)     # `path`: what the Settings card shows in its field ("" when none)
+
+
+def notices_change_route(handler, req):
+    """POST /api/notices {path} (row 1710): save the notices file or folder, or an empty text to turn notices off. The server's `notices`
+    (notices_file.Notices) answers (status, body); the check and the only write are settings.set_notices_path. Without one: not found.
+    The token, the Host, the Origin, JSON only and the length are checked before this runs."""
+    seam = handler.server.notices
+    if seam is None:
+        return handler.send(404, error_body("not_found"))
+    status, body = seam.change(req)
     return handler.send(status, body)
 
 
@@ -1628,15 +1679,15 @@ class BrandLibrary:
 GET_ROUTES = {"/api/projects": projects_route, "/api/projects-overview": projects_overview_route, "/api/data": data_route, "/api/publication": publisher_route("latest"),
               "/api/export": export_route, "/api/section-file": section_file_read_route, "/api/use-cases": use_cases_route, "/api/backups": safety_route("listing"),
               "/api/movement": movement_route, "/api/activity": activity_route, "/api/milestones": milestones_route, "/api/ask-folders": ask_folders_route("read"), "/api/ask-instructions": ask_instructions_route("read"), "/api/ask-commands": ask_commands_route("read"),
-              "/api/ask-enabled": app_settings_route("read_ask"), "/api/ask-connectors": ask_connectors_read_route, "/api/ask-files": ask_files_read_route, "/api/ask-new-projects": ask_new_read_route, "/api/theme": app_settings_route("read_theme"), "/api/providers": ai_connect_route("get"), "/api/providers/progress": ai_connect_route("progress"), "/api/ask/status": ask_route("status"), "/api/ask/progress": ask_progress_route, "/api/ask-usage": ask_route("usage_read"), "/api/ai/status": ask_route("status", "ai"),
+              "/api/ask-enabled": app_settings_route("read_ask"), "/api/ask-connectors": ask_connectors_read_route, "/api/ask-files": ask_files_read_route, "/api/ask-new-projects": ask_new_read_route, "/api/theme": app_settings_route("read_theme"), "/api/providers": ai_connect_route("get"), "/api/providers/progress": ai_connect_route("progress"), "/api/providers/ready": ai_connect_route("ready"), "/api/ask/status": ask_route("status"), "/api/ask/progress": ask_progress_route, "/api/ask-usage": ask_route("usage_read"), "/api/ai/status": ask_route("status", "ai"),
               "/api/profile": profile_route("get"), "/api/preferences": preferences_route("get"), "/api/people": people_route("people_list"), "/api/update": update_route("status"), "/api/diagnostics": logs_route("diagnostics"),
               "/api/publications": past_route("listing"), "/api/past-report": past_route("open"), "/api/as-at": as_at_route, "/api/demo": demo_route("status"),
               "/api/brands": brand_route("listing"), "/api/notices": notices_route}
 POST_ROUTES = {"/api/change": change_route, "/api/section-body": section_body_route, "/api/undo": undo_route, "/api/section-image": section_image_route, "/api/sneak/read": sneak_route, "/api/publish": publisher_route("publish"),
-               "/api/quit": quit_route, "/api/client-folder": publisher_route("client_folder"), "/api/preview": publisher_route("preview"),
+               "/api/quit": quit_route, "/api/notices": notices_change_route, "/api/client-folder": publisher_route("client_folder"), "/api/preview": publisher_route("preview"),
                "/api/backups/preview": safety_route("preview"), "/api/backups/restore": safety_route("restore"), "/api/backups/copy-folder": safety_route("copy_folder"),
                 "/api/ask-folders": ask_folders_route("change"), "/api/ask-instructions": ask_instructions_route("change"), "/api/ask-commands": ask_commands_route("change"), "/api/ask-enabled": app_settings_route("change_ask"), "/api/ask-connectors": connector_change_route, "/api/ask-files": app_settings_route("change_files"), "/api/ask-new-projects": app_settings_route("change_new"), "/api/theme": app_settings_route("change_theme"), "/api/providers/connect": ai_connect_route("connect"),
-                "/api/providers/disconnect": ai_connect_route("disconnect"), "/api/providers/model": ai_connect_route("choose"), "/api/providers/size": ai_connect_route("size"), "/api/providers/test": ai_connect_route("test"), "/api/providers/verify": ai_connect_route("verify"), "/api/providers/cancel": ai_connect_route("cancel"),
+                "/api/providers/disconnect": ai_connect_route("disconnect"), "/api/providers/model": ai_connect_route("choose"), "/api/providers/size": ai_connect_route("size"), "/api/providers/test": ai_connect_route("test"), "/api/providers/verify": ai_connect_route("verify"), "/api/providers/place": ai_connect_route("place"), "/api/providers/cancel": ai_connect_route("cancel"),
                 "/api/ask": ask_route("ask"), "/api/ask/start": ask_route("start"), "/api/ask/stop": ask_route("stop"),
                 "/api/ai/suggest": ask_route("suggest", "ai"), "/api/ai/live": ask_route("live", "ai"), "/api/ai/stop": ask_route("stop", "ai"),
                 "/api/ask/change/dry": ask_route("change_dry"), "/api/ask/change/apply": ask_route("change_apply"),

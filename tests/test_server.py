@@ -5,8 +5,10 @@ Each test talks to a real server on 127.0.0.1 (a free port) with http.client, so
 are exactly what the test sends. The data is a fake store with one fictional project (#31 brings the real one). The browser
 test needs Google Chrome and is required: it fails, never skips, without it.
 """
+import ast
 import contextlib
 import http.client
+import inspect
 import io
 import json
 import os
@@ -17,6 +19,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 import unittest
@@ -361,12 +364,13 @@ class Saving(ServerTest):
                                                  "/api/word-export": 1024,     # #111, #180; #48
                                                 "/api/draft-email": 16 * 1024, "/api/draft-email/sent": 4 * 1024,     # #50
                                                 "/api/ask-instructions": 24 * 1024,     # row 1294: 4,000 characters of any width, as text
+                                                "/api/notices": 8192,     # row 1710: one path of up to 1,000 characters, as text
                                                 "/api/ask-commands": 8 * 1024,     # row 1295: one slash command (name, menu line, 1,000 characters of text), as text
                                                 "/api/word-import": (sv.WORD_FILE_MB * 4 // 3 + 1) * 1024 * 1024,
                                                 "/api/excel-import": (sv.EXCEL_FILE_MB * 4 // 3 + 1) * 1024 * 1024,     # #444: a workbook as text
                                                 "/api/project": 4 * 1024,                                               # #444
                                                 "/api/demo/clear": 1024,                                               # #731
-                                                "/api/ask-folders": 4096, "/api/ask-enabled": 1024, "/api/ask-connectors": 1024, "/api/ask-files": 1024, "/api/ask-new-projects": 1024, "/api/theme": 1024, "/api/providers/connect": 1024, "/api/providers/disconnect": 1024, "/api/providers/model": 1024, "/api/providers/size": 1024, "/api/providers/test": 1024, "/api/providers/verify": 1024, "/api/providers/cancel": 1024,
+                                                "/api/ask-folders": 4096, "/api/ask-enabled": 1024, "/api/ask-connectors": 1024, "/api/ask-files": 1024, "/api/ask-new-projects": 1024, "/api/theme": 1024, "/api/providers/connect": 1024, "/api/providers/disconnect": 1024, "/api/providers/model": 1024, "/api/providers/size": 1024, "/api/providers/test": 1024, "/api/providers/verify": 1024, "/api/providers/place": 1024, "/api/providers/cancel": 1024,
                                                 "/api/ask": 128 * 1024 + 5 * (10 * 1024 * 1024 * 4 // 3 + 1024), "/api/ask/start": 1024, "/api/ask/stop": 1024,
                                                 "/api/ask/change/dry": 1024, "/api/ask/change/apply": 1024, "/api/ask/open-source": 1024,     # #47, #47e, #943
                                                 "/api/section-file": 1024, "/api/section-file-drop": 25 * 1024 * 1024,     # row 1275: one dropped file's raw bytes
@@ -1443,6 +1447,13 @@ def wait(check, seconds=15):
     return False
 
 
+def load_seconds(load=None, cpus=None):
+    """The limit for a wait that starts Chrome or waits on a slide-in: 15 s on an idle box, 45 s when the 1-minute load is at the CPU count
+    (row 1767). Pass it as wait(check, load_seconds()); wait's own default stays 15 s."""
+    load = os.getloadavg()[0] if load is None else load
+    return 15 + 30 * min(1.0, load / (cpus or os.cpu_count() or 1))
+
+
 def restore_done(page, sid=None, seconds=15):
     """Wait until the router's place restore (router.js restore(), up to 120 frames after a hash move, puts the page back to its saved scroll
     and undoes a scroll the test made) has ended: it clears overflow-anchor on <html> when it is done. `page` is a cdp client (with its sid) or a
@@ -1467,6 +1478,16 @@ def wait_toast(read, seconds=10):
     if not wait(check, seconds):
         raise AssertionError(f"no toast appeared within {seconds} s")
     return seen[-1]
+
+
+class WaitHelper(unittest.TestCase):
+    def test_wait_limit_scales_with_load_and_default_is_15(self):
+        import inspect
+        self.assertEqual(inspect.signature(wait).parameters["seconds"].default, 15, "the default limit stays 15 s")
+        self.assertEqual(load_seconds(load=0.0, cpus=8), 15, "idle box: 15 s")
+        self.assertEqual(load_seconds(load=8.0, cpus=8), 45, "loaded box (load at the CPU count): 45 s")
+        self.assertEqual(load_seconds(load=40.0, cpus=8), 45, "more load than that does not lengthen it")
+        self.assertEqual(load_seconds(load=4.0, cpus=8), 30, "half loaded: halfway")
 
 
 class WaitPolls(unittest.TestCase):
@@ -1883,61 +1904,130 @@ class PipeStuck(unittest.TestCase):
 
 
 class SetupCallsAskAgain(unittest.TestCase):
-    """Row 1801: a set-up call Chrome is silent on is asked again with the same id; any other call is not."""
+    """Rows 1801 and 1766: a set-up call Chrome is silent on for SETUP_STUCK_AFTER (30 s) is asked again with the same id, at most
+    SETUP_RESENDS (2) times; any other call is not. A fake clock stands in for the wall clock: a silent wait moves the clock on at
+    once, so no test here waits for real time."""
 
-    def pipe(self, answer_on_send):
+    def setUp(self):
+        if os.name == "nt":
+            self.skipTest("select does not take pipes on Windows")
+
+    def chrome_side(self, on_copy=None, at=None):
+        """A _Pipe wired to a fake Chrome and a fake clock; returns (pipe, state). on_copy maps a copy number to the messages Chrome
+        writes once that copy has arrived; at maps a clock time to the messages written when that time is reached. state holds
+        the clock ("now"), the copies written so far ("copies") and the times they arrived at ("times")."""
+        import array, fcntl, termios                 # not on Windows: setUp has skipped this class there
         r, w = os.pipe()
         sink_r, sink_w = os.pipe()
         for fd in (r, w, sink_r, sink_w):
             self.addCleanup(os.close, fd)
-        p = _Pipe(sink_w, r)
-        p.SETUP_STUCK_AFTER = 0.1
-        p.STUCK_AFTER = 0.5
-        stop = threading.Event()
+        os.set_blocking(sink_r, False)
+        state = {"now": 1000.0, "copies": [], "times": []}
+        on_copy, at = dict(on_copy or {}), dict(at or {})
 
-        def chrome_side():                         # reads what the test sends; answers the id only from the Nth copy on
-            seen = []
-            while not stop.is_set():
-                if select.select([sink_r], [], [], 0.05)[0]:
-                    seen.append(os.read(sink_r, 1 << 16))
-                    if len(seen) == answer_on_send:
-                        os.write(w, json.dumps({"id": 1, "result": {"ok": len(seen)}}).encode() + b"\0")
-        t = threading.Thread(target=chrome_side, daemon=True)
-        t.start()
-        self.addCleanup(lambda: (stop.set(), t.join(2)))      # runs before the fds are closed
-        return p
+        def say(messages):
+            for m in messages:
+                os.write(w, json.dumps(m).encode() + b"\0")
+
+        def unread():                               # bytes Chrome has written that the pipe has not read yet
+            buf = array.array("i", [0])
+            fcntl.ioctl(r, termios.FIONREAD, buf)
+            return buf[0] > 0
+
+        def drain():
+            try:
+                raw = os.read(sink_r, 1 << 16)
+            except BlockingIOError:
+                return
+            for copy in raw.split(b"\0")[:-1]:
+                state["copies"].append(copy)
+                state["times"].append(state["now"] - 1000.0)
+                say(on_copy.get(len(state["copies"]), []))
+
+        def fake_select(rlist, wlist, xlist, timeout=None):
+            drain()
+            if not unread():
+                due = sorted(t for t in at if state["now"] - 1000.0 < t <= state["now"] - 1000.0 + timeout)
+                if due:
+                    state["now"] = 1000.0 + due[0]
+                    say(at.pop(due[0]))
+                else:
+                    state["now"] += timeout          # a silent wait: the clock moves on, nothing really waits
+                    return [], [], []
+            return list(rlist), [], []
+
+        p = _Pipe(sink_w, r)
+        patches = (mock.patch.object(select, "select", fake_select), mock.patch.object(time, "monotonic", lambda: state["now"]))
+        return p, state, patches
+
+    def call(self, p, patches, method="Page.enable", params=None):
+        with patches[0], patches[1]:
+            return p.call(method, params or {}, "S1")
+
+    def test_the_limits_are_30_and_2_and_the_stall_limits_do_not_change(self):
+        self.assertEqual((_Pipe.SETUP_STUCK_AFTER, _Pipe.SETUP_RESENDS), (30.0, 2))
+        self.assertEqual((_Pipe.STUCK_AFTER, _Pipe.CALL_DEADLINE), (300.0, 600.0))
+
+    def test_the_re_ask_keeps_the_call_id(self):
+        """Every copy carries call id 1 and the same bytes; the answer to the third copy is the call's result; no new call is made."""
+        p, state, patches = self.chrome_side(on_copy={3: [{"id": 1, "result": {"ok": 3}}]})
+        self.assertEqual(self.call(p, patches), {"ok": 3})
+        self.assertEqual(p.n, 1, "the same id, not a new call")
+        self.assertEqual(len(state["copies"]), 3)
+        self.assertEqual({json.loads(c)["id"] for c in state["copies"]}, {1})
+        self.assertEqual(len(set(state["copies"])), 1, "the same message each time")
 
     def test_a_silent_setup_call_is_sent_again_and_answered(self):
-        if os.name == "nt":
-            self.skipTest("select does not take pipes on Windows")
-        p = self.pipe(answer_on_send=3)
-        self.assertEqual(p.call("Page.enable", {}, "S1"), {"ok": 3})
+        """Kept under its old name (row 1766): the first send is silent, the third copy is answered, the answer is the call's result with the same id."""
+        p, state, patches = self.chrome_side(on_copy={3: [{"id": 1, "result": {"ok": 3}}]})
+        self.assertEqual(self.call(p, patches), {"ok": 3})
         self.assertEqual(p.n, 1, "the same id, not a new call")
 
-    def test_a_silent_setup_call_still_fails_after_the_resends(self):
-        if os.name == "nt":
-            self.skipTest("select does not take pipes on Windows")
-        p = self.pipe(answer_on_send=99)
-        with self.assertRaises(RuntimeError) as cm:
-            p.call("Page.enable", {}, "S1")
-        self.assertIn("gave no answer", str(cm.exception))
-
     def test_a_silent_setup_call_is_sent_again_at_most_twice(self):
-        """SETUP_RESENDS is 2: the call goes out 3 times in all (the first send and 2 more), and a third copy is never written."""
-        if os.name == "nt":
-            self.skipTest("select does not take pipes on Windows")
-        r, w = os.pipe()
-        sink_r, sink_w = os.pipe()
-        for fd in (r, w, sink_r, sink_w):
-            self.addCleanup(os.close, fd)
-        p = _Pipe(sink_w, r)
-        p.SETUP_STUCK_AFTER = 0.1
-        p.STUCK_AFTER = 0.6
+        """Kept under its old name (row 1766): SETUP_RESENDS is 2, so the call goes out 3 times in all (the first send and 2 more) and a fourth copy is never written."""
+        p, state, patches = self.chrome_side()
         self.assertEqual(p.SETUP_RESENDS, 2)
         with self.assertRaises(RuntimeError):
-            p.call("Page.enable", {}, "S1")
-        sent = os.read(sink_r, 1 << 16)
-        self.assertEqual(sent.count(b"\0"), 3, sent)
+            self.call(p, patches)
+        self.assertEqual(len(state["copies"]), 3)
+        self.assertEqual(len({c for c in state["copies"]}), 1, "the same message each time")
+
+    def test_a_silent_setup_call_still_fails_after_the_resends(self):
+        p, state, patches = self.chrome_side()
+        with self.assertRaises(RuntimeError) as cm:
+            self.call(p, patches)
+        self.assertIn("gave no answer", str(cm.exception))
+
+    def test_a_silent_setup_call_is_asked_again_at_most_twice(self):
+        """SETUP_RESENDS is 2: the call goes out 3 times in all (the first send and 2 more), at 0 s, 30 s and 60 s, then the stall message."""
+        p, state, patches = self.chrome_side()
+        with self.assertRaises(RuntimeError) as cm:
+            self.call(p, patches)
+        self.assertEqual(state["times"], [0.0, 30.0, 60.0])
+        self.assertIn("gave no answer for 300 s", str(cm.exception))
+        self.assertIn("call 1 Page.enable", str(cm.exception))
+
+    def test_a_late_first_answer_is_not_applied_twice(self):
+        """The call is asked again, then Chrome's answer to the first copy AND the answer to the second come (both for id 1): the call
+        returns once, with the first of them; the second is skipped, so the next call (id 2) gets its own answer and no event is made of it."""
+        first, second = {"id": 1, "result": {"copy": 1}}, {"id": 1, "result": {"copy": 2}}
+        p, state, patches = self.chrome_side(on_copy={2: [first, second], 3: [{"id": 2, "result": {"next": 1}}]})
+        self.assertEqual(self.call(p, patches), {"copy": 1})
+        self.assertEqual(len(state["copies"]), 2, "asked again once, not a third time")
+        self.assertEqual(p.n, 1)
+        self.assertEqual(self.call(p, patches, "Page.disable"), {"next": 1}, "the stale answer for id 1 is skipped")
+        self.assertEqual(p.n, 2)
+        self.assertEqual(p.events, [], "the late answer is not kept as an event")
+
+    def test_an_answered_call_is_not_resent(self):
+        """Answered at once, and answered at 29 s (before the 30 s limit): one copy is written, the clock never reaches 30 s."""
+        p, state, patches = self.chrome_side(on_copy={1: [{"id": 1, "result": {"ok": 1}}]})
+        self.assertEqual(self.call(p, patches), {"ok": 1})
+        self.assertEqual(len(state["copies"]), 1)
+        p, state, patches = self.chrome_side(at={29.0: [{"id": 1, "result": {"ok": 2}}]})
+        self.assertEqual(self.call(p, patches), {"ok": 2})
+        self.assertEqual(len(state["copies"]), 1)
+        self.assertEqual(state["now"] - 1000.0, 29.0)
 
     def test_the_target_calls_are_sent_again_row_1609(self):
         if os.name == "nt":
@@ -1949,12 +2039,24 @@ class SetupCallsAskAgain(unittest.TestCase):
                 self.assertEqual(p.n, 1, "the same id, not a new call")
 
     def test_another_call_is_not_sent_again(self):
-        if os.name == "nt":
-            self.skipTest("select does not take pipes on Windows")
-        p = self.pipe(answer_on_send=2)
+        p, state, patches = self.chrome_side(on_copy={2: [{"id": 1, "result": {}}]})
         with self.assertRaises(RuntimeError) as cm:
-            p.call("Runtime.evaluate", {"expression": "1"}, "S1")
+            self.call(p, patches, "Runtime.evaluate", {"expression": "1"})
         self.assertIn("gave no answer", str(cm.exception))
+        self.assertEqual(len(state["copies"]), 1, "written once, never again")
+
+    def test_the_re_ask_tests_use_no_sleep_and_no_thread(self):
+        """Row 1766: this class waits on no wall clock: no sleep call, no Thread, no select call that takes a timeout."""
+        tree = ast.parse(textwrap.dedent(inspect.getsource(SetupCallsAskAgain)))
+        found = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            f = node.func
+            name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+            if name in ("sleep", "Thread") or (name == "select" and (len(node.args) > 3 or any(k.arg == "timeout" for k in node.keywords))):
+                found.append((name, node.lineno))
+        self.assertEqual(found, [])
 
 
 class PipeFocus(unittest.TestCase):

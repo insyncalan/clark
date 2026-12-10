@@ -88,8 +88,9 @@ class Logs:
     """`log` is a clog.Log. `counts` is a function giving {name: whole number} for the report (or None). `opener` shows a folder
     (platform.open_file unless a test gives its own)."""
 
-    def __init__(self, log, counts=None, opener=None, version=None):
+    def __init__(self, log, counts=None, opener=None, version=None, readiness=None):
         self.log, self.counts, self.version = log, counts, version or __version__
+        self.readiness = readiness          # row 1626 (AP12): a function giving [(provider, fixed code)] of the last readiness check, or None
         self.opener = opener or platform.open_file
 
     def page_error(self, req):
@@ -106,7 +107,11 @@ class Logs:
         except Exception:
             counts = {}
         errors = [plain_error(g) for g in self.log.errors()]
-        report = diagnostics.build(self.log, self.version, {"log_level": self.log.level()}, counts)
+        try:
+            ready = list(self.readiness()) if self.readiness else []
+        except Exception:
+            ready = []
+        report = diagnostics.build(self.log, self.version, {"log_level": self.log.level()}, counts, readiness=ready)
         return 200, {"ok": True, "level": self.log.level(), "notice": self.log.debug_notice(), "errors": errors, "report": report}
 
     def set_level(self, req):

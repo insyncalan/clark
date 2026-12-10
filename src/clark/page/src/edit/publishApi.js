@@ -101,6 +101,8 @@ export const VERIFY_WAIT_MS = 35000;      // row 1492: the server's own deadline
 export const aiVerifySend = (provider) => changing("POST", "/api/providers/verify", { provider }, VERIFY_WAIT_MS);
 export const aiCancelSend = (provider) => call("POST", "/api/providers/cancel", { provider });
 export const aiProgressRead = () => call("GET", "/api/providers/progress");
+export const aiPlaceSend = (body) => call("POST", "/api/providers/place", { provider: "claude", ...body });      // row 1626: choose one Claude, or remove one broken shortcut (after a click)
+export const aiReadyRead = () => call("GET", "/api/providers/ready");      // row 1626: what the splash and the failure card show
 export const aiTestSend = () => call("POST", "/api/providers/test", {});      // row 1294: Test the connection asks each model that is on one short question; nothing is kept
 export const aiSizeSend = (size) => changing("POST", "/api/providers/size", { size });
 export const aiModelSend = (model, accept) => changing("POST", "/api/providers/model", accept ? { model, accept: true } : { model });
@@ -141,6 +143,8 @@ export const askEnabledChange = (enabled) => changing("POST", "/api/ask-enabled"
 
 // Row 1046: the notices in the file or folder set in Settings. GET /api/notices answers {ok, why, notices}; read only.
 export const noticesRead = () => call("GET", "/api/notices");
+// Row 1710: POST /api/notices takes {path} (a full path; an empty text turns notices off) and answers {ok, path} or {ok: false, code, message}; GET also answers `path`, what is saved ("" for none).
+export const noticesChange = (path) => call("POST", "/api/notices", { path });
 // The theme for this computer (row 1269): GET /api/theme answers {ok, theme: "classic" | "cards", saved}; POST takes {theme}.
 export const themeRead = () => call("GET", "/api/theme");
 export const themeChange = (theme) => call("POST", "/api/theme", { theme });

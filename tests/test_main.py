@@ -19,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -42,21 +44,23 @@ def free_port():
 # The launcher's folders (data folder, OneDrive lookup) are written for the Mac only (platform.py); on another system they raise
 # NotBuiltYet. These tests are about the launcher, not the system, so they run as the Mac does: in this process by patching
 # platform.system, and in a child process by this small start-up that patches it the same way and then runs `-m clark`.
-AS_THE_MAC = ("import runpy, sys; sys.path[:] = [p for p in sys.path if p]; from clark import platform; platform.system = lambda: platform.MAC; "
+AS_THE_MAC = ("import faulthandler, signal; hasattr(signal, 'SIGUSR1') and faulthandler.register(signal.SIGUSR1, all_threads=True); "
+              "import runpy, sys; sys.path[:] = [p for p in sys.path if p]; from clark import platform; platform.system = lambda: platform.MAC; "
               "sys.argv[0] = 'clark'; runpy.run_module('clark', run_name='__main__', alter_sys=True)")
 
 
 class Process:
     """`python3 -m clark ...` as a process, with its output read by threads so a wait can never hang the test."""
 
-    def __init__(self, *args, home=None, env=None):
+    def __init__(self, *args, home=None, env=None, code=AS_THE_MAC, wait=WAIT):
+        self.wait = wait
         full = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1")
         full.pop("CLARK_PORT", None)
         full.pop("CLARK_NOW", None)
         if home:
             full["HOME"] = str(home)
         full.update(env or {})
-        self.proc = subprocess.Popen([sys.executable, "-c", AS_THE_MAC, *args], cwd=str(ROOT), env=full, text=True,
+        self.proc = subprocess.Popen([sys.executable, "-c", code, *args], cwd=str(ROOT), env=full, text=True,
                                      encoding="utf-8", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE)
         self.lines, self.errors = queue.Queue(), []
@@ -91,11 +95,14 @@ class Process:
 
     def finish(self):
         """Wait for it to end on its own: (exit code, stdout lines, stderr lines)."""
+        started = time.monotonic()
         try:
-            code = self.proc.wait(timeout=WAIT)
+            code = self.proc.wait(timeout=self.wait)
         except subprocess.TimeoutExpired:
+            spent = time.monotonic() - started
+            stacks = self.thread_stacks()       # before the kill: the kill would throw the stacks away
             self.kill()
-            raise AssertionError("it did not stop")
+            raise AssertionError(f"it did not stop after {spent:.1f} s" + stacks)
         self.err_thread.join(5)
         while True:
             line = self.lines.get(timeout=5)
@@ -103,6 +110,25 @@ class Process:
                 break
             self.seen.append(line)
         return code, self.seen, self.errors
+
+    def thread_stacks(self):
+        """Ask the child to print every thread's stack (SIGUSR1, see AS_THE_MAC) and return it with what it said so far.
+        Empty where the system has no SIGUSR1 (Windows)."""
+        if not hasattr(signal, "SIGUSR1") or self.proc.poll() is not None:
+            return ""
+        try:
+            self.proc.send_signal(signal.SIGUSR1)
+        except OSError:
+            return ""
+        start, last, quiet = len(self.errors), -1, 0
+        for _ in range(60):                       # up to 3 s: wait for the dump itself (a line 'Thread ...' or 'Current thread ...'), then stop when nothing new came for 0.3 s
+            time.sleep(0.05)
+            dumped = any(x.startswith(STACK_HEADS) for x in self.errors[start:])
+            quiet = quiet + 1 if len(self.errors) == last else 0
+            last = len(self.errors)
+            if dumped and quiet >= 6:
+                break
+        return f"\nthread stacks of the child:\n{chr(10).join(self.errors)}\nits output so far: {self.seen}"
 
     def stop(self):
         """Ctrl+C: SIGINT, then wait. The exit code."""
@@ -162,6 +188,56 @@ class TempFolder(unittest.TestCase):
         patch = mock.patch.object(pl, "system", return_value=pl.MAC)      # see AS_THE_MAC
         patch.start()
         self.addCleanup(patch.stop)
+
+
+IGNORES_CTRL_C = ("import faulthandler, signal, time; faulthandler.register(signal.SIGUSR1, all_threads=True); "
+                  "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+                  "def napping_here():\n    time.sleep(60)\n"
+                  "print('ready', flush=True); napping_here()")
+
+
+STACK_HEADS = ("Thread ", "Current thread", "Stack (")      # the first line of each stack faulthandler prints
+
+
+class WhenItDoesNotStop(unittest.TestCase):
+    """Row 1612: the stop test must say where the child hangs, not only that it did."""
+
+    def test_the_dump_is_waited_for_when_the_child_had_already_written_a_line(self):
+        """A child that already wrote a stderr line and answers the signal after 0.8 s: the stack is still in the message (the loop used to stop 0.3 s after the last line)"""
+        dump = ["Current thread 0x0001 (most recent call first):", '  File "x.py", line 1 in napping_here']
+
+        class Child:
+            def poll(self):
+                return None
+
+            def send_signal(self, sig):
+                threading.Timer(0.8, lambda: errors.extend(dump)).start()
+        errors = ["a line written before the hang"]
+        fake = types.SimpleNamespace(proc=Child(), errors=errors, seen=["ready"])
+        text = Process.thread_stacks(fake)
+        self.assertIn("napping_here", text)
+        self.assertIn("a line written before the hang", text)
+        # a child that never answers: the wait ends after 3 s, with what it had
+        quiet = types.SimpleNamespace(proc=types.SimpleNamespace(poll=lambda: None, send_signal=lambda sig: None), errors=["only this"], seen=[])
+        started = time.monotonic()
+        self.assertIn("only this", Process.thread_stacks(quiet))
+        self.assertGreaterEqual(time.monotonic() - started, 2.9)
+
+    def test_the_message_has_the_childs_thread_stack_and_the_child_is_killed_after(self):
+        p = Process(code=IGNORES_CTRL_C, wait=2)
+        self.addCleanup(p.close)
+        p.seen.append(p.lines.get(timeout=WAIT))
+        self.assertEqual(p.seen, ["ready"])
+        with self.assertRaises(AssertionError) as caught:
+            p.stop()
+        message = str(caught.exception)
+        self.assertTrue(message.startswith("it did not stop after "), message)
+        self.assertRegex(message, r"^it did not stop after \d+\.\d s")
+        self.assertGreaterEqual(float(message.split()[5]), 2.0)
+        self.assertIn("File", message)
+        self.assertIn("napping_here", message)
+        self.assertIn("its output so far: ['ready']", message)
+        self.assertIsNotNone(p.proc.poll(), "the child is killed afterwards")
 
 
 class RunsAsAProcess(TempFolder):
@@ -673,7 +749,6 @@ class InProcess(TempFolder):
         """The server answers from several threads and a SQLite connection belongs to the thread that made it, so the list must
         not come from the launcher's own store: it opens a short-lived one per call, here from another thread, and it leaves
         archived projects out and orders by code."""
-        import threading
         from clark.store import open_store
         folder = self.tmp / "data"
         folder.mkdir()

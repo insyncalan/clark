@@ -407,7 +407,7 @@ class Late1543:      # the tests below are methods of Header1543 (mixed in at th
         self.a_soon = self.demo.action(description="Book the review room", owner="Pat Demo", due_date="2026-10-31")
         with self.store.step("dashboard", USER) as st:
             gone = st.create("milestones", {"project": "ABC", "name": "Passed gate", "baseline_date": "2026-10-01", "forecast_date": "2026-10-05", "source": "demo"})
-            slip = st.create("milestones", {"project": "ABC", "name": "Slipped gate", "baseline_date": "2026-12-01", "forecast_date": "2026-12-20", "source": "demo"})
+            slip = st.create("milestones", {"project": "ABC", "name": "Slipped gate", "baseline_date": "2099-12-01", "forecast_date": "2099-12-20", "source": "demo"})
             st.create("report_sections", {"project": "ABC", "type": "keydates", "title": "Key dates", "sort_order": 900,
                                           "body": store_module.check_section_body("keydates", json.dumps({"v": 1, "items": [{"milestone": gone}, {"milestone": slip}]}))})
         self.demo.plant_builtin_sections()

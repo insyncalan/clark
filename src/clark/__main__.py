@@ -606,6 +606,8 @@ def main(argv=None, out=None, err=None, serve=server.serve, open_url=platform.op
         folders_seam = ask_folders.AskFolders(store.path, roots, data_dir=store.path.parent, indexer=indexer)
         folders_seam.start_missing()                                # Row 1366: a saved folder with no index file is read from launch, not only once the page or a question asks
         connect, asker = ai_connect.chain(store.path.parent)       # #54: Settings › AI; asking goes through it
+        if logs is not None:
+            logs.readiness = connect.readiness_codes                # row 1626 (AP12): Copy diagnostics holds the last readiness check as fixed codes
         if store.ask_enabled():                                    # row 1626: at every start while asking is on, the readiness check runs in the background and the page does not wait for it
             threading.Thread(target=lambda: connect.start_check("start", True), daemon=True).start()
         draft_seam = draft_email_feed.make(

@@ -77,7 +77,7 @@ class OldSlugs(unittest.TestCase):
         router = (SRC / "clark" / "page" / "src" / "router.js").read_text(encoding="utf-8")
         listed = re.search(r"export const SETTINGS_PAGES = \[([^\]]*)\];", router)
         self.assertTrue(listed, "router.js SETTINGS_PAGES not found")
-        self.assertEqual(sorted(re.findall(r'"([a-z]+)"', listed.group(1))), sorted(OLD), "the router no longer reads one of the 13 old slugs (or reads a new one this test does not open)")
+        self.assertEqual(sorted(re.findall(r'"([a-z]+)"', listed.group(1))), sorted(list(OLD) + ["defaults"]), "the router no longer reads one of the 13 old slugs, or the AP17 slug defaults (or reads a new one this test does not open)")
         self.assertEqual(len(OLD), 13)
 
     def test_old_slugs_open_their_page(self):

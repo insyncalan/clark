@@ -459,13 +459,21 @@ def step_of(event):
     return steps
 
 
+def text_of(event):
+    """Row 1419 slice 2: the answer text one stream event carries: the text of each text block of an assistant message, in order. Nothing else is read."""
+    if not isinstance(event, dict) or event.get("type") != "assistant" or not isinstance(event.get("message"), dict) or not isinstance(event["message"].get("content"), list):
+        return []
+    return [b["text"] for b in event["message"]["content"] if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str) and b["text"]]
+
+
 class StepReader:
     """Row 1744: gets the command's output in chunks while it runs, cuts it into lines and passes each line's steps to `callback` at once.
-    A line that is not one JSON object is skipped; a callback that raises is dropped, the run goes on."""
+    Row 1419 slice 2: with `on_text`, the answer text of each assistant text block is passed on too, as its line is read; the final answer is still the
+    result event, read whole at the end. A line that is not one JSON object is skipped; a callback that raises is dropped, the run goes on."""
     MAX_LINE = 1 << 20
 
-    def __init__(self, callback):
-        self.callback, self.buf = callback, b""
+    def __init__(self, callback, on_text=None):
+        self.callback, self.on_text, self.buf = callback, on_text, b""
 
     def feed(self, chunk):
         self.buf += chunk
@@ -482,11 +490,18 @@ class StepReader:
             return
         for s in step_of(event):
             if self.callback is None:
-                return
+                break
             try:
                 self.callback(s)
             except Exception:
                 self.callback = None
+        for t in text_of(event):
+            if self.on_text is None:
+                break
+            try:
+                self.on_text(t)
+            except Exception:
+                self.on_text = None
 
     def end(self):
         rest, self.buf = self.buf, b""
@@ -577,6 +592,7 @@ class ClaudeCommand(ask.Provider):
         self.passed_over = []                  # row 1626: (place, code) of each place the last search passed over
         self.path_only = False                 # row 1626: the command is on the person's PATH only: reported, never run
         self.flag_code = None                  # row 1626: why the last version or flag check failed
+        self.flag_lacking = {}                 # row 1626: path -> the first needed flag its --help did not list (kept with the file's check, so a cached result still names it)
         self.failed = None                     # the short code of the check that last failed (see command and login_problem), None when none did
         self.connector_runner = None           # row 1306: the discovery command's seam for tests (None: the real one)
         self.last_used = ""                    # row 1306: the Used line of the last connector run (names only), "" when none was used
@@ -659,7 +675,12 @@ class ClaudeCommand(ask.Provider):
             return False
         listed = listed_flags(out.decode("utf-8", "replace"))
         self.model_listed = MODEL_FLAG in listed
-        return set(NEEDED_FLAGS) <= listed
+        lacking = [f for f in NEEDED_FLAGS if f not in listed]
+        if lacking:
+            self.flag_lacking[str(path)] = lacking[0]
+        else:
+            self.flag_lacking.pop(str(path), None)
+        return not lacking
 
     def login_problem(self, path):
         """None when the command reports a Claude sign-in; otherwise the plain reason nothing is sent. Asked before every question.
@@ -706,7 +727,7 @@ class ClaudeCommand(ask.Provider):
         return {"connected": path is not None, "why": words}
 
     # ----- one question -----
-    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person="", on_step=None):
+    def answer(self, path, text, canary="", system=None, model=None, connectors=(), person="", on_step=None, on_text=None):
         """Send `text` to the command at `path` (already checked) and read its answer: the reply text, or an ask.Failure.
         A usage limit gives a `LimitReached` (never a switch to another model: the caller offers, the person chooses)."""
         args = arguments(path, canary, system, model, person)
@@ -715,7 +736,9 @@ class ClaudeCommand(ask.Provider):
         if screened:
             args = connector_arguments(args, call)
             text = CONNECTOR_NOTE + "\n\n" + text
-        reader = StepReader(on_step) if on_step is not None else None
+        if screened:
+            on_text = None                         # row 1419 slice 2: a connector run is judged whole before anything of it is shown
+        reader = StepReader(on_step, on_text) if on_step is not None or on_text is not None else None
         status, out, _code = run(args, text.encode("utf-8"), self.env, self.limit, self.max_out, stop=self.stop_event, on_data=reader.feed if reader else None)
         if reader is not None and status in ("ok", "failed"):
             reader.end()
@@ -783,7 +806,7 @@ class ClaudeCommand(ask.Provider):
                     return ask.Failure(MODEL_NOT_OFFERED)  # nothing is sent, and a question with no model is unaffected
                 model = None
             return self.answer(path, self.envelope(request.text), request.canary, system, model, tuple(getattr(request, "connectors", ())),
-                               getattr(request, "person", ""), getattr(request, "on_step", None))
+                               getattr(request, "person", ""), getattr(request, "on_step", None), getattr(request, "on_text", None))
         finally:
             with self.guard:
                 self.owner = None

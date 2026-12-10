@@ -4,11 +4,17 @@
 // are heard on `window` in the capture phase, so they come before Help's own Esc.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { paletteOpen, search, step, runResult, askRow } from "./palette.js";
+import { classicTheme } from "../components/Contents.jsx";
 import { handOver } from "./askPanelState.js";
 import { view, projectsState, loadProjects } from "../stores/report.js";
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
 export const KEY_WORDS = MAC ? "⌘K" : "Ctrl+K";
+
+/** Row 1630 (Classic only): the ask row's kind, a small outlined pill with the spark and the letters AI (the approved mock-up's own spark path, filled). The row's words still say what it does, so the icon is hidden from screen readers. */
+const AiBadge = () => (
+  <span class="ai-badge"><svg class="i" viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M10 2l1.7 4.8L16.5 8.5l-4.8 1.7L10 15l-1.7-4.8L3.5 8.5l4.8-1.7zM16 13l.8 2.2L19 16l-2.2.8L16 19l-.8-2.2L13 16l2.2-.8z" /></svg>AI</span>
+);
 
 let opener = null, box = null;
 const restore = () => {
@@ -93,7 +99,7 @@ function Box() {
         {results.map((r, i) => (
           <li key={r.id} id={"pal-" + r.id} role="option" class={`pal-row${i === active ? " on" : ""}${r.disabled ? " off" : ""}`} data-kind={r.kind} aria-selected={i === active ? "true" : "false"}
             aria-disabled={r.disabled ? "true" : undefined} onMouseMove={() => { if (!r.disabled && i !== active) setAt(i); }} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(r)}>
-            <span class="pal-kind">{r.kind}</span>
+            <span class="pal-kind">{r.id === "ask-row" && classicTheme() ? <AiBadge /> : r.kind}</span>
             <span class="pal-label">{r.label}</span>
             {r.more ? <span class="pal-more muted num">{r.more}</span> : null}
             {r.current ? <span class="pal-more muted">You are here</span> : null}

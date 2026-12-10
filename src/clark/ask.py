@@ -25,7 +25,7 @@ BUDGET = 1_200_000          # characters of passages in one request: 300,000 tok
 MAX_QUESTION = 4000
 MAX_EARLIER_TURNS = 10
 MAX_TURN = 4000
-MAX_PASSAGES = 60
+MAX_PASSAGES = 300
 MAX_PASSAGE = ask_words.ROW_CUT_AT          # one passage is a paragraph or two (about 1,200 characters in the plan); this is the hard ceiling
 MAX_LABEL = 200
 REQUEST_OVERHEAD = 30000       # characters kept free beside the passages: the question, earlier turns, standing instructions and the provider's own prompt
@@ -108,6 +108,7 @@ class Request:
     owner: object = field(default=None, repr=False, compare=False)   # #284: who asked (a service's own token), so Stop can end only that service's run
     connectors: tuple = field(default=(), repr=False, compare=False)  # row 1306: the connector ids that are On for this install and not Off for this project; set by the service from the store, () means none (the locked-down call)
     on_step: object = field(default=None, repr=False, compare=False)  # row 1744: a callable the route may give; the provider calls it with (kind, tool name) as each step of the run is read (kind, tool name); None: no steps are passed on
+    on_text: object = field(default=None, repr=False, compare=False)  # row 1419 slice 2: a callable the route may give; the provider calls it with the answer text as the command writes it; ask_provider screens it first (PartialText); None: nothing is passed on
     cancel: object = field(default=None, repr=False, compare=False)  # #284: a threading.Event; set before the run is registered, the run does not start
 
     @property
@@ -291,8 +292,7 @@ def build_request(question, passages, earlier=(), today="", partial=(), instruct
     standing = _standing(instructions)
     dropped = 0
     while True:                     # a long chat gives up its oldest turns first, so a narrow question isn't refused for them
-        body, ids, hidden = _assemble(question, turns[dropped:], chosen, head, standing)
-        if len(body) <= max_request:
+        if _size(question, turns[dropped:], chosen, head, standing) <= max_request:      # row 1865: only the length is measured while dropping; the text and hidden counts are built once, below
             break
         if dropped < len(turns):
             dropped += 1
@@ -304,6 +304,7 @@ def build_request(question, passages, earlier=(), today="", partial=(), instruct
             left_out += 1
         else:
             raise AskRefused(TOO_MUCH)
+    body, ids, hidden = _assemble(question, turns[dropped:], chosen, head, standing)
     return Request(text=body, question=question, passages=tuple(ids), hidden=hidden, dropped_turns=dropped + gone, left_out_secret=secret_out, kept=tuple(kept), left_out=left_out)
 
 
@@ -342,8 +343,8 @@ def choose(chosen, question, budget=BUDGET, limit=MAX_PASSAGES):
     return sorted(keep), len(chosen) - len(keep)
 
 
-def _assemble(question, turns, chosen, head=(), standing=()):
-    """The request text, the (id, label) pairs and the hidden counts, for these turns and passages."""
+def _layout(question, turns, chosen, head=(), standing=()):
+    """The lines of the request text (joined with a line break) and the (id, label) pairs, for these turns and passages."""
     fence = _fence([question] + [t for _r, t in turns] + [t for _l, t in chosen] + [l for l, _t in chosen] + [t for _h, t in standing])
     parts = list(head) + ([""] if head else [])
     for heading, text in standing:       # the person's own wishes, above the question, the one for all projects first (row 1294)
@@ -354,12 +355,26 @@ def _assemble(question, turns, chosen, head=(), standing=()):
         for role, text in turns:
             parts += [role.upper(), fence, text, fence]
     parts += ["", "PASSAGES" if chosen else "PASSAGES: none were found for this question"]
-    ids, hidden = [], {"question": edit_ai.hidden_count(question)}
+    ids = []
     for i, (label, text) in enumerate(chosen, 1):
         pid = f"P{i}"
         ids.append((pid, label))
-        hidden[pid] = edit_ai.hidden_count(text)
         parts += [f"{pid} from {label}", fence, text, fence]
+    return parts, ids
+
+
+def _size(question, turns, chosen, head=(), standing=()):
+    """len() of the request text `_assemble` gives for the same arguments, without joining it or counting its hidden characters (row 1865)."""
+    parts, _ids = _layout(question, turns, chosen, head, standing)
+    return sum(map(len, parts)) + len(parts) - 1
+
+
+def _assemble(question, turns, chosen, head=(), standing=()):
+    """The request text, the (id, label) pairs and the hidden counts, for these turns and passages."""
+    parts, ids = _layout(question, turns, chosen, head, standing)
+    hidden = {"question": edit_ai.hidden_count(question)}
+    for (pid, _label), (_l, text) in zip(ids, chosen):
+        hidden[pid] = edit_ai.hidden_count(text)
     return "\n".join(parts), ids, hidden
 
 
@@ -795,6 +810,35 @@ def answer_status(provider):
     return {"connected": st["connected"], "why": st.get("why", "")}
 
 
+class PartialText:
+    """Row 1419 slice 2: the answer text as it arrives, screened before it goes anywhere. It passes on only whole lines (a line is held until its end is
+    seen), never a CITE, CHANGE or DRAFT line (or one disguised as such) and never a line that looks like a key or a password. Once the text so far holds the
+    private marker or looks like a key, nothing more is passed on at all. At most MAX_REPLY characters go. The final answer is still read and checked whole
+    by read_reply; nothing here offers a change or trusts a citation."""
+
+    def __init__(self, send, canary=""):
+        self.send, self.canary, self.so_far, self.held, self.sent, self.dead = send, canary, "", "", 0, False
+
+    def feed(self, text):
+        if self.dead or not isinstance(text, str) or not text:
+            return
+        self.so_far = (self.so_far + text)[:MAX_REPLY]
+        if leaks(self.so_far, self.canary) or _secret(self.so_far):
+            self.dead = True
+            return
+        *lines, self.held = (self.held + text).split("\n")
+        self.held = self.held[:MAX_REPLY]
+        out = []
+        for line in lines:
+            word, _rest, fake = _marker(line)
+            if not word and not fake and not _secret(line):
+                out.append(line)
+        piece = "".join(line + "\n" for line in out)[:max(0, MAX_REPLY - self.sent)]
+        if piece:
+            self.sent += len(piece)
+            self.send(piece)
+
+
 def ask_provider(provider, request, codes=(), exists=lambda ref: False, facts=None):
     """Send one request through `provider` and read the answer. Returns a `Reply`, or a `Failure` (the provider's, or a plain one
     when it raised or returned something that isn't text). Nothing is logged here and nothing is changed."""
@@ -802,6 +846,8 @@ def ask_provider(provider, request, codes=(), exists=lambda ref: False, facts=No
         return Failure(BAD_INPUT)
     canary = secrets.token_urlsafe(16)               # #277: new for each request, held in memory for this call only
     request = replace(request, canary=canary)
+    if request.on_text is not None:                  # row 1419 slice 2: the provider's text goes through the screen above, never straight out
+        request = replace(request, on_text=PartialText(request.on_text, canary).feed)
     st = answer_status(provider)
     if not st["connected"]:
         return Failure(st["why"] or NOT_READY)
