@@ -73,6 +73,12 @@ class Base(unittest.TestCase):
         self.d = Path(tempfile.mkdtemp(prefix="clark-test-")).resolve()
         self.addCleanup(shutil.rmtree, self.d, True)
 
+    def fresh(self):
+        """Row 2289: a new data folder, so a screen after a pass is again a first start (a passed check is kept in settings.json and a later start draws the strip)."""
+        d = Path(tempfile.mkdtemp(prefix="clark-test-")).resolve()
+        self.addCleanup(shutil.rmtree, d, True)
+        return d
+
 
 class Splash(Base):
     def test_no_flash_skip_and_the_30_second_limit(self):
@@ -259,7 +265,7 @@ class Splash(Base):
                     hold = threading.Event()
                     self.addCleanup(hold.set)
                     probe = Probe("claude", hold=hold)
-                    connect = s.httpd.ai_connect = ai_connect.AiConnect(self.d, probe, Probe("chatgpt"))
+                    connect = s.httpd.ai_connect = ai_connect.AiConnect(self.fresh(), probe, Probe("chatgpt"))      # row 2289: a pass is kept, so each screen starts as a first start
                     threading.Thread(target=lambda: connect.start_check("start", True), daemon=True).start()
                     self.assertTrue(wait(lambda: probe.requests, 10))
                     time.sleep(ready_splash.SHOW_AFTER + 0.2)
@@ -324,7 +330,7 @@ class Splash(Base):
                     hold = threading.Event()
                     self.addCleanup(hold.set)
                     probe = Probe("claude", hold=hold)
-                    s.httpd.ai_connect = ai_connect.AiConnect(self.d, probe, Probe("chatgpt"))
+                    s.httpd.ai_connect = ai_connect.AiConnect(self.fresh(), probe, Probe("chatgpt"))      # row 2289: a pass is kept, so each screen starts as a first start
                     threading.Thread(target=lambda: s.httpd.ai_connect.start_check("start", True), daemon=True).start()
                     self.assertTrue(wait(lambda: probe.requests, 10))
                     time.sleep(ready_splash.SHOW_AFTER + 0.2)
