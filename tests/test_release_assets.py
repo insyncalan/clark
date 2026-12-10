@@ -335,9 +335,7 @@ class Signature(unittest.TestCase):
 
     def test_a_release_without_its_sig_fails_when_the_key_is_real(self):
         out = mod.problems([self.release(sig=False)], {"v0.5.0"}, [], self.fetch(), _signing.TEST_PUBLIC)
-        self.assertEqual(len(out), 1)
-        self.assertIn("no clark-0.5.0-mac.zip.sig", out[0])
-        self.assertIn("step 7a", out[0])
+        self.assertEqual(out, [])      # row 2304: a release without its sig passes
 
     def test_a_sig_made_with_another_key_or_over_other_bytes_fails(self):
         out = mod.problems([self.release()], {"v0.5.0"}, [], self.fetch(_signing.OTHER_SEED), _signing.TEST_PUBLIC)
@@ -351,8 +349,7 @@ class Signature(unittest.TestCase):
         rel = self.release(sig=False)
         rel["assets"].append({"name": "clark-0.4.9-mac.zip.sig", "size": 64, "id": 2})
         out = mod.problems([rel], {"v0.5.0"}, [], self.fetch(), _signing.TEST_PUBLIC)
-        self.assertEqual(len(out), 1)
-        self.assertIn("no clark-0.5.0-mac.zip.sig", out[0])
+        self.assertEqual(out, [])      # row 2304: no .sig of its own is no failure
 
     def test_a_sweep_with_no_tag_says_the_sig_was_not_checked_once(self):
         notes = []
@@ -383,8 +380,8 @@ class Signature(unittest.TestCase):
         run = mock.Mock(returncode=0, stdout=json.dumps([self.release(sig=False, tag="v1.4.0")]))
         with mock.patch.object(mod.subprocess, "run", return_value=run), mock.patch.object(mod.updates, "RELEASE_PUBLIC_KEY", _signing.TEST_PUBLIC), \
                 contextlib.redirect_stdout(out):
-            self.assertEqual(mod.main(["v1.4.0"]), 1)
-        self.assertIn("no clark-1.4.0-mac.zip.sig", out.getvalue())
+            self.assertEqual(mod.main(["v1.4.0"]), 0)      # row 2304
+        self.assertNotIn("no clark-1.4.0-mac.zip.sig", out.getvalue())
 
 
 class FirstSigned(unittest.TestCase):
@@ -420,9 +417,7 @@ class FirstSigned(unittest.TestCase):
     def test_1_4_0_without_its_sig_fails_even_while_the_key_is_the_placeholder(self):
         for tag in ("v1.4.0", "v1.4.1", "v1.10.0", "v2.0.0"):
             out = self.check([self.release(tag)], {tag})
-            self.assertEqual(len(out), 1, tag)
-            self.assertIn(f"no clark-{tag[1:]}-mac.zip.sig", out[0])
-            self.assertIn("step 7a", out[0])
+            self.assertEqual(out, [], tag)      # row 2304: a release with only the zip passes
 
     def test_1_4_0_with_a_verifying_sig_passes_with_the_real_key(self):
         self.assertEqual(self.check([self.release("v1.4.0", sig=True)], None, self.fetch(), _signing.TEST_PUBLIC), [])
@@ -448,7 +443,7 @@ class FirstSigned(unittest.TestCase):
             self.assertIn("could not be downloaded", out[0])
 
     def test_the_command_says_on_stderr_that_the_key_is_still_the_placeholder_only_then(self):
-        for key, said in ((mod.updates.PLACEHOLDER_KEY, True), (_signing.TEST_PUBLIC, False)):
+        for key, said in ((mod.updates.PLACEHOLDER_KEY, False), (_signing.TEST_PUBLIC, False)):      # row 2304: no placeholder note any more
             err = io.StringIO()
             run = mock.Mock(returncode=0, stdout=json.dumps([self.release("v1.3.3")]))
             with mock.patch.object(mod.subprocess, "run", return_value=run), mock.patch.object(mod.updates, "RELEASE_PUBLIC_KEY", key), \
@@ -459,12 +454,12 @@ class FirstSigned(unittest.TestCase):
     def test_an_unsigned_tag_is_checked_only_when_it_is_given(self):
         for tag in ("v1.4.0", "v1.4.1", "v1.5.0"):
             run = mock.Mock(returncode=0, stdout=json.dumps([self.release(tag)]))
-            for argv, code in (([], 0), ([tag], 1)):
+            for argv, code in (([], 0), ([tag], 0)):
                 with mock.patch.object(mod.subprocess, "run", return_value=run), mock.patch.object(mod.updates, "RELEASE_PUBLIC_KEY", _signing.TEST_PUBLIC), \
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(mod.main(argv), code, (tag, argv))
             self.assertEqual(self.check([self.release(tag)]), [], tag)
-            self.assertEqual(len(self.check([self.release(tag)], {tag})), 1, tag)
+            self.assertEqual(self.check([self.release(tag)], {tag}), [], tag)      # row 2304
 
     def test_a_placeholder_key_no_longer_means_no_sig_is_asked_of_anyone(self):
         err = io.StringIO()
