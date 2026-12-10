@@ -489,6 +489,8 @@ class AiConnect:
         flag = next((lacking[p] for p, why in out.get("passed_over", []) if why == "flags_missing" and p in lacking), "")
         fix = fix_offered.offer(provider.label, name, code, out.get("found"), out.get("passed_over", []), places, missing_flag=flag)
         self.splash.result(name, provider.label, code, words if code else "", out.get("found"), self.reports[name], fix)
+        if code is None:
+            self._remember_pass()
         for _place, why in out.get("passed_over", []):
             log_passed_over(name, why)
         if code is not None:
@@ -498,6 +500,14 @@ class AiConnect:
         self.checked[name] = {"seconds": out["seconds"], "at": time.strftime("%H:%M")}
         LOG.info("ai: %s checked, answered", name)
         return self._turn_on(name)
+
+    def _remember_pass(self):
+        """Row 2289: a passed check is kept in settings.json (ai_ready_passed) so a later start, also after clark restarts, shows the strip. Only a pass counts; a failure writes nothing."""
+        try:
+            if not settings.ai_read(self.data_dir)["ready_passed"]:
+                settings.ai_write(self.data_dir, {"ready_passed": True})
+        except (OSError, ValueError):
+            LOG.info("ai: the readiness pass could not be kept")
 
     def start_check(self, where, asking_on=True):
         """Row 1626: the readiness check of the provider asking uses, with its one small request, at `where` (RUNS_AT). The 5 lines of its report, or None when it does not
@@ -511,7 +521,7 @@ class AiConnect:
         if name is None:
             return None
         if where in SPLASH_AT:
-            self.splash.begin(self.providers[name].label)
+            self.splash.begin(self.providers[name].label, settings.ai_read(self.data_dir)["ready_passed"])      # row 2289: a check passed before = the strip
         try:
             self.verify({"provider": name})
         finally:
