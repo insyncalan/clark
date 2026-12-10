@@ -451,14 +451,15 @@ CREATE TABLE IF NOT EXISTS app_settings (
 INSERT OR IGNORE INTO app_settings (id) VALUES (1);
 
 -- clark: (row 1300) one row for this computer: the Defaults values, at today's values (settingsDefaults.json). The same statements as
--- INSTALL_DEFAULTS_DDL in store.py, which brings an older file to version 30.
+-- INSTALL_DEFAULTS_DDL in store.py, which brings an older file to version 30. (row 1299) brand: the brand id a new project starts with, step 40.
 CREATE TABLE IF NOT EXISTS install_defaults (
   id            INTEGER PRIMARY KEY CHECK (id = 1),
   review_days   INTEGER NOT NULL DEFAULT 14,
   gantt_editor  INTEGER NOT NULL DEFAULT 0 CHECK (gantt_editor IN (0,1)),
   gantt_client  INTEGER NOT NULL DEFAULT 0 CHECK (gantt_client IN (0,1)),
   gantt_name    TEXT NOT NULL DEFAULT 'Gantt',
-  updated_at    TEXT
+  updated_at    TEXT,
+  brand         TEXT NOT NULL DEFAULT 'generic' CHECK (length(brand) BETWEEN 1 AND 60)
 );
 
 INSERT OR IGNORE INTO install_defaults (id) VALUES (1);
