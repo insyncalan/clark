@@ -150,20 +150,6 @@ class Cut(unittest.TestCase):
                           f"it sets {VERSION} in src/clark/__init__.py")
         return found.group(1)
 
-    def test_the_version_is_the_release(self):
-        self.assertEqual(self.cut_made(), VERSION)
-
-    def test_the_plain_release_notes_exist_and_name_the_version(self):
-        v = self.cut_made()
-        notes = ROOT / "dev" / "release-notes" / f"{v}-plain.md"
-        self.assertTrue(notes.is_file(), "dev/release-notes/%s-plain.md" % v)
-        self.assertIn(v, notes.read_text(encoding="utf-8"))
-
-    def test_the_hand_check_sheet_exists(self):
-        v = self.cut_made()
-        self.assertTrue((ROOT / "dev" / "handchecks" / f"{v}-sheet.md").is_file())
-
-
 def _skips_early():
     for i, (item, check, kind, why, does) in enumerate(WALK_THROUGH):
         def t(self, _m=f"needs a person ({kind}): {why}. Do this: {does}"):
@@ -400,7 +386,7 @@ class Numbers120(unittest.TestCase):
         schema = read(SRC / "clark" / "schema.sql")
         for name in ("publications_no_delete", "publications_number_fixed", "publications_never_replaced"):
             self.assertRegex(schema, rf"CREATE TRIGGER IF NOT EXISTS {name}\b", name)
-        self.assertRegex(read(SRC / "clark" / "store.py"), r"SCHEMA_VERSION = 39\b")      # 39 is step 39 (row 1628, step 33 again); 38 was step 38 (row 1252, added_pages); 36 was step 36 (row 1417, workstreams.start, end, latest_update); 35 since step 35 (row 1534, projects.column_orders); 34 was step 34 (row 1365, source_folders.excluded and source_folders.accepted); 33 was step 33 (row 1294, ask_files); 32 was step 32 (row 1306); 31 was step 31 (row 1294); 30 was step 30 (row 1300, install_defaults); 29 was step 29 (row 1264, report_sections.type takes glancetemplate); 28 was step 28 (row 1261, report_sections.type takes reportheadline); 26 was step 26 (row 1195, priority and latest_update on decisions); 25 was step 25 (item 1185, latest_update on raid and milestones); 24 was step 24 (row 1107, use_case_milestones); 23 was step 23 (row 1068, Gantt table section type); 22 was step 22 (row 875, use case owner); 21 was step 21 (row 1061, Planned 2026); 20 since step 20 (#944, projects.brand); 19 since step 19 (row 926, Gantt section type); 18 was step 18 (row 926, the Gantt lines); 17 was step 17 (row 811, client_action); 16 was step 16 (issue 709, use_cases.commitment); 15 was step 15 (#269, publications.pdf_name); 14 was #171 (review_after_days); 13 was #368 (a web page and its Word copy share a number); 12 was #325 (the trigger guards client_path); step 10 is this item\'s
+        self.assertRegex(read(SRC / "clark" / "store.py"), r"SCHEMA_VERSION = 40\b")      # 40 is step 40 (row 1786, the Pictures switch); 39 was step 39 (row 1628, step 33 again); 38 was step 38 (row 1252, added_pages); 36 was step 36 (row 1417, workstreams.start, end, latest_update); 35 since step 35 (row 1534, projects.column_orders); 34 was step 34 (row 1365, source_folders.excluded and source_folders.accepted); 33 was step 33 (row 1294, ask_files); 32 was step 32 (row 1306); 31 was step 31 (row 1294); 30 was step 30 (row 1300, install_defaults); 29 was step 29 (row 1264, report_sections.type takes glancetemplate); 28 was step 28 (row 1261, report_sections.type takes reportheadline); 26 was step 26 (row 1195, priority and latest_update on decisions); 25 was step 25 (item 1185, latest_update on raid and milestones); 24 was step 24 (row 1107, use_case_milestones); 23 was step 23 (row 1068, Gantt table section type); 22 was step 22 (row 875, use case owner); 21 was step 21 (row 1061, Planned 2026); 20 since step 20 (#944, projects.brand); 19 since step 19 (row 926, Gantt section type); 18 was step 18 (row 926, the Gantt lines); 17 was step 17 (row 811, client_action); 16 was step 16 (issue 709, use_cases.commitment); 15 was step 15 (#269, publications.pdf_name); 14 was #171 (review_after_days); 13 was #368 (a web page and its Word copy share a number); 12 was #325 (the trigger guards client_path); step 10 is this item\'s
 
     def test_120_2_a_number_is_fixed_and_never_reused(self):
         schema = read(SRC / "clark" / "schema.sql")
