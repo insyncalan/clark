@@ -19,19 +19,17 @@ async function downloadTemplate() {
 }
 
 // Row 1299 AP24: the Excel export covers the projects ticked in "Projects included"; the tab project is always ticked. The list shows from 2 projects.
-// NOT BUILT (needs the guarded server export): one workbook with a Project column. Until then each ticked project downloads its own workbook.
-// No "One workbook" note under the list until epic 1706 part C builds it (ruled 10-12 09:24).
-// A project that fails does not stop the rest; with more than one project and any failure the last message is "Saved N of M".
-let runningTicked = false;                          // a second click while a run is going does nothing, so a busy project is never counted as a failure
-async function exportTicked(codes) {
+// Row 1737: ONE request and ONE file, named by the tab project, with a Project column on every row sheet (the server does the work).
+// No "One workbook" note under the list (ruled 10-12 09:24).
+// A project the server could not read is left out and the rest still go in; with more than one project and any left out the last message is "Saved N of M".
+let runningTicked = false;                          // a second click while a run is going does nothing
+async function exportTicked(codes, tab) {
   if (runningTicked) return;
   runningTicked = true;
   let saved = 0;
   try {
-    for (const c of codes) {
-      try { if (await exportExcel(c)) saved++; } catch (e) { /* the next project still runs; the summary below counts it */ }
-    }
-  } finally { runningTicked = false; }
+    saved = (await exportExcel(tab, codes.filter((c) => c !== tab))) || 0;
+  } catch (e) { saved = 0; } finally { runningTicked = false; }
   if (codes.length > 1 && saved < codes.length) say("problem", L.savedOf(saved, codes.length));
 }
 
@@ -52,7 +50,7 @@ export function Data() {
       <h2 id="data-card-h" tabIndex={-1}>{L.DATA.title}</h2>
       <div class="row">
         <div>
-          <button type="button" class="btn gb" id="export-workbook" data-export-workbook disabled={!data.value} aria-describedby={data.value ? undefined : "export-why"} onClick={() => (showList ? exportTicked(codes) : exportExcel())}><Icon name="dl" />{showList ? L.exportCount(n) : L.DATA.export}</button>
+          <button type="button" class="btn gb" id="export-workbook" data-export-workbook disabled={!data.value} aria-describedby={data.value ? undefined : "export-why"} onClick={() => (showList ? exportTicked(codes, tab) : exportExcel())}><Icon name="dl" />{showList ? L.exportCount(n) : L.DATA.export}</button>
           {data.value ? null : <p class="muted dc-note" id="export-why">{L.IMPORT_NEEDS_PROJECT}</p>}
         </div>
         <div>
