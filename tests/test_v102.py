@@ -219,30 +219,6 @@ class Cut(unittest.TestCase):
     def cut_made(self):
         self.skipTest("1.0.2 is published (tag v1.0.2): the cut checks are retired; the tag holds the 1.0.2 tree")
 
-    def test_the_version_is_the_release(self):
-        self.assertEqual(self.cut_made(), VERSION)
-
-    def test_the_plain_release_notes_exist_and_name_the_version(self):
-        v = self.cut_made()
-        notes = ROOT / "dev" / "release-notes" / f"{v}-plain.md"
-        self.assertTrue(notes.is_file(), "dev/release-notes/%s-plain.md" % v)
-        self.assertIn(v, notes.read_text(encoding="utf-8"))
-
-    def test_the_hand_check_sheet_exists(self):
-        v = self.cut_made()
-        self.assertTrue((ROOT / "dev" / "handchecks" / f"{v}-sheet.md").is_file())
-
-    def test_the_data_layout_is_still_the_one_the_notes_say(self):
-        self.cut_made()
-        self.assertEqual(schema_version(), SCHEMA, "the notes say the data layout is unchanged")
-
-    def test_a_waiting_row_whose_pull_request_has_landed_has_been_moved_to_covered(self):
-        self.cut_made()
-        out = [f"{item} {pr}: it is in main now; give it a covering test in COVERED, a line in the notes and a row in the sheet"
-               for item, check, pr, path, marker in WAITING if landed(path, marker)]
-        self.assertEqual(out, [])
-
-
 def _skips():
     for i, (item, check, kind, why, does) in enumerate(WALK_THROUGH):
         def t(self, _m=f"needs a person ({kind}): {why}. Do this: {does}"):
