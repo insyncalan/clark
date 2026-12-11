@@ -20,6 +20,7 @@ Made from `src/clark/preferences.py` by `python3 -m clark.preferences`; `tests/t
 | `settings.json:ai_model` | file in the data folder, settings.json | app | empty (the provider's own) | text: a model name | none | none today: kept as written |
 | `settings.json:ai_claude_off` | file in the data folder, settings.json | app | false | true or false | none | none today: kept as written |
 | `settings.json:ai_claude_place` | file in the data folder, settings.json | app | empty (the usual order of places) | text: a place pattern of a Claude clark found, no version folder | none | none today: kept as written |
+| `settings.json:ai_ready_passed` | file in the data folder, settings.json | app | false (no check has passed yet: the first start shows the splash) | true or false | none | none today: kept as written |
 | `settings.json:ai_chatgpt_on` | file in the data folder, settings.json | app | false | true or false | none | none today: kept as written |
 | `settings.json:ai_accepted` | file in the data folder, settings.json | app | empty list | list of text: model names accepted | none | none today: kept as written |
 | `settings.json:ask_size_value` | file in the data folder, settings.json | app | not checked (see settings.ask_size) | whole number of tokens, 10,000 to 500,000 | none | none today: kept as written |

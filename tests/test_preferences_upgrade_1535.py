@@ -31,7 +31,7 @@ PREV_BROWSER = {
 PREV_FILES = {
     "settings.json": json.dumps({"backups_kept": 30, "profile_name": "Sam Example", "profile_email": "sam@example.org", "profile_alias": "Sam",
                                  "notices_path": "/example/notices.json", "backup_copy_folder": "{COPY}", "ai_model": "model-two",
-                                 "ai_claude_off": True, "ai_chatgpt_on": True, "ask_size_value": 100000, "ai_accepted": ["model-two"], "ai_claude_place": "~/.local/bin/claude"}, indent=2) + "\n",
+                                 "ai_claude_off": True, "ai_chatgpt_on": True, "ask_size_value": 100000, "ai_accepted": ["model-two"], "ai_claude_place": "~/.local/bin/claude", "ai_ready_passed": True}, indent=2) + "\n",
     "ask_folders_all.json": '["/example/shared/one", "/example/shared/two"]\n',
     "ask-commands/summary.json": '{"name": "summary", "text": "Summarise this week."}\n',
     "clark-brand.json": '{"id": "acme", "name": "Acme"}\n',
