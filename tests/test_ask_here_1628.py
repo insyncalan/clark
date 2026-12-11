@@ -85,7 +85,7 @@ class AskHere1628(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.d, True)
 
     def test_the_step_is_39_and_runs_step_33_again(self):
-        self.assertEqual((st.ASK_COLUMNS_AGAIN_STEP, st.SCHEMA_VERSION), (39, 40))      # row 1786 adds step 40
+        self.assertEqual((st.ASK_COLUMNS_AGAIN_STEP, st.SCHEMA_VERSION), (39, 41))      # row 1786 adds step 40 and row 1299 step 41
         self.assertIn((39, st.migrate_ask_columns_again), st.MIGRATIONS)
 
     def test_a_file_like_the_one_that_failed_turns_asking_on(self):
