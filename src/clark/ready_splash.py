@@ -55,11 +55,13 @@ class Splash:
         self.ok = None
         self.card = None                     # the one card a failure leaves
         self.note = None                     # a pass that has a word to say: the broken shortcut that needs no action (shown in Settings only)
+        self.later = False                   # row 2289: a readiness check passed before this run began (the page draws the strip, not the splash)
         self.good = {}                       # provider name -> where the last good check found the command, since clark started
 
-    def begin(self, label):
+    def begin(self, label, later=False):
         with self.lock:
             self.label, self.began, self.ended, self.at, self.ok = label, self.clock(), None, {}, None
+            self.later = bool(later)
 
     def running(self):
         return self.began is not None and self.ended is None
@@ -128,5 +130,5 @@ class Splash:
                 if state == "running":
                     note = "starting up" if sid == "ask" and now - entered[0] >= STARTING_UP else "working"
                 steps.append({"id": sid, "label": text.format(label=self.label), "state": state, "seconds": seconds, "note": note})
-            return {"running": self.running(), "show": shown, "skip": self.began is not None and self.ended is None, "limit": LIMIT, "title": TITLE, "line": LINE,
+            return {"running": self.running(), "show": shown, "later": self.later, "skip": self.began is not None and self.ended is None, "limit": LIMIT, "title": TITLE, "line": LINE,
                     "foot": FOOT_LIMIT if self.running() and now - self.began >= LIMIT / 2 else FOOT, "skipped_line": SKIPPED, "steps": steps, "card": dict(self.card) if self.card else None, "note": self.note}
