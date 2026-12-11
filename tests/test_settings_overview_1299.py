@@ -4,7 +4,7 @@ Chrome is required: these tests fail, never skip, without it."""
 import unittest
 
 from test_server import chrome
-from test_projects_overview_ui_1299 import Service, ROWS, TWO, Base, Rig, theme, page, testpage, calm, address
+from test_projects_overview_ui_1299 import Service, ROWS, TWO, Base, Rig, theme, page, testpage, calm, address, row
 
 WIDTHS = (1400, 900)
 
@@ -57,6 +57,45 @@ class Intro(Base):
                     self.assertLessEqual(box["filters"][3], box["bar"][1] + 0.5, "the bar is under the filters, no overlap")
                     self.assertLessEqual(box["bar"][3], box["table"][1] + 0.5, "the bar is above the table, no overlap")
                     self.assertLessEqual(box["banner"][3], box["filters"][1] + 0.5, "the banner is above the filters, no overlap")
+
+
+LONG = "Averyveryveryverylongprogrammenamewithnospaces"[:40]
+# the lines a text node is drawn on (one string per line box): a name cut inside a word shows as a line that is a piece of a word
+LINES = """(el) => { const n = el.firstChild, r = document.createRange(), out = []; let top = null, cur = "";
+    for (let i = 0; i < n.length; i++) { r.setStart(n, i); r.setEnd(n, i + 1); const t = Math.round(r.getBoundingClientRect().top);
+        if (top !== null && t !== top) { out.push(cur); cur = ""; } top = t; cur += n.data[i]; }
+    out.push(cur); return out.map((x) => x.trim()).filter(Boolean); }"""
+
+
+class Names(Base):
+    """Row 2321 AP1: a project name in the overview wraps at a space or a hyphen and is cut inside a word only when that one word is wider than its cell."""
+    open_settings = Intro.open_settings
+
+    def setUp(self):
+        css = theme.css("prototype-2.0")
+        self.rig = Rig(self, saved=self.saved, page_html=lambda: page.layer_theme(testpage.html(), css))
+        rows = [row("PUB", "Programme"), row("CLI", "Clients Programme", client_folder="Clients/PUB"), row("LNG", LONG, client_folder="")]
+        self.rig.httpd.projects = lambda archived=False: [{"code": r["code"], "name": r["name"], "open": 1} for r in rows]
+        self.rig.httpd.projects_overview = Service(rows)
+
+    def test_project_names_are_not_cut_inside_a_word_at_900(self):
+        """"Programme" is one unbroken word, "Clients/PUB" breaks only at its slash, and a 40 letter name stays inside the card with no sideways scroll;
+        at 1400 and 900, light and dark. (Hawkeye by-eye on row 1736: 'Program/me', 'Clients/P/UB' at 900.)"""
+        for w in WIDTHS:
+            for mode in ("light", "dark"):
+                with self.subTest(width=w, mode=mode), chrome() as cdp:
+                    p = self.page(cdp)
+                    self.open_settings(p, w, mode)
+                    p.until("!!document.querySelector('#projects-overview .ov-table')", "the overview drew")
+                    one = p.js("(" + LINES + ")(document.querySelector('tr[data-ov-project=PUB] td b'))")
+                    self.assertEqual(one, ["Programme"], "a name that fits is one line, not cut inside the word")
+                    folder = p.js("(" + LINES + ")(document.querySelector('tr[data-ov-project=PUB] [data-ov=client]'))")
+                    self.assertIn(folder, (["Clients/PUB"], ["Clients/", "PUB"]), "the client folder breaks only at its slash")
+                    two = p.js("(" + LINES + ")(document.querySelector('tr[data-ov-project=CLI] td b'))")
+                    self.assertEqual(two, ["Clients", "Programme"] if len(two) == 2 else ["Clients Programme"], "a two word name breaks only at the space")
+                    out = p.js("""(() => { const sec = document.querySelector('#projects-overview'), R = sec.getBoundingClientRect().right;
+                        return [...sec.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > R + 0.5).map((e) => e.tagName + '.' + e.className); })()""")
+                    self.assertEqual(out, [], "nothing in the overview card, the 40 letter name included, reaches past the card's right edge")
 
 
 if __name__ == "__main__":

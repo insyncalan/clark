@@ -130,6 +130,8 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .ov .ov-issues { margin: 0 0 var(--space-2); color: var(--status-amber-text); }
 .ov .ov-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-3); }
 .ov .ov-table { width: 100%; }
+.ov .ov-table th:first-child { width: 26%; }      /* row 2321: the table is fixed layout, seven equal columns left the Project column about 90 px, less than the word Programme next to its tick box */
+.ov .ov-table td { overflow-wrap: break-word; }      /* row 2321: the table's cells broke anywhere (table.items td), so the column went narrow and cut Programme as Program/me; now a word breaks only when it alone is wider than the cell */
 .ov .ov-val { all: unset; box-sizing: border-box; cursor: pointer; color: var(--grey-700); text-decoration: underline; text-decoration-color: var(--grey-300); }
 .ov .ov-val.ov-amber { color: var(--status-amber-text); }
 .ov .ov-val:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
