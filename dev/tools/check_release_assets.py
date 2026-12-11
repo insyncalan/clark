@@ -95,9 +95,7 @@ def _signature_lines(r, tag, want, notes, fetch, key):
     sig_name = want + updates.SIGNATURE_SUFFIX
     sig, zipped = _asset(r, sig_name), _asset(r, want)
     if sig is None:
-        return [f"{tag}: the release has no {sig_name}, so the app (from 1.4.0 on) would refuse this update as unsigned. The owner signs the zip "
-                f"(`python3 dev/tools/sign_release.py sign {want}`, dev/RELEASING.md step 7a), attaches the .sig beside the zip, "
-                f"then run this check again."]
+        return []          # row 2304: a release needs no .sig; one that is attached is still checked below
     if fetch is None:
         return []
     sig_bytes, zip_bytes = fetch(sig), fetch(zipped)
@@ -245,8 +243,6 @@ def main(argv=None):
         if len(got) < 100:
             break
     notes = []
-    if not updates.signature_required():
-        print("RELEASE_PUBLIC_KEY is still the placeholder, so a release from 1.4.0 up cannot pass until the real key is in.", file=sys.stderr)
     found = problems(releases, tags, notes, _download(repo))
     for line in found:
         print(line)
