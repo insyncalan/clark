@@ -3382,7 +3382,7 @@ def migrate_ask_pictures(con):
     """Schema version 39 to 40 (row 1786): app_settings.ask_pictures (a picture may be added to a question, 1 for every file) and
     projects.ask_pictures_off (a project's own turn-off, 0 for every project), so pictures are read as they were. Each is added at the end of its
     table, so no table is made again and no value changes; a column already there (a new database, or a second run) is skipped, and so is a
-    table that is missing. Runs inside the caller's transaction and does not touch the version (the runner does). It is step 41 in MIGRATIONS."""
+    table that is missing. Runs inside the caller's transaction and does not touch the version (the runner does). It is step 40 in MIGRATIONS."""
     for table, column in ASK_PICTURES_COLUMNS:
         have = columns(con, table)
         if have and column.split()[0] not in have:
