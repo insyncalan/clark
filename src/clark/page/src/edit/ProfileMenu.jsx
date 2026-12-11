@@ -65,12 +65,14 @@ export async function preview() {
 
 const exporting = new Set();                         // one export at a time for a project: a second click on it while one runs does nothing (#181)
 
-export async function exportExcel(which) {
+// Row 1737: `also` (codes of other projects) goes in the same workbook, named by `which`. Returns false when nothing was saved, else how many
+// projects are in the saved file (1 + the codes of `also` the server did not leave out; a number, so it is true).
+export async function exportExcel(which, also) {
   const code = which || project.value;
   if (exporting.has(code)) return false;                 // true only when the file was saved (Data's "Saved N of M" counts it)
   exporting.add(code);
   let r;
-  try { r = await exportRequest(code); } finally { exporting.delete(code); }
+  try { r = await exportRequest(code, also); } finally { exporting.delete(code); }
   if (r.status !== 200 || !r.blob) {
     say("problem", isAnswer(r) && [400, 404, 409].includes(r.status) ? r.body.message : words(r, "export"));
     return false;
@@ -81,7 +83,7 @@ export async function exportExcel(which) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   say("done", `Your browser has saved “${a.download}”.${r.warning ? " " + r.warning : ""}`);
-  return true;
+  return 1 + (also || []).length - (r.skipped || []).length;
 }
 
 export function ProfileMenu() {

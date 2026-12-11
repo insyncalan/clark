@@ -32,6 +32,27 @@ class Included(ui.Overview):
                 self.assertEqual(p.js("(() => { const w = document.querySelector('#word-export'); return [w.tagName, w.type, w.textContent.trim(), w.hasAttribute('data-word-export'), w.disabled]; })()"),
                                  ["BUTTON", "button", "Export to Word…", True, False], "#word-export is the same with the Projects included list")
 
+    def test_export_is_one_workbook_not_one_file_per_project(self):
+        """Row 1737 (PM ruling 10-12): ticking a project asks the server ONCE and saves ONE file named by the tab project; "Saved N of M" only when the server left a project out."""
+        for w in ui.WIDTHS:
+            with self.subTest(width=w), chrome() as cdp:
+                p = self.page(cdp)
+                self.open_settings(p, w, slug="data")
+                p.until("!!document.querySelector('#data-card')", "the Data card drew")
+                p.js("window.__asked = []; window.__saved = []; window.__skip = ''; const f = window.fetch;"
+                     " window.fetch = function (u, o) { if (String(u).indexOf('/api/export') !== 0) return f.apply(this, arguments); window.__asked.push(String(u));"
+                     " return Promise.resolve(new Response(new Blob(['x']), {status: 200, headers: {'Content-Disposition': 'attachment; filename=\"PUB work items.xlsx\"', 'X-Export-Skipped': window.__skip}})); };"
+                     " HTMLAnchorElement.prototype.click = function () { window.__saved.push(this.download); };")
+                p.js("document.querySelector('li[data-di-project=ABC] input').click()")
+                p.js("document.querySelector('#export-workbook').click()")
+                p.until("[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Your browser has saved'))", "the file was saved")
+                self.assertEqual(p.js("window.__asked"), ["/api/export?project=PUB&also=ABC"], "one request, the tab project first")
+                self.assertEqual(p.js("window.__saved"), ["PUB work items.xlsx"], "one file, named by the tab project")
+                self.assertEqual(p.js("[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Saved '))"), False, "nothing was left out: no Saved N of M")
+                p.js("window.__skip = 'ABC'; window.__asked = []; window.__saved = []; document.querySelector('#export-workbook').click()")
+                p.until("[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Saved 1 of 2'))", "ABC was left out: one line says so")
+                self.assertEqual(p.js("window.__saved.length"), 1, "still one file")
+
     test_O_the_page_draws_the_ruled_words_and_one_row_for_each_project = None
     test_O_needs_attention_keeps_only_the_projects_with_something_to_look_at = None
     test_O_a_click_on_a_value_opens_that_setting_for_that_project = None
@@ -62,12 +83,12 @@ class NotListed(Included):
                 p = self.page(cdp)
                 self.open_settings(p, w, slug="data")
                 p.until("!!document.querySelector('#data-card')", "the Data card drew")
-                p.js("window.__asked = []; const f = window.fetch; window.fetch = function (u, o) { if (String(u).indexOf('/api/export') === 0) { window.__asked.push(String(u)); if (String(u).indexOf('project=ABC') > 0) return Promise.reject(new Error('down')); } return f.apply(this, arguments); }")
+                p.js("window.__asked = []; const f = window.fetch; window.fetch = function (u, o) { if (String(u).indexOf('/api/export') === 0) window.__asked.push(String(u)); return f.apply(this, arguments); }")
                 p.js("document.querySelector('li[data-di-project=ABC] input').click()")
                 p.js("document.querySelector('li[data-di-project=DEF] input').click()")
                 p.js("document.querySelector('#export-workbook').click()")
                 p.until("[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Saved 1 of 3'))", "the one summary line")
-                self.assertEqual(sorted(p.js("window.__asked")), ["/api/export?project=ABC", "/api/export?project=DEF", "/api/export?project=PUB"], "every ticked project was asked: ABC gets no answer, DEF is no project of the rig, PUB saves")
+                self.assertEqual(p.js("window.__asked"), ["/api/export?project=PUB&also=ABC,DEF"], "one request for all ticked projects: ABC and DEF are no project of the rig, so the server leaves them out and PUB saves")
 
 
 if __name__ == "__main__":

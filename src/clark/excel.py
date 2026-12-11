@@ -35,6 +35,7 @@ import io
 import json
 import logging
 import re
+import sqlite3
 import threading
 import unicodedata
 import uuid
@@ -919,6 +920,7 @@ LIST_HEADS = {"workstream": "Workstreams", "milestone": "Milestones", "use_case"
 HISTORY_NAME = "History"
 HISTORY_COLUMNS = (("When", "when_text", 22), ("Who", "who", 18), ("How", "how", 26), ("Item", "item", 34), ("Field", "field", 20),
                    ("From", "from", 44), ("To", "to", 44))
+HISTORY_PROJECT_COLUMN = ("Project", "project", 14)      # row 1737: added last, and only for a several-project export (view["with_project"])
 HISTORY_NOTE = "This sheet is read-only and for internal use. Do not send it to a client."
 HISTORY_CELL_LIMIT = 5000                  # characters a history cell holds (design note, section 3)
 HISTORY_FONT = OFFICE_FONT
@@ -1084,19 +1086,20 @@ def write_history(wb, view, pal=None):
             c.alignment = Alignment(wrap_text=i in (6, 7), vertical="top")
 
     put(1, [history_cell(HISTORY_NOTE + " " + view["footnote"])], italic=True)
-    ws.append([label for label, _, _ in HISTORY_COLUMNS])
-    for i, (label, _, width) in enumerate(HISTORY_COLUMNS, start=1):
+    columns = HISTORY_COLUMNS + (HISTORY_PROJECT_COLUMN,) if view.get("with_project") else HISTORY_COLUMNS
+    ws.append([label for label, _, _ in columns])
+    for i, (label, _, width) in enumerate(columns, start=1):
         head = ws.cell(row=2, column=i)
         head.font, head.fill = Font(name=st.pal.font, bold=True, color=st.pal.header_text), st.header
         head.alignment = Alignment(wrap_text=True, vertical="center")
         ws.column_dimensions[get_column_letter(i)].width = width
     for r in view["rows"]:
-        put(ws.max_row + 1, [history_cell(r[key]) for _, key, _ in HISTORY_COLUMNS])
+        put(ws.max_row + 1, [history_cell(r[key]) for _, key, _ in columns])
     last = view["closing"] or (view["empty"] if not view["rows"] else "")
     if last:
         put(ws.max_row + 1, [history_cell(last)], italic=True)
     ws.freeze_panes = "A3"
-    ws.auto_filter.ref = f"A2:{get_column_letter(len(HISTORY_COLUMNS))}{2 + len(view['rows'])}"      # Row 1390 AP4: the filter covers the header (row 2) and the history rows, not the closing line
+    ws.auto_filter.ref = f"A2:{get_column_letter(len(columns))}{2 + len(view['rows'])}"      # Row 1390 AP4: the filter covers the header (row 2) and the history rows, not the closing line
     protect_sheet(ws)
     return ws
 
@@ -1721,15 +1724,10 @@ def download_name(name, code, when):
     return platform.safe_name(f"{name}{f'({code})' if code else ''}{tail}", max_name=DOWNLOAD_FILE_BYTES)
 
 
-def export_project(store, project, path=None, state_path=None, on=None, exported_by=None, owner=None, owner_email=None,
-                   branding=None, warnings=None, reuse=None, exporter_name=None, as_at=None):
-    """Export one project from the store (#31): each table's rows with Store.read(kind, project), archived rows left out (as
-    creaite's hide_archived), labels from item_labels and each milestone's Original date from its history. `path` defaults
-    to export_name() beside clark.db; the record goes in STATE_FILE beside clark.db. Returns the path written."""
+def project_rows(store, project):
+    """Row 1737: one project's rows for an export, {table: [row, ...]} (archived rows left out, labels, each use case's direct
+    milestone links and each milestone's Original date worked in). Raises when the project cannot be read."""
     from clark import history
-    folder = Path(store.path).parent
-    path = Path(path) if path is not None else folder / export_name(project)
-    state_path = Path(state_path) if state_path is not None else folder / STATE_FILE
     rows = {t: [r for r in store.read(t, project) if not r.get("archived")] for t in TABLES}
     rows["workstreams"] = [r for r in store.read("workstreams", project) if not r.get("archived")]   # for the drop-downs only
     ids = {r["id"] for t in LABELLED for r in rows[t]}
@@ -1745,11 +1743,45 @@ def export_project(store, project, path=None, state_path=None, on=None, exported
         r["milestones"] = ", ".join(clark_store.use_case_milestone_ids(store.con, r["id"])) or None
     for r in rows["milestones"]:
         r["original_date"] = history.original_date(store.con, r["id"], r.get("baseline_date"))
+    return rows
+
+
+def export_project(store, project, path=None, state_path=None, on=None, exported_by=None, owner=None, owner_email=None,
+                   branding=None, warnings=None, reuse=None, exporter_name=None, as_at=None, also=None, skipped=None):
+    """Export one project from the store (#31): each table's rows with Store.read(kind, project), archived rows left out (as
+    creaite's hide_archived), labels from item_labels and each milestone's Original date from its history. `path` defaults
+    to export_name() beside clark.db; the record goes in STATE_FILE beside clark.db. Returns the path written.
+    Row 1737: `also` (codes of other projects) puts their rows in the same workbook, which stays the tab project's (named, covered,
+    its Documents and Gantt), with the History sheet's Project column added; a code that cannot be read is left out and appended to
+    `skipped` (a list), the rest go in. The tab project itself failing still raises."""
+    from clark import history
+    folder = Path(store.path).parent
+    path = Path(path) if path is not None else folder / export_name(project)
+    state_path = Path(state_path) if state_path is not None else folder / STATE_FILE
+    rows = project_rows(store, project)
+    more = []
+    for code in dict.fromkeys(c for c in (also or ()) if c != project):
+        try:
+            if store.read("projects", ref=code) is None:
+                raise LookupError(code)
+            got = project_rows(store, code)
+        except (Refused, OSError, ValueError, LookupError, sqlite3.Error):
+            if skipped is not None:
+                skipped.append(code)
+            continue
+        more.append((code, got))
+        for t in (*TABLES, "workstreams"):
+            rows[t] = rows[t] + got[t]
     # The Cover is worked out from what the published page shows (excel_cover.from_store), so the two can't disagree; the person
     # named as exporting and the owner are the caller's to give (Settings are not read here).
     cover = excel_cover.from_store(store, project, exported_text(on), exported_by, owner, owner_email, INTERNAL_NOTE,
                                    as_at or day(on).isoformat(), show_as_at=bool(as_at))      # row 1390: "Shown as at" only when an as-at day is given
     view = history.view_for_project(store.con, project, "all", history.ROW_LIMIT)       # the one source the Activity tab shares
+    if also:        # row 1737: every row says its project, the projects' rows are one list, newest first (a stable sort: ties keep the tab project first)
+        views = [(project, view)] + [(code, history.view_for_project(store.con, code, "all", history.ROW_LIMIT)) for code, _ in more]
+        merged = sorted([dict(r, project=code) for code, v in views for r in v["rows"]], key=lambda r: history._when_key(r["when"]), reverse=True)
+        view = {"rows": merged, "footnote": view["footnote"], "empty": "" if merged else view["empty"],
+                "closing": next((v["closing"] for _, v in views if v["closing"]), ""), "with_project": True}
     rows["documents"] = [r for r in sorted(store.read("documents", project), key=lambda r: (r.get("sort_order") or 0, str(r.get("id")))) if not r.get("archived")]      # row 1631: every live document, the eye-off ones too (the editor's own copy); only the Documents sheet reads them
     rows["gantt_lines"] = [r for r in store.read("gantt_lines", project)]      # row 926: only the sheet reads these; the import does not (TABLES)
     tab = (store.read("projects", ref=project) or {}).get("gantt_tab_name")
