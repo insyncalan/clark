@@ -383,16 +383,17 @@ class ImportPlan:
         for c in self.changes:
             if c.kind != "new" or c.state == "rejected" or c.problem:
                 continue
-            group = "shared" if c.table in writer.SHARED_NUMBERS else c.table
+            proj = c.after.get("project") or self.project          # row 1299 AP25: a row routed to another project is numbered there
+            group = (proj, "shared" if c.table in writer.SHARED_NUMBERS else c.table)
             if group not in nxt:
                 try:
-                    nxt[group] = int(writer.next_id(self.store.con, c.table, self.project)[-3:])
+                    nxt[group] = int(writer.next_id(self.store.con, c.table, proj)[-3:])
                 except Invalid:
                     nxt[group] = 1000
             n = nxt[group]
             nxt[group] = n + 1
             if n <= 999:
-                c.preview = f"{self.project}{writer.ID_PREFIX[c.table]}{n:03d}"
+                c.preview = f"{proj}{writer.ID_PREFIX[c.table]}{n:03d}"
 
     def get(self, n):
         for c in self.changes:
@@ -940,6 +941,7 @@ class _Reader:
             info[UC_MILESTONES] = ("TEXT", False, None)
         first_row = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
         header, named, ignored = header_map(first_row, table, cols, sheet)
+        code_col = project_code_column(first_row)
         if "id" not in header:
             self.problem(f"{sheet}: there is no id column, so the sheet was skipped (every row would look new)", sheet)
             return
@@ -965,6 +967,7 @@ class _Reader:
         snap = self.snapshot.get(table)           # None: no record of what was exported for this sheet
         for rn, row in self.rows_of(ws, 2, set(header.values())):
             cell = {c: (row[i] if i < len(row) else None) for c, i in header.items()}
+            self.row_project = _code_of(row[code_col]) if code_col is not None and code_col < len(row) else ""      # row 1299 AP25: empty = the tab project
             raw_id = cell["id"]
             if raw_id is _FORMULA:
                 self.held.add(self.other_item(table, cell, db, ""))      # its item is not "removed": only its ID cell is unreadable
@@ -1203,7 +1206,7 @@ class _Reader:
             self.plan.notes.append(f"{sheet}, row {rn} is the same as row {self.fp_rows[fp]}, so two items will be made. Delete one row "
                                    "first if that isn't what you want.")
         self.fp_rows.setdefault(fp, rn)
-        values["project"] = self.project
+        values["project"] = getattr(self, "row_project", "") or self.project
         if table in ("actions", "raid"):
             values.setdefault("raised", self.today)
         values["source"] = f"Excel import, {writer.shown(self.today)}, {self.filename}"
@@ -1316,6 +1319,47 @@ setattr(_Reader, "gantt_sheet", _gantt_sheet)
 OLD_STATE_COLUMNS = {"state_set", "state_set_by_you", "state_chosen", "chosen_by_you"}
 
 
+PROJECT_CODE = "Project code"        # row 1299 AP25: the locked column that says which project a new row belongs to
+
+
+def project_code_column(first_row):
+    """The position of the Project code column in a sheet's heading row, or None."""
+    for i, h in enumerate(first_row):
+        if isinstance(h, str) and h.strip().lower() == PROJECT_CODE.lower():
+            return i
+    return None
+
+
+def _code_of(value):
+    return value.strip() if isinstance(value, str) else ("" if value is None or value is _FORMULA else str(value).strip())
+
+
+def check_project_codes(store, wb, to_read, project, ticked):
+    """Row 1299 AP26: the project codes the file names, checked right after it is chosen and before any preview. One refusal line per
+    name (a name once): clark has no such project; or it has, but it is not ticked (`ticked` None: no tick list, so nothing is unticked).
+    NOT LIVE IN THE APP: excel_route.py passes no `ticked`, so today only the unknown-name refusal (and the formula refusal) runs there; the
+    unticked refusal runs only for a caller that passes `ticked` (the tests). Sending the tick list with the check is a follow-up row #1875 (AP26 ticked wire-up).
+    Raises Invalid with the lines joined by a newline; nothing is written."""
+    names, formulas = [], []
+    for ws, _ in to_read:
+        col = project_code_column(next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ()))
+        if col is None:
+            continue
+        for rn, row in enumerate(ws.iter_rows(min_row=2), start=2):
+            cell = row[col] if col < len(row) else None
+            if cell is not None and cell.data_type == "f":        # a formula is never read (see the top of this file): say so, do not take it as an empty cell
+                formulas.append(f"Nothing was imported. {ws.title}, row {rn}: the Project code is a formula, which is not read. Type the code as text.")
+                continue
+            code = _code_of(cell.value if cell is not None else None)
+            if code and code not in names:
+                names.append(code)
+    unknown = [n for n in names if store.read("projects", ref=n) is None]
+    unticked = [] if ticked is None else [n for n in names if n not in unknown and n != project and n not in ticked]
+    lines = formulas + [f"Nothing was imported. clark has no project called {n}." for n in unknown] + [f"Nothing was imported. {n} is not ticked." for n in unticked]
+    if lines:
+        raise Invalid("\n".join(lines))
+
+
 def header_map(first_row, table, cols, sheet):
     """(header, named, ignored) for a sheet's first row: header[column] = its position, named[column] = the heading as written,
     ignored = headings the import does not know. read_workbook and list_sheets read the heading row the same way (issue 737)."""
@@ -1336,6 +1380,8 @@ def header_map(first_row, table, cols, sheet):
                           "them and import again. Nothing was changed.")
         if k in cols:
             header[k], named[k] = i, str(h).strip()
+        elif str(h).strip().lower() == PROJECT_CODE.lower():
+            continue                                  # row 1299 AP25: read by the sheet reader as the project of a new row, not an unknown column
         else:
             ignored.append(str(h).strip())
     return header, named, ignored
@@ -1668,7 +1714,7 @@ def _find_unknowns(plan, refs):
     return skip, clash
 
 
-def read_workbook(store, path, project, state_path=None, allow_unrecorded=False, sheets=None):
+def read_workbook(store, path, project, state_path=None, allow_unrecorded=False, sheets=None, ticked=None):
     """Compare the workbook at `path` with `project`'s rows in the database; returns an ImportPlan of staged changes (all waiting
     for a decision), the rows that were reported, and notes. Writes nothing. Raises Invalid if the file isn't a workbook, is too
     big to open (excel.check_workbook_size) or the project isn't there.
@@ -1680,7 +1726,12 @@ def read_workbook(store, path, project, state_path=None, allow_unrecorded=False,
     `sheets` (#655): None reads every sheet; otherwise the tables (CHOICE_ORDER) whose sheets are read. A sheet that is not in it
     is NOT READ: its dimensions are not checked, its rows are not looked at (a broken row in it blocks nothing), nothing in it is
     staged as new, changed or "no longer in the workbook" (so nothing of it can be archived), and no note is made of it. The
-    plan is then `partial`: applying it does not mark the file as imported as a whole."""
+    plan is then `partial`: applying it does not mark the file as imported as a whole.
+
+    `ticked` (row 1299 AP25/AP26): the project codes the person ticked on the Data page. A new row whose Project code cell names a ticked
+    project goes to it (an empty cell goes to `project`); an unknown name refuses the whole file, before any row is read, and so does an
+    unticked one WHEN `ticked` is given. NOT WIRED YET: excel_route.py passes no `ticked` (the Data page keeps its tick list in the browser
+    only), so today only the unknown-name refusal is live; sending the ticked codes with the check is a follow-up row."""
     if sheets is not None:
         sheets = {t for t in sheets if t in CHOICE_ORDER or t == GANTT}      # row 926: the Gantt sheet is read when asked for (or when `sheets` is None)
     project_row = store.read("projects", ref=project)
@@ -1766,6 +1817,7 @@ def read_workbook(store, path, project, state_path=None, allow_unrecorded=False,
         if area > MAX_TOTAL_CELLS:                    # all the sheets together are checked before any one is read
             raise Invalid("The sheets in this workbook are too large together (most of the space is empty), which is more than "
                           "clark will import in one go. Check this is the right file. Nothing was changed.")
+        check_project_codes(store, wb, to_read, project, ticked)
         for ws, table in to_read:
             rd.gantt_sheet(ws) if table == GANTT else rd.sheet(ws, table)
         rd.plan.partial = sheets is not None and any(
