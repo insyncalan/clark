@@ -18,11 +18,11 @@ from test_server import Running, chrome, wait
 from clark import page
 
 WIDTHS = (1400, 900)
-FILES_LINE = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm) and PowerPoint (5 files of 10 MB, for that question only). A project can turn these off for itself."
+FILES_LINE = "Files: text, Markdown, CSV, PDF, Word, Excel (.xlsx and .xlsm), PowerPoint, PNG and JPEG (5 files of 10 MB, for that question only). A project can turn these off for itself."
 UNAVAILABLE = "Files cannot be checked just now. They are checked again when you ask, and none are sent if they are off."
 # mode: ok | get500_ok (500 with an ok body) | get500 (the read fails) | get_not_ok (200, ok false) | on_not_bool (200, on is a word) | post503 | post_known (400 with a code and words) | hold (a change waits for release())
 FAKE = """
-window.__f = {calls: [], on: true, off_here: false, mode: '%s', next: 7, hist: [], held: null};
+window.__f = {calls: [], on: true, off_here: false, pictures: true, pictures_off_here: false, mode: '%s', next: 7, hist: [], held: null};
 const real = window.fetch;
 const reply = (st, b) => new Response(JSON.stringify(b), {status: st, headers: {'Content-Type': 'application/json'}});
 window.fetch = function (url, opts) {
@@ -33,17 +33,20 @@ window.fetch = function (url, opts) {
     if (f.mode === 'get_not_ok') return Promise.resolve(reply(200, {ok: false, on: true}));
     if (f.mode === 'get500_ok') return Promise.resolve(reply(500, {ok: true, on: true, off_here: false}));
     if (f.mode === 'on_not_bool') return Promise.resolve(reply(200, {ok: true, on: 'yes'}));
-    return Promise.resolve(reply(200, {ok: true, on: f.on, off_here: f.off_here, allowed: f.on && !f.off_here}));
+    return Promise.resolve(reply(200, {ok: true, on: f.on, off_here: f.off_here, allowed: f.on && !f.off_here, pictures_on: f.pictures, pictures_off_here: f.pictures_off_here, pictures_allowed: f.pictures && !f.pictures_off_here}));
   }
   f.calls.push(body);
   const done = () => {
     if (f.mode === 'post503') return reply(503, {ok: false});
     if (f.mode === 'post_known') return reply(400, {ok: false, code: 'files_busy', message: 'Another change is being saved. Try again in a moment.'});
-    if (body.undo !== undefined) { const h = f.hist.pop(); f.on = h.on; f.off_here = h.off_here; return reply(200, {ok: true, on: f.on, off_here: f.off_here, apply_id: f.next++}); }
-    f.hist.push({on: f.on, off_here: f.off_here});
+    const out = () => reply(200, {ok: true, on: f.on, off_here: f.off_here, pictures_on: f.pictures, pictures_off_here: f.pictures_off_here, apply_id: f.next++});
+    if (body.undo !== undefined) { const h = f.hist.pop(); f.on = h.on; f.off_here = h.off_here; f.pictures = h.pictures; f.pictures_off_here = h.pictures_off_here; return out(); }
+    f.hist.push({on: f.on, off_here: f.off_here, pictures: f.pictures, pictures_off_here: f.pictures_off_here});
     if (body.on !== undefined) f.on = body.on;
     if (body.off_here !== undefined) f.off_here = body.off_here;
-    return reply(200, {ok: true, on: f.on, off_here: f.off_here, apply_id: f.next++});
+    if (body.pictures !== undefined) f.pictures = body.pictures;
+    if (body.pictures_off_here !== undefined) f.pictures_off_here = body.pictures_off_here;
+    return out();
   };
   if (f.mode === 'hold') return new Promise((res) => { f.held = () => { f.mode = 'ok'; res(done()); }; });
   return Promise.resolve(done());
@@ -83,7 +86,7 @@ class Words(Base):
         with chrome() as cdp:
             js = self.show(cdp, "all")
             self.assertTrue(wait(lambda: js("!!document.querySelector('[data-files-switch]')"), 10))
-            self.assertEqual(js("document.querySelector('#ask-files-all h2').innerText"), "Files")
+            self.assertEqual(js("document.querySelector('#ask-files-all h2').innerText"), "Files and pictures")
             self.assertEqual(js("document.querySelector('#ask-files-line').innerText"), FILES_LINE)
             self.assertFalse(js("!!document.querySelector('#ask-files-unavailable')"), "no unavailable line while the check works")
 
@@ -104,6 +107,7 @@ class Words(Base):
             self.assertTrue(wait(lambda: js("!!document.querySelector('[data-files-here]')"), 10))
             self.assertEqual(js("document.querySelector('#ask-files-here-line').innerText"), "On for all projects. Turn it off here for ABC only.")
             self.assertEqual(js("document.querySelector('#ask-files-project .folder-now').innerText"), "Files")
+            self.assertEqual(js("document.querySelector('#ask-pictures-here-line').innerText"), "On for all projects.")
             self.assertEqual(js("document.querySelector('[data-files-here]').getAttribute('aria-checked')"), "true")
             for w in WIDTHS:
                 cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": 900, "deviceScaleFactor": 1, "mobile": False}, self.sid)
@@ -197,18 +201,38 @@ class Order(Base):
 
 
 class Pictures(Base):
-    def test_no_pictures_switch_is_drawn_on_either_tab_at_1400_and_900(self):
-        """Row 1294 DoD-4 (AP4), second clause: 0 Pictures switches. Nothing reads a picture yet, so no switch, checkbox or button in the ask clark cards is named for pictures or images, and the Files card has its one switch."""
+    def test_one_pictures_switch_is_drawn_on_each_tab_beside_the_files_switch_at_1400_and_900(self):
+        """Row 1786 (replaces row 1294's 0 Pictures switches): the Pictures switch exists, so each tab has exactly one, named Pictures, and the Files card still has its one Files switch; nothing else in the ask clark cards is named for pictures, images or photos."""
         probe = ("JSON.stringify([...document.querySelectorAll('section.setting button, section.setting input, section.setting [role=switch], section.setting [role=checkbox], #ask-settings button, #ask-settings input')]"
-                 ".filter(e => /picture|image|photo/i.test([e.textContent, e.getAttribute('aria-label'), e.getAttribute('title'), e.getAttribute('id'), e.getAttribute('name'), [...e.attributes].map(a => a.name).join(' ')].join(' '))).map(e => e.outerHTML.slice(0, 80)))")
-        for tab, one in (("all", "[data-files-switch]"), ("project", "[data-files-here]")):
+                 ".filter(e => /picture|image|photo/i.test([e.textContent, e.getAttribute('aria-label'), e.getAttribute('title'), e.getAttribute('id'), e.getAttribute('name'), [...e.attributes].map(a => a.name).join(' ')].join(' '))).map(e => e.getAttribute('aria-label')))")
+        for tab, one, pic, label in (("all", "[data-files-switch]", "[data-pictures-switch]", "Pictures"), ("project", "[data-files-here]", "[data-pictures-here]", "Pictures in ABC")):
             with self.subTest(tab=tab), chrome() as cdp:
                 js = self.show(cdp, tab)
-                self.assertTrue(wait(lambda: js("!!document.querySelector('%s')" % one), 10), "the Files switch is drawn")
+                self.assertTrue(wait(lambda: js("!!document.querySelector('%s')" % pic), 10), "the Pictures switch is drawn")
                 for w in WIDTHS:
                     cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": 900, "deviceScaleFactor": 1, "mobile": False}, self.sid)
                     self.assertEqual(js("document.querySelectorAll('%s').length" % one), 1, f"{tab} at {w}: the one Files switch")
-                    self.assertEqual(js(probe), "[]", f"{tab} at {w}: a Pictures switch is drawn")
+                    self.assertEqual(js("document.querySelectorAll('%s').length" % pic), 1, f"{tab} at {w}: the one Pictures switch")
+                    self.assertEqual(js(probe), '["%s"]' % label, f"{tab} at {w}: only the Pictures switch is named for pictures")
+
+    def test_a_pictures_change_sends_only_the_pictures_field_and_its_undo_takes_it_back(self):
+        with chrome() as cdp:
+            js = self.show(cdp, "all")
+            self.assertTrue(wait(lambda: js("!!document.querySelector('[data-pictures-switch]')"), 10))
+            js("document.querySelector('[data-pictures-switch]').click()")
+            self.assertTrue(wait(lambda: js("document.querySelector('[data-pictures-switch]').getAttribute('aria-checked')") == "false", 10))
+            self.assertEqual(js("document.querySelector('[data-files-switch]').getAttribute('aria-checked')"), "true", "Files are not touched")
+            js("document.querySelector('[data-files-undo]').click()")
+            self.assertTrue(wait(lambda: js("document.querySelector('[data-pictures-switch]').getAttribute('aria-checked')") == "true", 10))
+            self.assertEqual(self.calls(js), '[{"pictures":false},{"undo":7}]')
+
+    def test_a_project_row_says_off_for_all_projects_and_has_no_pictures_switch_when_pictures_are_off(self):
+        with chrome() as cdp:
+            js = self.show(cdp, "project", pre="window.__f.pictures = false")
+            self.assertTrue(wait(lambda: js("!!document.querySelector('#ask-pictures-here-line')"), 10))
+            self.assertEqual(js("document.querySelector('#ask-pictures-here-line').innerText"), "Off for all projects.")
+            self.assertFalse(js("!!document.querySelector('[data-pictures-here]')"))
+            self.assertTrue(js("!!document.querySelector('[data-files-here]')"), "the Files switch is its own")
 
 
 class Cards(Base):
