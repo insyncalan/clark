@@ -121,7 +121,8 @@ class Stored(unittest.TestCase):
         con = sqlite3.connect(str(path))
         try:
             for t, rows in old.items():
-                self.assertEqual(con.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall()[:len(rows)], rows, t)
+                width = len(rows[0]) if rows else 0      # later steps (row 1786's columns) add columns at the end: the old columns are what is compared
+                self.assertEqual([tuple(r)[:width] for r in con.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall()[:len(rows)]], [tuple(r)[:width] for r in rows], t)
             self.assertEqual(con.execute("SELECT v FROM meta WHERE k = 'schema_version'").fetchone()[0], str(store_module.SCHEMA_VERSION))
             self.assertEqual(con.execute("SELECT count(*) FROM added_pages").fetchone()[0], 0)
         finally:
