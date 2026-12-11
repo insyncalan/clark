@@ -85,7 +85,7 @@ class AskHere1628(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.d, True)
 
     def test_the_step_is_39_and_runs_step_33_again(self):
-        self.assertEqual((st.ASK_COLUMNS_AGAIN_STEP, st.SCHEMA_VERSION), (39, 40))      # row 1299 AP22 adds step 40
+        self.assertEqual((st.ASK_COLUMNS_AGAIN_STEP, st.SCHEMA_VERSION), (39, 41))      # row 1786 adds step 40 and row 1299 step 41
         self.assertIn((39, st.migrate_ask_columns_again), st.MIGRATIONS)
 
     def test_a_file_like_the_one_that_failed_turns_asking_on(self):
@@ -101,7 +101,7 @@ class AskHere1628(unittest.TestCase):
         apps, projects, version = columns(db)
         self.assertIn("ask_new_projects", apps)
         self.assertIn("ask_off", projects)
-        self.assertEqual(version, "40")
+        self.assertEqual(version, str(st.SCHEMA_VERSION))      # 39 before row 1786 (step 40)
         store = st.open_store(db, onedrive_roots=[])
         try:
             self.assertTrue(store.settings_ready())
@@ -144,7 +144,7 @@ class AskHere1628(unittest.TestCase):
             self.assertTrue(store.ask_off_here("ABC"), "a value already set stays as it was")
         finally:
             store.close()
-        self.assertEqual(columns(db)[2], "40")
+        self.assertEqual(columns(db)[2], str(st.SCHEMA_VERSION))      # 39 before row 1786 (step 40)
 
     def test_turn_on_asking_in_a_project_answers_200_and_says_on(self):
         """The real server on a file like the one that failed: the POST answers 200, ok, off_here false and never the not_ready words."""

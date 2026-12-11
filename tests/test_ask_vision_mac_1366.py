@@ -2,6 +2,7 @@
 place of the system's script runner and answers like osascript would; what it proves is the plumbing (argument list, temporary file,
 limits, failures, the index), not that the Mac recognises text. dev/tools/check_picture_reader_mac.py is the check for a Mac.
 Run: python3 dev/run_tests.py test_ask_vision_mac_1366"""
+import base64
 import os
 import subprocess
 import unittest
@@ -10,7 +11,7 @@ from unittest import mock
 from _paths import SRC  # noqa: F401
 
 from test_ask_index_1366 import Base, ix
-from clark import ask_index, ask_picture, ask_vision_mac as vm, platform as pl
+from clark import ask, ask_index, ask_picture, ask_vision_mac as vm, platform as pl
 
 
 class Stub:
@@ -306,6 +307,27 @@ class InTheIndex(Base):
             self.build()
             c = self.counts()
             self.assertEqual((c["indexed"], c["type"], c["pictures_read"]), (0, 1, 0))
+
+    def test_a_picture_file_never_reaches_the_provider_request_only_its_text(self):
+        pic = b"\x89PNG\r\n\x1a\n" + b"zqpixelbytes\x00\xff\xfe" * 8
+        self.reader(Stub(out="zqvisionword on the whiteboard\n"))
+        self.put("board.png", pic, binary=True)
+        self.build()
+        found = ask_index.folder_data(self.data, "P1", "zqvisionword")
+        provider = ask.StubProvider(reply="It says zqvisionword.")
+        request = ask.build_request("What is on the whiteboard, zqvisionword?", found.passages)
+        self.assertNotIsInstance(ask.ask_provider(provider, request), ask.Failure)
+        self.assertEqual(len(provider.sent), 1)
+        wire = provider.sent[0]
+        self.assertIn("zqvisionword on the whiteboard", wire)       # the recognised text is what goes
+        for banned in (b"\x89PNG", b"zqpixelbytes", b"\xff\xfe"):
+            self.assertNotIn(banned.decode("latin-1"), wire)
+            self.assertNotIn(banned.decode("latin-1"), repr(request))
+        for b64 in (base64.b64encode(pic).decode(), base64.b64encode(pic)[:40].decode(), base64.b64encode(b"zqpixelbytes").decode()[:12]):
+            self.assertNotIn(b64, wire)
+        for block in ('"type": "image"', "'type': 'image'", "image/png", "data:image", "base64"):
+            self.assertNotIn(block, wire)
+        self.assertNotIn("board.png", " ".join(p.text for p in found.passages))
 
 
 if __name__ == "__main__":

@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS projects (
   ask_files_off INTEGER NOT NULL DEFAULT 0 CHECK (ask_files_off IN (0,1)),   -- clark: row 1294: 1 when this project keeps files off for asking; as the migration's ADD COLUMN puts it
   ask_off INTEGER NOT NULL DEFAULT 0 CHECK (ask_off IN (0,1)),   -- clark: row 1294: 1 when asking is off for this project (0 on; a new project gets the opposite of app_settings.ask_new_projects); as the migration's ADD COLUMN puts it,
   column_orders TEXT NOT NULL DEFAULT '{}' CHECK (typeof(column_orders) = 'text' AND length(column_orders) <= 1000),   -- clark: row 1534, step 35: the saved column order of the work item tables, JSON {table: [column ids]}; last, as the migration's ADD COLUMN puts it
-  show_board_client INTEGER NOT NULL DEFAULT 0 CHECK (show_board_client IN (0,1))   -- clark: row 1533: 1 when a published report offers the client the Work items board (read only); 0 is the list only; last, as the migration's ADD COLUMN puts it
+  show_board_client INTEGER NOT NULL DEFAULT 0 CHECK (show_board_client IN (0,1)),   -- clark: row 1533: 1 when a published report offers the client the Work items board (read only); 0 is the list only; last, as the migration's ADD COLUMN puts it
+  ask_pictures_off INTEGER NOT NULL DEFAULT 0 CHECK (ask_pictures_off IN (0,1))   -- clark: row 1786: 1 when this project keeps pictures off for asking; as the migration's ADD COLUMN puts it
 );
 -- Not copied: next_milestone and milestone_date. clark works the next milestone out from `milestones` (the Next milestone tile).
 
@@ -445,7 +446,8 @@ CREATE TABLE IF NOT EXISTS app_settings (
   theme       TEXT NOT NULL DEFAULT 'classic' CHECK (theme IN ('classic','cards')),   -- row 1269: the install's Theme; a new file is Clark Classic, migrate_theme gives a file that already exists 'cards'
   ask_instructions TEXT NOT NULL DEFAULT '' CHECK (typeof(ask_instructions) = 'text' AND length(ask_instructions) <= 4000),   -- clark: row 1294: the standing instructions for all projects, as the migration's ADD COLUMN puts it
   ask_files INTEGER NOT NULL DEFAULT 1 CHECK (ask_files IN (0,1)),   -- clark: row 1294: files may be added to a question (1 on, the starting value); as the migration's ADD COLUMN puts it
-  ask_new_projects INTEGER NOT NULL DEFAULT 1 CHECK (ask_new_projects IN (0,1))   -- clark: row 1294: a project made now starts with asking on (1) or off (0); last, as the migration's ADD COLUMN puts it
+  ask_new_projects INTEGER NOT NULL DEFAULT 1 CHECK (ask_new_projects IN (0,1)),   -- clark: row 1294: a project made now starts with asking on (1) or off (0); last, as the migration's ADD COLUMN puts it
+  ask_pictures INTEGER NOT NULL DEFAULT 1 CHECK (ask_pictures IN (0,1))   -- clark: row 1786: pictures may be added to a question (1 on, the starting value); as the migration's ADD COLUMN puts it
 );
 
 INSERT OR IGNORE INTO app_settings (id) VALUES (1);

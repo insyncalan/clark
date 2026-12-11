@@ -1,5 +1,5 @@
 """Row 1299 AP22: the Brand default is stored as a brand id in install_defaults (ruling 21-11 H4, note 21-11 04:27): 1 new column, 1 schema version
-bump (39 to 40), 2 named reads, a new project starts with it, and the frozen DDL still matches schema.sql.
+bump (40 to 41), 2 named reads, a new project starts with it, and the frozen DDL still matches schema.sql.
 Run: python3 dev/run_tests.py test_defaults_brand_store_1299
 Fictional data only."""
 import re
@@ -22,7 +22,7 @@ class BrandDefault(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.dir, True)
 
     def test_brand_default_column_and_new_project_start(self):
-        self.assertEqual(store_module.SCHEMA_VERSION, 40, "one schema version bump, 39 to 40")
+        self.assertEqual(store_module.SCHEMA_VERSION, 41, "one schema version bump, 40 to 41")
         s = open_store(self.dir / "clark.db", onedrive_roots=[])
         try:
             cols = [r[1] for r in s.con.execute("PRAGMA table_info(install_defaults)")]
@@ -54,7 +54,7 @@ class BrandDefault(unittest.TestCase):
 
 
 class Migrating(unittest.TestCase):
-    """The step 40 itself: a file one step back (version 39, install_defaults without the brand column) is brought up, once."""
+    """The step 41 itself: a file one step back (version 40, install_defaults without the brand column) is brought up, once."""
     STEP = store_module.BRAND_DEFAULT_STEP
 
     def setUp(self):
@@ -62,7 +62,7 @@ class Migrating(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.dir, True)
 
     def back_one_step(self):
-        """make_at builds from today's schema.sql with the version set back: take the brand column off to be a real version 39 file."""
+        """make_at builds from today's schema.sql with the version set back: take the brand column off to be a real version 40 file."""
         path = make_at(self.dir, self.STEP - 1)
         con = sqlite3.connect(str(path), isolation_level=None)
         try:
@@ -78,8 +78,8 @@ class Migrating(unittest.TestCase):
         finally:
             con.close()
 
-    def test_the_step_is_number_40_with_no_gap_and_is_the_last(self):
-        self.assertEqual(self.STEP, 40)
+    def test_the_step_is_number_41_with_no_gap_and_is_the_last(self):
+        self.assertEqual(self.STEP, 41)
         self.assertEqual([n for n, _ in store_module.MIGRATIONS], list(range(2, store_module.SCHEMA_VERSION + 1)))
         self.assertIn((self.STEP, store_module.migrate_brand_default), store_module.MIGRATIONS)
         self.assertEqual(store_module.SCHEMA_VERSION, self.STEP)
@@ -88,7 +88,7 @@ class Migrating(unittest.TestCase):
         src = (SRC / "clark" / "store.py").read_text(encoding="utf-8")
         self.assertIn("ALTER TABLE install_defaults ADD COLUMN " + store_module.BRAND_DEFAULT_COLUMN + '"', src)
 
-    def test_a_version_39_file_gets_the_brand_column_generic_and_the_new_version(self):
+    def test_a_version_40_file_gets_the_brand_column_generic_and_the_new_version(self):
         path = self.back_one_step()
         self.assertNotIn("brand", self.brand_cols(path))
         open_store(path, onedrive_roots=[]).close()
