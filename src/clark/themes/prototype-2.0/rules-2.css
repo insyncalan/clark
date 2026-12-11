@@ -669,6 +669,11 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 #usecases #ucl-group, #usecases #ucl-sort { width: 2.125rem; height: 2rem; min-width: 0; padding: 2px var(--space-2); gap: 0; }
 #usecases .head { align-items: center; }
 #usecases .head .ucl-tools { margin-bottom: 0; }
+/* Row 1299 AP24 (Classic only): the Data card's "Projects included" list, in rem and tokens. */
+#data-projects-included { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line-soft); }
+#data-projects-included h3 { margin: 0 0 0.25rem; font-size: var(--size-small); font-weight: var(--weight-medium); }
+#data-projects-included .di-list { list-style: none; margin: 0.25rem 0; padding: 0; }
+#data-projects-included .di-list li { min-height: 2rem; display: flex; align-items: center; gap: 0.5rem; }
 /* Row 1630 (Classic only; Cards keeps the ordinary row): the ask clark row in the quick bar is highlighted, as the approved mock-up (row 1630, option A) draws it: a brand-blue-tint wash, a 3px left edge in brand-blue-strong, an AI badge (an outlined pill with the spark, in status-blue-text) in place of the kind word, the label at weight 500, the send key in status-blue-text. The same first or last. Selected, it keeps the wash and its outline is brand-blue-strong (brand-blue on the dark wash is only 2.83:1). Tokens only; 12px, 7px, 14px and 3px are the mock-up's own lengths, with no token. */
 .pal-row[data-kind="ask clark"] { background: var(--brand-blue-tint); box-shadow: inset 3px 0 0 var(--brand-blue-strong); }
 .pal-row[data-kind="ask clark"] .ai-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 7px; border: 1px solid var(--status-blue-text); border-radius: 999px; color: var(--status-blue-text); font-size: 12px; font-weight: 600; letter-spacing: .04em; line-height: 1.3; }

@@ -12,9 +12,15 @@ export const DATA = {
   wordExport: "Export to Word…",         // row 831: the prototype's own words for its Data card (views.js, Settings)
   wordImport: "Import from Word…",
   note: "The workbook has a sheet each for actions, risks and issues, decisions, milestones and use cases.",
+  included: "Projects included",              // row 1299 AP24 (ruling 19-11 23:2x answer 6, 20-11 05:2x Q15)
+  tabProject: "The project in the tab. Always included.",
   layout: "Excel file layout",
   template: "Download the empty template",   // NEEDS APPROVAL (row 1299 line 9: the ticket's own words)
 };
+
+export const exportCount = (n) => `Export workbook (${n})`;
+export const savedOf = (n, m) => `Saved ${n} of ${m}`;       // row 1299 AP24: the one line after a run of exports where some failed
+export const dataFor = (codes) => (codes.length === 1 ? `Data for ${codes[0]}` : `Data for ${codes.length} projects`);
 
 // Excel file layout (row 951): a read-only box that says what the exported file holds. It reads nothing and sends nothing.
 export const LAYOUT = {
