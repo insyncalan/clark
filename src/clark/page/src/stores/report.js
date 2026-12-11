@@ -540,8 +540,11 @@ function plainList(code, body) {
 
 // The projects to choose from (GET /api/projects) when the address names none. "There are no projects yet" is said only when the
 // list was read and is empty: a list that could not be read says so, with Try again.
+let listing = 0;                                      // reads of the list in flight (the state starts as "loading" before any read, so the state alone cannot say)
+export const projectsInFlight = () => listing > 0;
 export async function loadProjects() {
   projectsState.value = "loading";
+  listing++;
   try {
     const r = await fetch("/api/projects", { headers: { "X-Clark-Token": token() }, cache: "no-store" });
     const body = await r.json().catch(() => ({}));
@@ -553,7 +556,7 @@ export async function loadProjects() {
     projectsState.value = "ready";
   } catch (e) {
     projects.value = []; projectsState.value = "failed"; message.value = plain(0);
-  }
+  } finally { listing--; }
 }
 
 // The address of a Generic project's page, as the reload would have left it (/?project=<code> and the same hash), set in place: no navigation.
