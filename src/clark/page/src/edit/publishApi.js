@@ -52,14 +52,17 @@ export function givenName(head) {
 
 // The workbook (#147): {status, body, blob, name}. A download is a file, so the answer is read as a file when it is one and as
 // words when it is not. Never a throw. `name` is the one the server gave; the page does not make up its own.
-export async function exportRequest(project) {
+// Row 1737: `also` (codes of other projects) goes in the same workbook; `skipped` is the codes the server left out (header X-Export-Skipped).
+export async function exportRequest(project, also) {
   try {
-    const r = await zoneFetch(`/api/export?project=${encodeURIComponent(project)}`, { headers: { "X-Clark-Token": token() }, cache: "no-store" });
+    const more = also && also.length ? `&also=${also.map(encodeURIComponent).join(",")}` : "";
+    const r = await zoneFetch(`/api/export?project=${encodeURIComponent(project)}${more}`, { headers: { "X-Clark-Token": token() }, cache: "no-store" });
     if (r.status === 200) {
       const given = givenName(r.headers.get("Content-Disposition"));
       let warning = "";
       try { warning = decodeURIComponent(r.headers.get("X-Export-Warning") || ""); } catch (e) { warning = ""; }
-      return { status: 200, body: null, blob: await r.blob(), name: given, warning };
+      const skipped = (r.headers.get("X-Export-Skipped") || "").split(",").filter(Boolean);
+      return { status: 200, body: null, blob: await r.blob(), name: given, warning, skipped };
     }
     return { status: r.status, body: await r.json().catch(() => null), blob: null, name: "" };
   } catch (e) {

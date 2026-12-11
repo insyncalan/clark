@@ -1152,7 +1152,7 @@ def export_route(handler):
     if query.get("template") == ["1"]:
         status, body = publisher.template()
     else:
-        status, body = publisher.export((query.get("project") or [""])[0])
+        status, body = publisher.export((query.get("project") or [""])[0], [c for c in (query.get("also") or [""])[0].split(",") if c])      # row 1737: &also=A,B puts those projects in the same workbook
     if status != 200:
         return handler.send(status, body)
     data = body["data"]
@@ -1162,6 +1162,8 @@ def export_route(handler):
     handler.send_header("Content-Disposition", content_disposition(body["name"]))
     if body.get("warnings"):
         handler.send_header("X-Export-Warning", quote(" ".join(body["warnings"]), safe=" "))        # plain words, any logo warning
+    if body.get("skipped"):
+        handler.send_header("X-Export-Skipped", ",".join(body["skipped"]))        # row 1737: the codes left out (the page counts them)
     handler.end_headers()
     for i in range(0, len(data), DOWNLOAD_CHUNK):
         handler.wfile.write(data[i:i + DOWNLOAD_CHUNK])
