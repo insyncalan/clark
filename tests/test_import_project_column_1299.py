@@ -72,6 +72,26 @@ class Routing(unittest.TestCase):
         self.assertTrue(xi.apply_import(self.s, plan, USER, state_path=self.state).applied)
         self.assertIn("Plain new row", self.titles("ABC"))
 
+    def test_export_style_project_header_round_trips_and_project_code_header_routes_the_same(self):
+        """Row 1737: the shipped export (#2877) writes the project CODE under 'Project'. No true export call with several
+        projects exists on this branch, so the workbook is the exported file plus a hand-built 'Project' column of codes."""
+        for header in ("Project", "Project code"):
+            with self.subTest(header=header):
+                excel.export_project(self.s, "ABC", self.path, self.state, on=ON)      # a fresh export for each heading
+                self.add_actions((f"{header} for XYZ", "XYZ"), (f"{header} for ABC", "ABC"), (f"{header} empty", None), header=header)
+                plan = xi.read_workbook(self.s, self.path, "ABC", state_path=self.state, ticked=("ABC", "XYZ"))
+                self.assertFalse([n for n in plan.notes if "Project" in n and "ignored" in n], "the column is not an ignored one")
+                plan.accept_all()
+                before = self.demo.last_step()
+                res = xi.apply_import(self.s, plan, USER, state_path=self.state)
+                self.assertTrue(res.applied, res.message)
+                self.assertEqual(self.titles("XYZ"), {f"{header} for XYZ"}, "each row lands in its own project")
+                self.assertTrue({f"{header} for ABC", f"{header} empty"} <= self.titles("ABC"), "own code and empty cell land in the tab project")
+                self.assertEqual(self.demo.last_step(), before + 1, "1 step")
+                self.s.undo(res.step_id, USER)
+                self.assertEqual(self.titles("XYZ"), set(), "1 Undo takes it all back")
+                self.assertFalse({f"{header} for ABC", f"{header} empty"} & self.titles("ABC"))
+
 
 if __name__ == "__main__":
     unittest.main()

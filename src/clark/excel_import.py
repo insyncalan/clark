@@ -1186,7 +1186,8 @@ class _Reader:
                 bad = True
             elif v is not None:
                 values[f] = v
-        if cell.get("project") not in (None, "", _FORMULA) and str(cell["project"]).strip() != self.project:
+        if (cell.get("project") not in (None, "", _FORMULA) and str(cell["project"]).strip() != self.project
+                and str(cell["project"]).strip() != getattr(self, "row_project", "")):      # row 1737: 'Project' holding the routing code is the routing
             self.problem(f"{sheet}, row {rn} (new): project is {cell['project']}, but this import is for {self.project}; "
                          "the row was left out", sheet, rn, "", "project")
             bad = True
@@ -1320,14 +1321,18 @@ OLD_STATE_COLUMNS = {"state_set", "state_set_by_you", "state_chosen", "chosen_by
 
 
 PROJECT_CODE = "Project code"        # row 1299 AP25: the locked column that says which project a new row belongs to
+PROJECT_CODE_HEADINGS = ("project code", "project")     # row 1299/1737: the export writes the code under "Project"; both mean a project code
 
 
 def project_code_column(first_row):
     """The position of the Project code column in a sheet's heading row, or None."""
+    found = None
     for i, h in enumerate(first_row):
-        if isinstance(h, str) and h.strip().lower() == PROJECT_CODE.lower():
-            return i
-    return None
+        if isinstance(h, str) and h.strip().lower() in PROJECT_CODE_HEADINGS:
+            if h.strip().lower() == PROJECT_CODE.lower():
+                return i                      # the locked 'Project code' column wins when a sheet has both headings
+            found = i if found is None else found
+    return found
 
 
 def _code_of(value):
@@ -1342,10 +1347,16 @@ def check_project_codes(store, wb, to_read, project, ticked):
     Raises Invalid with the lines joined by a newline; nothing is written."""
     names, formulas = [], []
     for ws, _ in to_read:
-        col = project_code_column(next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ()))
+        first = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
+        col = project_code_column(first)
         if col is None:
             continue
+        # row 1737: under the plain heading 'Project' only a new row (empty ID) is routed; a row with an ID keeps the "does not move items" report
+        id_col = next((i for i, h in enumerate(first) if isinstance(h, str) and h.strip().lower() == "id"), None) \
+            if str(first[col]).strip().lower() != PROJECT_CODE.lower() else None
         for rn, row in enumerate(ws.iter_rows(min_row=2), start=2):
+            if id_col is not None and id_col < len(row) and row[id_col].value not in (None, ""):
+                continue
             cell = row[col] if col < len(row) else None
             if cell is not None and cell.data_type == "f":        # a formula is never read (see the top of this file): say so, do not take it as an empty cell
                 formulas.append(f"Nothing was imported. {ws.title}, row {rn}: the Project code is a formula, which is not read. Type the code as text.")
@@ -1380,7 +1391,7 @@ def header_map(first_row, table, cols, sheet):
                           "them and import again. Nothing was changed.")
         if k in cols:
             header[k], named[k] = i, str(h).strip()
-        elif str(h).strip().lower() == PROJECT_CODE.lower():
+        elif str(h).strip().lower() in PROJECT_CODE_HEADINGS:
             continue                                  # row 1299 AP25: read by the sheet reader as the project of a new row, not an unknown column
         else:
             ignored.append(str(h).strip())
