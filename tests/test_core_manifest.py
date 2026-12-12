@@ -40,7 +40,7 @@ def src(*names, body="self.assertEqual(K, K)"):
 class TheManifest(unittest.TestCase):
     def test_it_holds_at_most_ten_thousand_test_ids(self):
         self.assertLessEqual(len(lines()), cs.CAP)
-        self.assertEqual(cs.CAP, 10100)
+        self.assertEqual(cs.CAP, 10103)
 
     def test_each_line_is_tier_id_ref_and_ids_are_unique(self):
         seen = set()

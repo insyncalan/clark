@@ -22,9 +22,9 @@ class DoubleClick(ui.Overview):
                 p.js("window.__asked = []; window.__done = 0; const f = window.fetch; window.fetch = function (u, o) { if (String(u).indexOf('/api/export') === 0) { window.__asked.push(String(u)); const a = arguments; return new Promise((r) => setTimeout(r, 600)).then(() => f.apply(window, a)).finally(() => { window.__done++; }); } return f.apply(this, arguments); }")
                 p.js("document.querySelector('li[data-di-project=ABC] input').click()")
                 p.js("document.querySelector('#export-workbook').click(); document.querySelector('#export-workbook').click()")
-                p.until("window.__done >= 2", "both projects were asked")
+                p.until("window.__done >= 1", "the one request was answered")
                 p.until("new Promise((r) => setTimeout(() => r(true), 800))", "the run settled")
-                self.assertEqual(sorted(p.js("window.__asked")), ["/api/export?project=ABC", "/api/export?project=PUB"], "each project asked once")
+                self.assertEqual(p.js("window.__asked"), ["/api/export?project=PUB&also=ABC"], "one request for both projects, asked once")
                 self.assertEqual(p.js("[...document.querySelectorAll('.toast')].map(t => t.textContent).filter(t => t.includes('Saved '))"), ["Saved 1 of 2Close"], "one summary line, ABC is no project of the rig so it is the only real failure; a busy project is not counted")
 
 
