@@ -46,8 +46,9 @@ ROUTE = "excel"                      # the step's route (store.ROUTES); excel_im
 MAX_PLANS = 4                        # checks waiting for a decision, at once
 PLAN_MINUTES = 30                    # how long one waits
 MAX_NAME = 255
+MAX_TICKED = 1000                    # row 2307: project codes in one tick list
 OPS = ("sheets", "check", "apply", "undo")
-ALLOWED = {"sheets": ("op", "project", "name", "data"), "check": ("op", "project", "name", "data", "file", "sheets"), "apply": ("op", "project", "plan", "accept", "confirm", "answers"),
+ALLOWED = {"sheets": ("op", "project", "name", "data"), "check": ("op", "project", "name", "data", "file", "sheets", "ticked"), "apply": ("op", "project", "plan", "accept", "confirm", "answers"),
            "undo": ("op", "project", "apply_id")}
 MAX_FILE_BYTES = 25 * 1024 * 1024     # excel.MAX_FILE_BYTES; a test says they agree
 
@@ -220,8 +221,18 @@ def _wanted_sheets(value):
     return value
 
 
+def _wanted_ticked(value):
+    """Row 2307: the codes of the projects ticked on the Data page: a list of strings, or None when `ticked` was not sent (no tick list, so nothing is unticked)."""
+    if value is None:
+        return None
+    if not isinstance(value, list) or len(value) > MAX_TICKED or any(not isinstance(c, str) or not c or len(c) > MAX_NAME for c in value):
+        raise Refused(BAD_SHEETS)
+    return value
+
+
 def _check(store, req, project, clock):
     wanted = _wanted_sheets(req.get("sheets"))
+    ticked = _wanted_ticked(req.get("ticked"))
     key = req.get("file")
     if key is not None:                                    # the workbook kept by "sheets": it is read now, for the ticked sheets only
         if wanted is None or "data" in req or "name" in req:
@@ -231,7 +242,7 @@ def _check(store, req, project, clock):
         held = PLANS.get(key) if isinstance(key, str) else None
         if held is None or held["project"] != project:
             raise Refused(EXPIRED, 410, "expired")
-        plan = word_route._excel_import().read_workbook(store, held["file"], project, sheets=wanted)
+        plan = word_route._excel_import().read_workbook(store, held["file"], project, sheets=wanted, ticked=ticked)
         if plan.already_imported or any(c.problem for c in plan.changes):
             PLANS.pop(key, None)
             _drop(held)
@@ -242,7 +253,7 @@ def _check(store, req, project, clock):
         return 200, described
     now, folder, file = _staged_file(req, clock)
     try:
-        plan = word_route._excel_import().read_workbook(store, file, project, sheets=wanted)
+        plan = word_route._excel_import().read_workbook(store, file, project, sheets=wanted, ticked=ticked)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise

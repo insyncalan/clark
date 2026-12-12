@@ -42,6 +42,7 @@ export function Data() {
   const showList = all.length > 1 && !!data.value;
   const codes = all.map((p) => p.code).filter((c) => c === tab || ticked[c]);
   const n = codes.length;
+  const sent = tab && !codes.includes(tab) ? [tab, ...codes] : codes;   // row 2307: the import check is sent these; the tab project is always among them
   if (projectsState.value === "loading") return null;     // the card draws once the project list is read, so the list never pops in after it
   const imported = () => reread(project.value);                         // the project's own page reads what the step changed
 
@@ -55,7 +56,7 @@ export function Data() {
         </div>
         <div>
           <button type="button" class="btn gb" id="import-workbook" data-import-workbook disabled={!data.value} aria-describedby={data.value ? undefined : "import-why"}
-            onClick={(e) => openBox("import", { opener: e.currentTarget, project: project.value, projectName: data.value.project.name, onDone: imported })}><Icon name="ul" />{L.DATA.import}</button>
+            onClick={(e) => openBox("import", { opener: e.currentTarget, project: project.value, projectName: data.value.project.name, ticked: sent, onDone: imported })}><Icon name="ul" />{L.DATA.import}</button>
           {data.value ? null : <p class="muted dc-note" id="import-why">{L.IMPORT_NEEDS_PROJECT}</p>}
         </div>
         <div>
