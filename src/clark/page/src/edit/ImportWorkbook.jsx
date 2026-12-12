@@ -20,7 +20,7 @@ const readBytes = async (file) => new Uint8Array(await file.arrayBuffer());
 
 // The sheets ticked last time are kept in this browser only (#1106): a convenience, so a private window just starts with all ticked.
 
-export function ImportWorkbook({ project, projectName, onClose, onDone, opener, api = REAL, read = readBytes, tpl = templateRequest }) {
+export function ImportWorkbook({ project, projectName, onClose, onDone, opener, ticked: projectsTicked, api = REAL, read = readBytes, tpl = templateRequest }) {
   const [step, setStep] = useState({ at: "pick" });           // pick | checking | sheets | plan | applying | done
   const [problem, setProblem] = useState("");
   const [saved, setSaved] = useState("");                    // the template, once the browser has been asked to save it
@@ -57,7 +57,7 @@ export function ImportWorkbook({ project, projectName, onClose, onDone, opener, 
   async function read_(key, tables, keep = true) {
     setProblem("");
     setStep({ at: "checking", file: key });
-    const r = await api.check(project, key, tables);
+    const r = await api.check(project, key, tables, projectsTicked);
     if (!r.ok) { setStep({ at: "pick" }); setProblem(r.words); return; }
     if (keep) L.rememberSheets(tables);                  // only a check that went through keeps the choice
     setTicks(L.startTicks(r.body.items));
