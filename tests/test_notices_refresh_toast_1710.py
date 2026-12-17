@@ -3,7 +3,7 @@ gets a good answer whose notice ids differ from the ids the page holds, and at n
 A fake fetch gives the answers; the page's own interval is caught and fired by hand, so one fire is one reread.
 
 Run: python3 dev/run_tests.py test_notices_refresh_toast_1710
-Quick tier: no browser. Bundled by the pinned esbuild and run in node (skipped when node is not on the machine). Fixture data is made up.
+Quick tier: no browser. Bundled by the pinned esbuild and run in node (fails when node is not on the machine). Fixture data is made up.
 """
 import json
 import shutil
@@ -67,8 +67,7 @@ def bundle():
 
 def run(answers):
     node = shutil.which("node")
-    if not node:
-        raise unittest.SkipTest("no node")
+    assert node, "node is needed to run the page's own file"
     with tempfile.TemporaryDirectory() as tmp:
         script = Path(tmp) / "probe.js"
         script.write_text(SHIM + bundle() + ";\n" + PROBE % json.dumps(answers), encoding="utf-8")
