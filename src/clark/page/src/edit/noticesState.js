@@ -5,6 +5,7 @@ import { noticesRead } from "./publishApi.js";
 import { readHealth } from "../stores/version.js";
 import { todayIso } from "../workItems.js";
 import { visible, unreadIds, markRead, markAllRead, pruneRead, arrivals } from "../logic/notices.js";
+import { announceRefreshed } from "./RefreshToast.jsx";
 
 const KEY = "clark.notices-read";
 const saved = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch (e) { return []; } };
@@ -38,10 +39,17 @@ export function readAll() { readIds.value = markAllRead(readIds.value, shown.val
 // starts, then every few minutes. An answer that is not a good one (offline, no such route, a bad body) changes nothing, so a share that
 // is away never empties the bell or shows an error; a good empty answer does (the file was cleared).
 export const REFRESH_MS = 5 * 60 * 1000;
-export async function loadNotices() {
+// Row 2383: the timer's reread (`again`) that gets a good answer whose notice ids differ from the ids held says so with the Informed "Database refreshed" toast, once;
+// the first read at start, a bad answer and an answer with the same ids never do.
+const idsOf = (list) => list.map((n) => n && n.id).join("\n");
+export async function loadNotices(again = false) {
   const r = await noticesRead();
   const b = r && r.body;
-  if (r && r.status === 200 && b && b.ok === true && Array.isArray(b.notices) && b.why !== "away") pushNotices(b.notices);
+  if (r && r.status === 200 && b && b.ok === true && Array.isArray(b.notices) && b.why !== "away") {
+    const held = idsOf(pushed.value);
+    pushNotices(b.notices);
+    if (again === true && idsOf(b.notices) !== held) announceRefreshed();
+  }
   return r && r.status;
 }
 // The installed version, for a notice's version test (installedBelow): read from this server's own /health answer, the one read the page shares (server.health_answer; no outbound call).
@@ -56,6 +64,6 @@ let timer = null;
 export function startNotices() {
   if (timer) return;
   loadNotices();
-  timer = setInterval(loadNotices, REFRESH_MS);
+  timer = setInterval(() => loadNotices(true), REFRESH_MS);
 }
 export function stopNotices() { if (timer) { clearInterval(timer); timer = null; } }
