@@ -106,7 +106,8 @@ MAX_NAME_BYTES = 255
 SF_DATALESS = 0x40000000
 
 
-Listing = namedtuple("Listing", "files skipped stopped")     # what readable_files answers
+class Listing(namedtuple("Listing", "files skipped stopped")):     # what readable_files answers
+    not_listed = 0       # Row 1366 AP25: how many cuts the walk made (a folder too deep counts 1, a stop at a cap counts 1); an attribute, so a Listing still equals its three values
 
 
 class BadPath(ValueError):
@@ -463,7 +464,7 @@ def is_noise(name):
     return any(fnmatch.fnmatchcase(low, pat.lower()) for pat in NOISE)
 
 
-def readable_files(folders, data, reasons=None, home_dir=None, leave_out=None):
+def readable_files(folders, data, reasons=None, home_dir=None, leave_out=None, lift_caps=False):
     """(files, skipped, stopped): the real paths of every file ask clark may read in the saved folders, sorted, each once; and how
     many things were skipped for safety (a file or folder that holds secrets, is part of clark's data, is a link, is not
     an ordinary file, has more than one name, is online only, is on another disk, or can't be opened). A skipped folder
@@ -477,15 +478,17 @@ def readable_files(folders, data, reasons=None, home_dir=None, leave_out=None):
     out by the person}: what it names (and what is below it) is never entered, listed or counted, and takes nothing from the caps. The function is
     given by the caller (ask_passages, from ask_exclude) so this module stays standard library and clark.platform only. A folder that is not
     among the saved ones is ignored.
+    `lift_caps` (Row 1366 AP25, the index only) lifts MAX_FILES and MAX_TOTAL_BYTES; depth, entries and time still cut, and the cuts are counted in `Listing.not_listed`.
     The UI shows the count so a file that never appears is explained."""
-    return _Lister(folders, data, reasons, home_dir, leave_out).run()
+    return _Lister(folders, data, reasons, home_dir, leave_out, lift_caps).run()
 
 
 class _Lister:
     """The state and steps of one readable_files listing (TD 1389: one function held all of it). `run` is the whole walk."""
 
-    def __init__(self, folders, data, reasons, home_dir, leave_out):
+    def __init__(self, folders, data, reasons, home_dir, leave_out, lift_caps=False):
         self.folders, self.data, self.reasons, self.home_dir = folders, data, reasons, home_dir
+        self.lift, self.not_listed = lift_caps, 0
         self.files, self.seen, self.skipped, self.total = [], set(), 0, 0
         self.cut = False                                     # a cap was reached: the list is not everything
         self.stopped = False                                 # the walk ends now (a cap was reached)
@@ -523,6 +526,7 @@ class _Lister:
 
     def stop_at(self, why):
         self.skip(why)
+        self.not_listed += 1
         self.stopped = self.cut = True
 
     def judge(self, path, what):
@@ -537,7 +541,9 @@ class _Lister:
             self.walk(root)
             if self.stopped:
                 break
-        return Listing(sorted(self.files), self.skipped, self.cut)
+        out = Listing(sorted(self.files), self.skipped, self.cut)
+        out.not_listed = self.not_listed
+        return out
 
     def walk(self, root):
         for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=lambda e: self.skip("a folder couldn't be opened")):
@@ -572,6 +578,7 @@ class _Lister:
                 self.skip(why)
             elif depth + 1 > MAX_DEPTH:
                 self.skip(TOO_DEEP)
+                self.not_listed += 1
                 self.cut = True
             else:
                 keep.append(name)
@@ -600,9 +607,9 @@ class _Lister:
         except OSError:
             self.skip(NOT_THERE)
             return
-        if len(self.files) >= MAX_FILES:
+        if len(self.files) >= MAX_FILES and not self.lift:
             self.stop_at(TOO_MANY)
-        elif self.total + size > MAX_TOTAL_BYTES:
+        elif self.total + size > MAX_TOTAL_BYTES and not self.lift:
             self.stop_at(TOO_BIG)
         else:
             self.total += size
