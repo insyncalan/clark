@@ -640,6 +640,8 @@ th.col-drop-after { box-shadow: inset -3px 0 0 var(--brand-blue); }
 .ask-steps li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-steps li[data-state="done"] { color: var(--text); }
 .ask-streamnote { flex: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 20px 8px; font-size: var(--size-caption); color: var(--text-muted); overflow-wrap: break-word; }
+/* Row 2380 (Classic): the streamed partial answer is indented 20px like the ticked list above it (it sat 1px in); the final answer turn is not touched. */
+.ask-turn.ask-partial { padding-left: 20px; padding-right: 20px; }
 .ask-stage-mark { display: inline-block; min-width: 1em; }
 .ask-stage-state { font-style: italic; margin-inline-start: var(--space-2); }
 .ask-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
