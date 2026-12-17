@@ -89,3 +89,30 @@ class AnswerNote(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NotListed(Base):
+    """AP25 (ruling 00:44): "N not listed" is a line inside the (why) list, N = the cuts the walk made, shown only above 0."""
+
+    def lines(self):
+        got = ix.mod().folder_status(self.data, "P1", [str(self.box)])[str(self.box)]
+        return [name for name, _why in (got.get("left") or {}).get("files", [])]
+
+    def test_the_why_list_says_n_not_listed_only_above_0_and_counts_the_cut_entries(self):
+        self.put("top.txt", "zqtop")
+        self.put("a/b1/deep.txt", "zqdeep1")
+        self.put("a/b2/deep.txt", "zqdeep2")
+        self.build()
+        self.assertEqual([n for n in self.lines() if "not listed" in n], [], "nothing cut: no such line")
+        with mock.patch.object(ix.mod().reach, "MAX_DEPTH", 1):
+            ix.refresh(self.data, "P1", [self.box])
+        self.assertEqual([n for n in self.lines() if "not listed" in n], ["2 not listed"])
+        self.assertEqual(ix.status(self.data, "P1", [self.box])["not_listed"], 2)
+        with mock.patch.object(ix.mod().reach, "MAX_DEPTH", 1):
+            one = self.d / "one"
+            self.put("a/b1/deep.txt", "zqdeep1", folder=one)
+            ix.build(self.data, "P2", [one])
+        got = ix.mod().folder_status(self.data, "P2", [str(one)])[str(one)]
+        self.assertEqual([n for n, _w in got["left"]["files"]], ["1 not listed"], "one cut reads 1 not listed")
+        ix.refresh(self.data, "P1", [self.box])
+        self.assertEqual([n for n in self.lines() if "not listed" in n], [], "gone again once the walk cuts nothing")
