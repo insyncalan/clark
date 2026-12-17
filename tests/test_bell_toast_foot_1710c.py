@@ -47,6 +47,7 @@ class Foot(Base):
             p.js("document.documentElement.dataset.theme='dark'")
         p.js("window.clarkPage.refreshed()")
         p.until("!!document.querySelector('.toast.refresh')", "the toast is drawn")
+        p.until("document.querySelector('.toast.refresh').getAnimations().length === 0", "the entrance animation (m-up, 8 px) has settled before anything is measured")
         return p
 
     GEOM = ("(function(){var t=document.querySelector('.toast.refresh'), r=t.getBoundingClientRect();"
