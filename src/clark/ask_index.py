@@ -21,7 +21,7 @@ LABELS. Each passage is labelled "<folder>/<name> (part n), modified YYYY-MM-DD"
 equal matches rank the newer file first.
 
 `status` gives counts that add up to the files of the folders: indexed, type, online_only, too_long, safety, not_yet (and `stopped`).
-Not in this slice: OCR, the page budget, online-only reads, lifting `reach`'s 20,000-file listing cap,
+Not in this slice: OCR, the page budget, online-only reads,
 running in the background, the Settings text.
 """
 import json
@@ -331,10 +331,10 @@ def _refresh_open(db, data_dir, code, usable, bad, per, listed, home, stop, prog
     seen, now_state = set(), {}
     type_labels = set()                          # `left` is kept as it was until the run ends, so a stopped run leaves the whole list, not part of it
     type_n, online, safety = 0, 0, len(bad)
-    stopped_listing = False
+    stopped_listing, not_listed = False, 0
     for folder in usable:
         reasons = {}
-        listing = reach.readable_files([folder], data_dir, reasons, home, {folder: cuts[folder]} if cuts and folder in cuts else None)
+        listing = reach.readable_files([folder], data_dir, reasons, home, {folder: cuts[folder]} if cuts and folder in cuts else None, lift_caps=True)
         stopped_listing = stopped_listing or bool(listing.stopped)
         roots = reach.roots([folder], home)
         c = dict.fromkeys(NAMES, 0)
@@ -343,6 +343,9 @@ def _refresh_open(db, data_dir, code, usable, bad, per, listed, home, stop, prog
         c["safety"] = listing.skipped - c["online_only"]
         online += c["online_only"]
         safety += c["safety"]
+        if getattr(listing, "not_listed", 0) > 0:                  # Row 1366 AP25: only above 0, so the counts of a whole folder keep their shape
+            c["not_listed"] = listing.not_listed
+            not_listed += listing.not_listed
         per[str(folder)] = c
         done = c["online_only"] + c["safety"]
         total = done + len(listing.files)
@@ -398,6 +401,8 @@ def _refresh_open(db, data_dir, code, usable, bad, per, listed, home, stop, prog
     counts = dict.fromkeys(NAMES, 0)
     counts.update(indexed=states.count("indexed"), type=type_n + states.count("type"), too_long=states.count("too_long"), picture=states.count("picture"), pictures_read=read_pictures, online_only=online, safety=safety + states.count("safety"))
     counts["stopped"] = stopped_listing
+    if not_listed:
+        counts["not_listed"] = not_listed
     _set(db, "counts", counts)
     _set(db, "folders", per)
     _set(db, "screen", str(SCREEN_VERSION))
@@ -638,6 +643,17 @@ def _left_by_folder(data_dir, code, folders, limit=MAX_LEFT_OUT_SHOWN):
     return out
 
 
+def _with_not_listed(left, saved):
+    """Row 1366 AP25 (rulings 00:41 and 00:44): "N not listed" is a line at the head of the files-left-out list of a folder whose walk made N cuts (too deep, too many entries, too slow); not there when N is 0."""
+    out = dict(left)
+    for f, c in saved.items():
+        n = c.get("not_listed", 0) if isinstance(c, dict) else 0
+        if n > 0:
+            got = out.get(f) or {"files": [], "more": 0}
+            out[f] = {"files": [[f"{n} not listed", ""]] + list(got["files"]), "more": got["more"]}
+    return out
+
+
 def _with_online(left, saved):
     """The files-left-out list of a folder that has online-only files starts with the line "Online-only files not searched" (row 1537 AP4; no name: they are never opened)."""
     out = dict(left)
@@ -665,7 +681,7 @@ def folder_status(data_dir, code, folders, live=None, busy=False, failed=False, 
             saved = {}
         finally:
             db.close()
-    left = _with_online(_left_by_folder(data_dir, code, folders) if saved else {}, saved)
+    left = _with_online(_with_not_listed(_left_by_folder(data_dir, code, folders) if saved else {}, saved), saved)
     out = {}
     for f in folders or ():
         f = str(f)
@@ -724,7 +740,7 @@ def stale(data_dir, code, folders, home=None, leave_out=None):
     seen = set()
     try:
         for folder in usable:
-            listing = reach.readable_files([folder], data_dir, None, home, {folder: cuts[folder]} if folder in cuts else None)
+            listing = reach.readable_files([folder], data_dir, None, home, {folder: cuts[folder]} if folder in cuts else None, lift_caps=True)
             roots = reach.roots([folder], home)
             for path in listing.files:
                 if not str(path).lower().endswith(TRACKED_TYPES):
@@ -762,7 +778,7 @@ def changed_by_folder(data_dir, code, folders, home=None, leave_out=None):
     out, seen = {}, set()
     try:
         for folder in usable:
-            listing = reach.readable_files([folder], data_dir, None, home, {folder: cuts[folder]} if folder in cuts else None)
+            listing = reach.readable_files([folder], data_dir, None, home, {folder: cuts[folder]} if folder in cuts else None, lift_caps=True)
             roots = reach.roots([folder], home)
             for path in listing.files:
                 if not str(path).lower().endswith(TRACKED_TYPES):
