@@ -146,16 +146,16 @@ class Limits(Base):
             self.put(n, self._zip3() if n.endswith(".xlsx") else pdf(["zqa", "zqb", "zqc", "zqd"]), binary=True)
         with mock.patch.object(ix.mod(), "INDEX_PDF_PAGES", 3), mock.patch.object(ix.mod(), "MAX_EXCEL_MEMBERS", 2):
             self.build()
-        return ix.mod().line_for(ix.status(self.data, "P1", None))
+        return ix.mod().done_line(ix.status(self.data, "P1", None)), sorted(self.left().values())
 
     def test_the_status_line_names_no_file_type_for_a_pdf_only(self):
-        self.assertEqual(self._line("a.pdf"), "Indexed 0 of 1 file. 1 file is too long.")
+        self.assertEqual(self._line("a.pdf"), ("No files to index", [ix.mod().REASON_TOO_LONG_PDF]))
 
     def test_the_status_line_names_no_file_type_for_a_workbook_only(self):
-        self.assertEqual(self._line("a.xlsx", "b.xlsx"), "Indexed 0 of 2 files. 2 files are too long.")
+        self.assertEqual(self._line("a.xlsx", "b.xlsx"), ("No files to index", ["is too long", "is too long"]))
 
     def test_the_status_line_is_true_for_a_pdf_and_a_workbook_together(self):
-        self.assertEqual(self._line("a.pdf", "b.xlsx"), "Indexed 0 of 2 files. 2 files are too long.")
+        self.assertEqual(self._line("a.pdf", "b.xlsx"), ("No files to index", sorted([ix.mod().REASON_TOO_LONG_PDF, ix.mod().REASON_TOO_LONG])))
 
     def test_the_pdf_time_limit_is_120_seconds_and_is_the_one_handed_to_the_reader(self):
         # Known limit (Row 1368): Stop is checked between files, so one PDF in progress runs to its end or to this limit (120 s).

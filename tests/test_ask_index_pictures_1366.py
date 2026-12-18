@@ -40,7 +40,9 @@ class Pictures(Base):
         self.build()
         c = self.counts()
         self.assertEqual((c["indexed"], c["picture"], c["type"], c["pictures_read"]), (1, 3, 0, 0))
-        self.assertEqual(ask_index.line_for(c), "Indexed 1 of 4 files. 3 are pictures and this computer cannot read them.")
+        self.assertEqual(ask_index.done_line(c), "100% indexed. 3 files could not be read")
+        self.assertEqual(ask_index.left_out_line("picture", 3), "3 are pictures and this computer cannot read them.")
+        self.assertEqual(sorted(dict(ask_index.files_left_out(self.data, "P1")["files"]).values()), [ask_index.REASON_PICTURE] * 3)
         self.assertFalse(self.found("zqpicone"))
 
     def test_off_a_mac_a_registered_reader_is_not_offered(self):
@@ -56,7 +58,9 @@ class Pictures(Base):
             self.build()
         c = self.counts()
         self.assertEqual((c["indexed"], c["picture"]), (0, 1))
-        self.assertEqual(ask_index.line_for(c), "Indexed 0 of 1 file. 1 is a picture and this computer cannot read pictures.")
+        self.assertEqual(ask_index.done_line(c), "No files to index")
+        self.assertEqual(ask_index.left_out_line("picture", 1), "1 is a picture and this computer cannot read pictures.")
+        self.assertEqual(list(dict(ask_index.files_left_out(self.data, "P1")["files"]).values()), [ask_index.REASON_PICTURE])
 
     def test_on_a_mac_pictures_are_read_found_and_counted(self):
         self.reader()
@@ -67,13 +71,14 @@ class Pictures(Base):
         self.assertIn("a.png", self.found("zqpicone")[0][0])
         c = self.counts()
         self.assertEqual((c["indexed"], c["picture"], c["pictures_read"]), (2, 0, 2))
-        self.assertEqual(ask_index.line_for(c), "Indexed 2 of 2 files. 2 pictures read on this Mac.")
+        self.assertEqual(ask_index.done_line(c), "100% indexed")
 
     def test_one_picture_read_says_picture(self):
         self.reader()
         self.put("a.png", b"IMG|zqpicone", binary=True)
         self.build()
-        self.assertEqual(ask_index.line_for(self.counts()), "Indexed 1 of 1 file. 1 picture read on this Mac.")
+        self.assertEqual(ask_index.done_line(self.counts()), "100% indexed")
+        self.assertEqual(self.counts()["pictures_read"], 1)
 
     def test_a_picture_text_that_looks_like_a_key_is_screened(self):
         self.reader()
