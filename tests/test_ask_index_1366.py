@@ -875,3 +875,21 @@ class UsedLine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReachCapsLiftedForTheIndex(Base):
+    """AP25 (Product Manager 00:41): the reach caps (20,000 files, 2 GB) are lifted for the index; a question's own listing keeps them."""
+
+    def test_index_reach_not_capped_at_20000_files_2gb(self):
+        for i in range(6):
+            self.put(f"f{i}.txt", f"zqcap{i}word " + "x" * 5)
+        with mock.patch.object(reach, "MAX_FILES", 3), mock.patch.object(reach, "MAX_TOTAL_BYTES", 40):     # stand-ins for 20,000 files and 2 GB
+            self.build()
+            s = ix.status(self.data, "P1", [self.box])
+            self.assertEqual((s["indexed"], bool(s.get("stopped")), s.get("not_listed", 0)), (6, False, 0), s)
+            for i in range(6):
+                self.assertTrue(self.found(f"zqcap{i}word"), i)
+            self.assertFalse(ix.mod().stale(self.data, "P1", [self.box]), "the staleness check lists the way the build does")
+            self.assertEqual(sum(ix.mod().changed_by_folder(self.data, "P1", [self.box]).values()), 0)
+            question = reach.readable_files([str(self.box)], str(self.data), None, None)
+            self.assertEqual((len(question.files), question.stopped), (2, True), "a question's own listing still stops at the caps")
