@@ -409,7 +409,7 @@ class Splash(Base):
                 js("document.querySelector('[data-ask-tab=all]').click()")
                 self.assertTrue(wait(lambda: js("document.querySelectorAll('[data-ready-card][data-where=settings]').length === 1"), 30), "1 card in Settings")
                 self.assertEqual(js("document.querySelector('[data-ready-card] h3').innerText"), "ask clark cannot use Claude yet")
-                self.assertEqual(js("document.querySelectorAll('[data-ready-card] button').length"), 1, "1 action")
+                self.assertEqual(js("[...document.querySelectorAll('[data-ready-card] button')].map(b => b.textContent)"), ["Check again", "Copy the report"], "the action and Copy the report (row 2397: the mock-up banner has both; was 1 button)")
                 self.assertFalse(js("!!document.querySelector('[data-ready-splash]')"), "no splash after a check that ended")
                 self.assertEqual(js("document.documentElement.scrollWidth <= window.innerWidth"), True)
                 cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "/", "code": "Slash", "windowsVirtualKeyCode": 191, "text": "/"}, sid)

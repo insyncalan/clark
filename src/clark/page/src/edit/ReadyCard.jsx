@@ -1,6 +1,8 @@
 // Row 1626 (AP15, AP8 to AP10): the one card a failed readiness check leaves, at the top of ask clark and at the top of Settings, ask clark. The reason and the one action
 // are the server's words (fix_offered.py); a change from the last good check is named in words. A pass leaves nothing, except in Settings: a broken shortcut that needs no
 // action is said once there, with an optional removal that asks first, and several Claudes found make a picker. Classic only. Check again is the check of Settings (one real small request).
+// Row 2397 (views 4 to 6 of the accepted mock-up): the card is the mock-up's tinted banner (red for a failure, amber for the shortcut that needs no action) with a primary Check again
+// and Copy the report (the same words, handler and report as the Claude tile of Settings); the 30 second failure carries the mock-up's title and body.
 import { useState } from "preact/hooks";
 import { classicTheme } from "../components/Contents.jsx";
 import { ready, loadReady } from "./readyStore.js";
@@ -8,13 +10,31 @@ import { aiVerifySend, aiPlaceSend } from "./publishApi.js";
 
 const copy = (text) => { try { navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* no clipboard here: nothing is copied */ } };
 
+export const COPY_REPORT_LABEL = "Copy the report";      // row 1626, the words of the ticket (the same label as the Claude tile of Settings)
+export const NO_ACTION_LINE = "No action needed.";     // row 2397, view 4
+export const SLOW_BODY = "clark carried on without it. Your report and work items are not affected.";      // row 2397, view 6 (the mock-up's words)
+
+const SLOW_TITLE = (card) => `${labelOf(card)} did not answer in 30 seconds`;
+const labelOf = (card) => { const m = /^ask clark cannot use (.+) yet$/.exec(card.title || ""); return m ? m[1] : "Claude"; };
+
 function Action({ card, fix }) {
   const [said, setSaid] = useState("");
   const action = fix && fix.action;
-  if (!action) return null;
-  if (action.kind === "copy") return <button type="button" class="btn sm" data-ready-copy onClick={() => { copy(action.text); setSaid("Copied."); }}>{said || action.label}</button>;
-  return <button type="button" class="btn sm" data-ready-again onClick={async () => { await aiVerifySend(card.provider); loadReady(); }}>{action.label}</button>;
+  if (!action || action.kind !== "copy") return null;
+  return <button type="button" class="btn sm" data-ready-copy onClick={() => { copy(action.text); setSaid("Copied."); }}>{said || action.label}</button>;
 }
+
+function Again({ card }) {
+  return <button type="button" class="btn sm pri" data-ready-again onClick={async () => { await aiVerifySend(card.provider); loadReady(); }}>{card.action}</button>;
+}
+
+function Report({ card }) {
+  const [said, setSaid] = useState("");
+  if (typeof card.report !== "string" || !card.report) return null;
+  return <button type="button" class="btn sm" data-ready-report onClick={() => { copy(card.report); setSaid("Copied."); }}>{said || COPY_REPORT_LABEL}</button>;
+}
+
+const NOTE_TITLE = "Claude is working, one thing to know";
 
 function Note({ note }) {
   const [asking, setAsking] = useState("");
@@ -24,8 +44,9 @@ function Note({ note }) {
   const ask = async () => { const r = await aiPlaceSend({ action: "remove", place: opt.place, confirm: false }); setAsking(r.body && r.body.message ? r.body.message : "Remove the broken shortcut?"); };
   const remove = async () => { await aiPlaceSend({ action: "remove", place: opt.place, confirm: true }); setDone(true); loadReady(); };
   return (
-    <section class="ready-card ready-note-card" data-ready-note aria-label="Shortcut">
-      <p>{note.reason}</p>
+    <section class="ready-card ready-note-card ready-warn" data-ready-note aria-label="Shortcut">
+      <h3>{NOTE_TITLE}</h3>
+      <p>{note.reason} {NO_ACTION_LINE}</p>
       {opt && !asking ? <p class="ready-actions"><button type="button" class="btn sm" data-ready-remove onClick={ask}>{opt.label}</button></p> : null}
       {asking ? <p class="ready-actions" data-ready-sure>{asking} <button type="button" class="btn sm" data-ready-remove-yes onClick={remove}>Remove</button> <button type="button" class="btn sm" onClick={() => setAsking("")}>Keep it</button></p> : null}
     </section>
@@ -49,14 +70,15 @@ export function ReadyCard({ where }) {
   if (!classicTheme() || !v) return null;
   const settingsPage = where === "settings";
   const fix = card && card.fix && card.fix.case !== "none" ? card.fix : null;
+  const slow = !!(fix && fix.case === "request_failed" && fix.class === "slow");      // the 30 second limit (view 6)
   return (
     <>
       {card ? (
-        <section class="ready-card" data-ready-card data-where={where} aria-label={card.title}>
-          <h3>{card.title}</h3>
-          <p>{fix ? fix.reason : card.reason}</p>
+        <section class="ready-card ready-bad" data-ready-card data-where={where} aria-label={slow ? SLOW_TITLE(card) : card.title}>
+          <h3>{slow ? SLOW_TITLE(card) : card.title}</h3>
+          <p>{slow ? SLOW_BODY : fix ? fix.reason : card.reason}</p>
           {card.change ? <p class="ready-change" data-ready-change>{card.change}</p> : null}
-          <p class="ready-actions"><Action card={card} fix={fix || { action: { kind: "check_again", label: card.action } }} /></p>
+          <p class="ready-actions"><Action card={card} fix={fix} /><Again card={card} /><Report card={card} /></p>
         </section>
       ) : null}
       {settingsPage && !card ? <Note note={v.note} /> : null}
