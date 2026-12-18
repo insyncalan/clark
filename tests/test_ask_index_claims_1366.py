@@ -388,7 +388,8 @@ class HelpWordsAreTheAppsWords(unittest.TestCase):
             self.assertIn("\u201c" + app + "\u201d", t, app)
         # the list holds exactly these reasons: a file that is online only is counted as not read but is not listed
         self.assertEqual(reasons, set(re.findall(r"REASON_\w+ = \"([^\"]*)\"", (SRC / "clark" / "ask_index.py").read_text(encoding="utf-8"))))
-        self.assertIn(ask_index.ONLINE_LINE, ask_index.line_for({"indexed": 1, "online_only": 1}))
+        self.assertEqual(ask_index.done_line({"indexed": 1, "online_only": 1}), "100% indexed. 1 file could not be read")
+        self.assertEqual(ask_index._with_online({}, {"f": {"online_only": 1}})["f"]["files"], [[ask_index.ONLINE_LINE, ""]])
         self.assertIn("A file that is online only is not opened; the line and the list say \u201c" + ask_index.ONLINE_LINE + "\u201d.", t)
         self.assertEqual(ask_index.MAX_LEFT_OUT_SHOWN, 200)
         self.assertIn("up to 200 names", t)

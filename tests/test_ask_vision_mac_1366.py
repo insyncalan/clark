@@ -298,7 +298,7 @@ class InTheIndex(Base):
         self.assertEqual(len(self.found("zqvisionword")), 1)
         c = self.counts()
         self.assertEqual((c["indexed"], c["picture"], c["pictures_read"]), (1, 0, 1))
-        self.assertEqual(ask_index.line_for(c), "Indexed 1 of 1 file. 1 picture read on this Mac.")
+        self.assertEqual(ask_index.done_line(c), "100% indexed")
 
     def test_a_picture_the_reader_fails_on_is_left_out(self):
         for stub in (Stub(code=1), Stub(out=""), Stub(error=subprocess.TimeoutExpired("osascript", 30))):
