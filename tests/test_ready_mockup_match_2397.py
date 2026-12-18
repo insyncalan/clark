@@ -74,13 +74,15 @@ class Mockup(unittest.TestCase):
     # ----- AP1 -----
     def test_failure_is_a_full_width_banner_with_a_primary_check_again(self):
         for js, name, width in self.banners(view(failure("shortcut_broken", BROKEN)), "#settings&p=ABC&s=claude"):
-            r = js("""(() => { const e = document.querySelector('[data-ready-card]'), b = e.getBoundingClientRect(), st = getComputedStyle(e), par = e.parentElement, ps = getComputedStyle(e.parentElement);
+            r = js("""(() => { const e = document.querySelector('[data-ready-card]'), b = e.getBoundingClientRect(), st = getComputedStyle(e), top = document.querySelector('header.top').getBoundingClientRect();
               const probe = document.createElement('i'); probe.style.background = 'var(--tone-red-tint)'; document.body.appendChild(probe); const tint = getComputedStyle(probe).backgroundColor; probe.remove();
               const again = e.querySelector('[data-ready-again]'), hollow = document.createElement('button'); hollow.className = 'btn sm'; e.appendChild(hollow);
-              const out = { w: b.width, parentInner: par.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight), margins: [st.marginLeft, st.marginRight], bg: st.backgroundColor, tint: tint,
+              const out = { w: b.width, page: document.documentElement.clientWidth, left: b.left, under: Math.abs(b.top - top.bottom), where: e.dataset.where, inMain: !!e.closest('main'), bg: st.backgroundColor, tint: tint,
                            againBg: getComputedStyle(again).backgroundColor, plainBg: getComputedStyle(hollow).backgroundColor, again: again.className }; hollow.remove(); return out; })()""")
             self.assertEqual(r["bg"], r["tint"], "the red tint of the mock-up")
-            self.assertLessEqual(abs(r["w"] - (r["parentInner"] - 40)), 1.5, f"the banner fills its mount (margins 20px): {r}")
+            self.assertEqual((r["w"], r["left"]), (r["page"], 0), f"the banner is as wide as the page: {r}")
+            self.assertLessEqual(r["under"], 1, f"directly under the top bar: {r}")
+            self.assertEqual((r["where"], r["inMain"]), ("page", False), "mounted beside the top bar, not inside a view")
             self.assertIn("pri", r["again"].split(), "Check again is the primary button")
             self.assertNotEqual(r["againBg"], r["plainBg"], "the primary button is filled, the plain one is not")
 

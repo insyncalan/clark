@@ -1,4 +1,4 @@
-// Row 1626 (AP15, AP8 to AP10): the one card a failed readiness check leaves, at the top of ask clark and at the top of Settings, ask clark. The reason and the one action
+// Row 1626 (AP15, AP8 to AP10): the one card a failed readiness check leaves (row 2397: one banner under the top bar, ReadyBanner below). The reason and the one action
 // are the server's words (fix_offered.py); a change from the last good check is named in words. A pass leaves nothing, except in Settings: a broken shortcut that needs no
 // action is said once there, with an optional removal that asks first, and several Claudes found make a picker. Classic only. Check again is the check of Settings (one real small request).
 // Row 2397 (views 4 to 6 of the accepted mock-up): the card is the mock-up's tinted banner (red for a failure, amber for the shortcut that needs no action) with a primary Check again
@@ -65,24 +65,25 @@ function Picker({ places, chosen }) {
   );
 }
 
-export function ReadyCard({ where }) {
+// Row 2397 (AP1): the failure card and the shortcut note are one banner the width of the page, directly under the top bar (App.jsx mounts it beside the strip), not a card inside ask clark
+// or Settings. The note (a pass with a word to say) shows while Settings is open, as before; the picker of several Claudes stays in Settings, ask clark (ReadyCard).
+export function ReadyBanner({ settings }) {
   const v = ready.value, card = v && v.card;
   if (!classicTheme() || !v) return null;
-  const settingsPage = where === "settings";
   const fix = card && card.fix && card.fix.case !== "none" ? card.fix : null;
   const slow = !!(fix && fix.case === "request_failed" && fix.class === "slow");      // the 30 second limit (view 6)
-  return (
-    <>
-      {card ? (
-        <section class="ready-card ready-bad" data-ready-card data-where={where} aria-label={slow ? SLOW_TITLE(card) : card.title}>
-          <h3>{slow ? SLOW_TITLE(card) : card.title}</h3>
-          <p>{slow ? SLOW_BODY : fix ? fix.reason : card.reason}</p>
-          {card.change ? <p class="ready-change" data-ready-change>{card.change}</p> : null}
-          <p class="ready-actions"><Action card={card} fix={fix} /><Again card={card} /><Report card={card} /></p>
-        </section>
-      ) : null}
-      {settingsPage && !card ? <Note note={v.note} /> : null}
-      {settingsPage ? <Picker places={v.places} chosen={v.chosen} /> : null}
-    </>
-  );
+  return card ? (
+    <section class="ready-card ready-bad" data-ready-card data-where="page" aria-label={slow ? SLOW_TITLE(card) : card.title}>
+      <h3>{slow ? SLOW_TITLE(card) : card.title}</h3>
+      <p>{slow ? SLOW_BODY : fix ? fix.reason : card.reason}</p>
+      {card.change ? <p class="ready-change" data-ready-change>{card.change}</p> : null}
+      <p class="ready-actions"><Action card={card} fix={fix} /><Again card={card} /><Report card={card} /></p>
+    </section>
+  ) : settings ? <Note note={v.note} /> : null;
+}
+
+export function ReadyCard({ where }) {
+  const v = ready.value;
+  if (!classicTheme() || !v) return null;
+  return where === "settings" ? <Picker places={v.places} chosen={v.chosen} /> : null;
 }

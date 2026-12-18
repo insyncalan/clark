@@ -231,7 +231,7 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .ready-skipped { margin: 12px 0 0; font-size: 13px; color: var(--ready-muted); }
 @media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) .ready-spin { animation: ready-spin 1s linear infinite; } }
 @keyframes ready-spin { to { transform: rotate(360deg); } }
-.ready-card { box-sizing: border-box; margin: 16px 20px 0; padding: 14px 16px; border: 1px solid var(--ready-edge); border-radius: 8px; background: var(--ready-panel); color: var(--ready-ink); }
+.ready-card { box-sizing: border-box; width: 100%; margin: 0; padding: 14px 20px; border: solid var(--ready-edge); border-width: 1px 0; border-radius: 0; background: var(--ready-panel); color: var(--ready-ink); }
 .ready-card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
 .ready-card p { margin: 0 0 8px; font-size: 14px; }
 .ready-card .ready-actions { margin: 8px 0 0; }

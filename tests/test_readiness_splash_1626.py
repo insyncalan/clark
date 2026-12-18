@@ -198,10 +198,11 @@ class Splash(Base):
         worker.join(10)
         main = (SRC / "clark" / "__main__.py").read_text(encoding="utf-8")
         self.assertRegex(main, r"threading\.Thread\(target=lambda: connect\.start_check\(\"start\", True\), daemon=True\)\.start\(\)")
-        # one card at the top of ask clark and in Settings, from one component
+        # one card, from one component (row 2397: the banner under the top bar, mounted once in App.jsx; ask clark no longer mounts a card, Settings keeps the picker)
         card_source = (EDIT / "ReadyCard.jsx").read_text(encoding="utf-8")
         self.assertEqual(card_source.count("data-ready-card"), 1)
-        self.assertIn("<ReadyCard", (EDIT / "AskPanel.jsx").read_text(encoding="utf-8"))
+        self.assertEqual((SRC / "clark" / "page" / "src" / "components" / "App.jsx").read_text(encoding="utf-8").count("<Banner "), 1)
+        self.assertNotIn("<ReadyCard", (EDIT / "AskPanel.jsx").read_text(encoding="utf-8"))
         self.assertIn("<ReadyCard", (EDIT / "AiSettings.jsx").read_text(encoding="utf-8"))
 
     def test_live_region_keyboard_skip_and_reduced_motion(self):
@@ -380,7 +381,7 @@ class Splash(Base):
                     js = lambda e: cdp.js(e, sid)      # noqa: E731
                     self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ask-tab=all]')"), 60))
                     js("document.querySelector('[data-ask-tab=all]').click()")
-                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ready-card][data-where=settings]')"), 30))
+                    self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ready-card][data-where=page]')"), 30))
                     dark = name != "light"
                     nums = {}
                     for sel, what in (("[data-ready-card] h3", "card title"), ("[data-ready-card] p", "card reason"), ("[data-ready-card] [data-ready-change]", "card change"),
@@ -407,14 +408,14 @@ class Splash(Base):
                 js = lambda e: cdp.js(e, sid)      # noqa: E731
                 self.assertTrue(wait(lambda: js("!!document.querySelector('[data-ask-tab=all]')"), 60))
                 js("document.querySelector('[data-ask-tab=all]').click()")
-                self.assertTrue(wait(lambda: js("document.querySelectorAll('[data-ready-card][data-where=settings]').length === 1"), 30), "1 card in Settings")
+                self.assertTrue(wait(lambda: js("document.querySelectorAll('[data-ready-card][data-where=page]').length === 1"), 30), "1 banner under the top bar, in Settings")
                 self.assertEqual(js("document.querySelector('[data-ready-card] h3').innerText"), "ask clark cannot use Claude yet")
                 self.assertEqual(js("[...document.querySelectorAll('[data-ready-card] button')].map(b => b.textContent)"), ["Check again", "Copy the report"], "the action and Copy the report (row 2397: the mock-up banner has both; was 1 button)")
                 self.assertFalse(js("!!document.querySelector('[data-ready-splash]')"), "no splash after a check that ended")
                 self.assertEqual(js("document.documentElement.scrollWidth <= window.innerWidth"), True)
                 cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "/", "code": "Slash", "windowsVirtualKeyCode": 191, "text": "/"}, sid)
                 cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "/", "code": "Slash", "windowsVirtualKeyCode": 191}, sid)
-                self.assertTrue(wait(lambda: js("!!document.querySelector('#ask-panel [data-ready-card][data-where=ask]')"), 30), "1 card at the top of ask clark")
+                self.assertTrue(wait(lambda: js("document.querySelectorAll('[data-ready-card][data-where=page]').length === 1 && !document.querySelector('#ask-panel [data-ready-card]')"), 30), "the one banner stays under the top bar with ask clark open, none inside the panel")
         claude.signed_in, claude.failed = True, None
         s.httpd.ai_connect.start_check("start", True)
         with chrome() as cdp:
