@@ -73,6 +73,7 @@ export function App({ tools: given }) {
   const Layer = tools && tools.HelpLayer;                // Help (#82) sits over the open page; a published file has none
   const Pal = tools && tools.Palette;                    // the command palette (#198); a published file has none
   const Strip = tools && tools.ReadyStrip;               // row 2289: the loading strip under the top bar on a later start (Edit, Classic only)
+  const Banner = tools && tools.ReadyBanner;            // row 2397: the failed check's banner (and Settings' shortcut note) under the top bar, page wide (Edit, Classic only)
   const Splash = tools && tools.ReadySplash;           // row 1626: the readiness splash over the whole window while ask clark is checked (Edit, Classic only); a published file has none
   const Ask = tools && tools.AskPanel;                   // the ask panel (#47a) sits over the open page; a published file has none
   const HPeek = tools && tools.HelpPeek;                 // the Help peek (#645) sits at the right edge over the open page; a published file has none
@@ -91,6 +92,7 @@ export function App({ tools: given }) {
       {Splash ? <Splash /> : null}
       <TopBar tools={tools} />
       {Strip ? <Strip /> : null}
+      {Banner ? <Banner settings={view.value === "settings"} /> : null}
       {CritBanner ? <CritBanner /> : null}
       {DemoBanner ? <DemoBanner /> : null}
       <main id="main" tabIndex={-1} aria-busy={status.value === "loading" && !isFile() ? "true" : undefined}>{stacked ? <PrintStack tools={tools} /> : Layer ? <Layer>{body}</Layer> : body}</main>
