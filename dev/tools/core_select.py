@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CAP = 10103
+CAP = 10104
 PER_AREA = 3
 EVERYDAY_CAP = 2499     # the owner, 06-12: the everyday set is under 2,500 ids
 TIERS = ("pin", "fix", "break", "edge", "basic")
