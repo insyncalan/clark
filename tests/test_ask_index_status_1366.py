@@ -33,22 +33,64 @@ class DoneLine(unittest.TestCase):
 class Words(unittest.TestCase):
     def test_the_approved_plural_lines(self):
         c = {"indexed": 180, "type": 242, "online_only": 8, "too_long": 2, "safety": 4}
-        self.assertEqual(ask_index.line_for(c), "Indexed 180 of 436 files. 242 are of a type clark can't read yet. Online-only files not searched "
-                                                "2 files are too long. 4 look like a password or a key and were left out.")
+        self.assertEqual(ask_index.done_line(c), "100% indexed. 256 files could not be read")        # 242 + 8 + 2 + 4 of the 436 files
+        self.assertEqual(ask_index.left_out_line("safety", 4), "4 look like a password or a key and were left out.")
+        self.assertEqual(ask_index.left_out_line("online", 8), "Online-only files not searched")
         self.assertEqual(ask_index.line_for(None, (180, 422)), "Indexing… 42%")
 
     def test_the_approved_singular_lines(self):
         c = {"indexed": 1, "type": 1, "online_only": 1, "too_long": 1, "safety": 1}
-        self.assertEqual(ask_index.line_for(c), "Indexed 1 of 5 files. 1 is of a type clark can't read yet. Online-only files not searched "
-                                                "1 file is too long. 1 looks like a password or a key and was left out.")
+        self.assertEqual(ask_index.done_line(c), "100% indexed. 4 files could not be read")
+        self.assertEqual(ask_index.done_line({"indexed": 1, "type": 1}), "100% indexed. 1 file could not be read")
+        self.assertEqual(ask_index.left_out_line("safety", 1), "1 looks like a password or a key and was left out.")
+        self.assertEqual(ask_index.left_out_line("picture", 1), "1 is a picture and this computer cannot read pictures.")
         self.assertEqual(ask_index.line_for(None, (1, 422)), "Indexing… 0%")
         self.assertEqual(ask_index.line_for(None, (422, 422)), "Indexing… 99%")
         self.assertEqual(ask_index.line_for(None, (0, 0)), "Indexing… 0%")
         self.assertEqual(ask_index.line_for(None, (1, 1)), "Indexing… 99%")   # one file, all read: still 99 (the 100 is the finished line)
 
     def test_only_the_reasons_above_zero_appear(self):
-        self.assertEqual(ask_index.line_for({"indexed": 3, "type": 0, "safety": 2}), "Indexed 3 of 5 files. 2 look like a password or a key and were left out.")
-        self.assertEqual(ask_index.line_for({"indexed": 3}), "Indexed 3 of 3 files.")
+        self.assertEqual(ask_index.done_line({"indexed": 3, "type": 0, "safety": 2}), "100% indexed. 2 files could not be read")
+        self.assertEqual(ask_index.left_out_line("safety", 2), "2 look like a password or a key and were left out.")
+        self.assertEqual(ask_index.done_line({"indexed": 3}), "100% indexed")
+        self.assertEqual(ask_index._with_online({}, {"f": {"online_only": 0}}), {})                      # a reason at 0 adds no line
+        self.assertEqual(ask_index._with_online({}, {"f": {"online_only": 2}})["f"]["files"], [[ask_index.ONLINE_LINE, ""]])
+
+    def test_the_indexed_n_of_m_files_sentence_is_gone_from_the_code(self):
+        """Row 2387 AP1: no "Indexed <n> of" sentence in src/clark (a format string "Indexed {x} of", "Indexed %d of" or "Indexed 3 of")."""
+        import re
+        root = Path(__file__).resolve().parent.parent / "src" / "clark"
+        pattern = re.compile(r"Indexed\s+(\{[^}]*\}|%[-+0-9.]*[dsi]|\d+)\s+of\b")
+        hits = [f"{p.name}:{i}" for p in sorted(root.rglob("*.py")) for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]
+        self.assertEqual(hits, [])
+
+    def test_no_pin_of_the_old_sentence_was_deleted(self):
+        """Row 2387 AP5: every test that pinned the old sentence still exists under its name (the names are the ones on row-2385-b, listed here).
+        Limit: this proves the names are present, not that each still asserts the same fact; the re-pin table in the PR body says what each asserts now."""
+        import ast
+        pinned = {
+            "test_ask_1368_survivors": ["Counts.test_m24_an_online_only_file_is_counted_and_the_files_add_up"],
+            "test_ask_index_limits_1368": ["Limits.test_the_status_line_names_no_file_type_for_a_pdf_only",
+                                           "Limits.test_the_status_line_names_no_file_type_for_a_workbook_only",
+                                           "Limits.test_the_status_line_is_true_for_a_pdf_and_a_workbook_together"],
+            "test_ask_index_pictures_1366": ["Pictures.test_where_no_reader_exists_every_picture_is_left_out_and_counted",
+                                             "Pictures.test_off_a_mac_the_folder_line_says_the_picture_cannot_be_read",
+                                             "Pictures.test_on_a_mac_pictures_are_read_found_and_counted",
+                                             "Pictures.test_one_picture_read_says_picture"],
+            "test_ask_index_status_1366": ["Words.test_the_approved_plural_lines", "Words.test_the_approved_singular_lines",
+                                           "Words.test_only_the_reasons_above_zero_appear"],
+            "test_ask_index_1366": ["OnlineOnly.test_online_only_not_opened_and_line_says_not_searched"],
+            "test_ask_index_claims_1366": ["HelpWordsAreTheAppsWords.test_the_status_paragraph_lists_the_reasons_the_app_gives"],
+            "test_ask_index_review_1366": ["Reasons.test_a_pdf_over_the_page_limit_is_counted_too_long_and_listed"],
+            "test_ask_vision_mac_1366": ["InTheIndex.test_a_picture_read_is_indexed_and_counted"],
+        }
+        here = Path(__file__).resolve().parent
+        missing = []
+        for mod, names in pinned.items():
+            tree = ast.parse((here / (mod + ".py")).read_text(encoding="utf-8"))
+            have = {f"{c.name}.{f.name}" for c in tree.body if isinstance(c, ast.ClassDef) for f in c.body if isinstance(f, ast.FunctionDef)}
+            missing += [f"{mod}.{n}" for n in names if n not in have]
+        self.assertEqual(missing, [])
 
 
 class Base(unittest.TestCase):

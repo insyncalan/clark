@@ -588,26 +588,10 @@ def _plural(n, one, many):
 
 
 def line_for(counts, reading=None):
-    """The status line of one folder. `reading` is (done, total) while it is being read; `counts` the counts of its last full read."""
+    """The status line of a folder being read: `reading` is (done, total). A finished folder's line is `done_line(counts)`; the reasons are in the "(why)" list."""
     if reading is not None:
         done, total = reading
         return f"Indexing\u2026 {min(99, done * 100 // total) if total > 0 else 0}%"
-    total = sum(counts.get(n, 0) for n in NAMES)
-    out = [f"Indexed {counts.get('indexed', 0)} of {total} {_plural(total, 'file', 'files')}."]
-    t, o, long_, s, pic = (counts.get(k, 0) for k in ("type", "online_only", "too_long", "safety", "picture"))
-    if counts.get("pictures_read"):
-        out.append(f"{counts['pictures_read']} {_plural(counts['pictures_read'], 'picture', 'pictures')} read on this Mac.")
-    if t:
-        out.append(f"{t} {_plural(t, 'is', 'are')} of a type clark can't read yet.")
-    if pic:
-        out.append(left_out_line("picture", pic))
-    if o:
-        out.append(left_out_line("online", o))
-    if long_:
-        out.append(f"{long_} {_plural(long_, 'file is', 'files are')} too long.")
-    if s:
-        out.append(f"{s} {_plural(s, 'looks', 'look')} like a password or a key and {_plural(s, 'was', 'were')} left out.")
-    return " ".join(out)
 
 
 def done_line(counts):
