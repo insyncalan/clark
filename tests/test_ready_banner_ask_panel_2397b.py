@@ -9,6 +9,7 @@ import unittest
 from _paths import SRC  # noqa: F401
 import test_ready_mockup_match_2397 as base
 import test_readiness_strip_1626b as strip_tests
+from test_server import wait
 
 OPEN = "document.dispatchEvent(new KeyboardEvent('keydown', {key: 'j', ctrlKey: true, bubbles: true})); true"
 GEOMETRY = """(() => { const card = document.querySelector('[data-ready-card]'), panel = document.querySelector('#ask-panel'), page = document.documentElement.clientWidth;
@@ -29,8 +30,8 @@ class AskPanel(unittest.TestCase):
         """Each (js, name, width) with the banner up and the ask clark panel open (its box is on the page)."""
         for js, name, width in self.banners(self.fixed(), "#settings&p=ABC&s=claude"):
             js(OPEN)
-            self.assertTrue(base.wait(lambda: js("!!document.querySelector('#ask-panel') && document.querySelector('#ask-panel').getBoundingClientRect().width > 100"), 30), "the panel is open")
-            base.wait(lambda: js("document.documentElement.style.getPropertyValue('--ask-w') !== '0px'"), 10)
+            self.assertTrue(wait(lambda: js("!!document.querySelector('#ask-panel') && document.querySelector('#ask-panel').getBoundingClientRect().width > 100"), 30), "the panel is open")
+            wait(lambda: js("document.documentElement.style.getPropertyValue('--ask-w') !== '0px'"), 10)
             yield js, name, width
 
     # ----- AP1 -----
