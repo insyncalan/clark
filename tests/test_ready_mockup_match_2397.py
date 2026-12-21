@@ -110,7 +110,7 @@ class Mockup(unittest.TestCase):
     def test_thirty_second_failure_draws_the_mock_up_words(self):
         for js, name, width in self.banners(view(failure("request_failed", SLOW)), "#settings&p=ABC&s=claude"):
             self.assertEqual(js("document.querySelector('[data-ready-card] h3').innerText"), "Claude did not answer in 30 seconds")
-            self.assertEqual(js("document.querySelector('[data-ready-card] p').innerText"), "clark carried on without it. Your report and work items are not affected.")
+            self.assertEqual(js("document.querySelector('[data-ready-card] p').innerText"), "Everything carried on without it. Your report and work items are not affected.")
             self.assertEqual(js("document.querySelectorAll('[data-ready-card]').length"), 1)
         other = dict(SLOW, class_="x")
         other["class"] = "offline"

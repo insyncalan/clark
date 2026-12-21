@@ -12,7 +12,7 @@ const copy = (text) => { try { navigator.clipboard.writeText(text).catch(() => {
 
 export const COPY_REPORT_LABEL = "Copy the report";      // row 1626, the words of the ticket (the same label as the Claude tile of Settings)
 export const NO_ACTION_LINE = "No action needed.";     // row 2397, view 4
-export const SLOW_BODY = "clark carried on without it. Your report and work items are not affected.";      // row 2397, view 6 (the mock-up's words)
+export const SLOW_BODY = "Everything carried on without it. Your report and work items are not affected.";      // row 2397, view 6 (the mock-up's words)
 
 const SLOW_TITLE = (card) => `${labelOf(card)} did not answer in 30 seconds`;
 const labelOf = (card) => { const m = /^ask clark cannot use (.+) yet$/.exec(card.title || ""); return m ? m[1] : "Claude"; };
