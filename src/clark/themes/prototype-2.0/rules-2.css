@@ -231,7 +231,7 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .ready-skipped { margin: 12px 0 0; font-size: 13px; color: var(--ready-muted); }
 @media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) .ready-spin { animation: ready-spin 1s linear infinite; } }
 @keyframes ready-spin { to { transform: rotate(360deg); } }
-.ready-card { box-sizing: border-box; width: 100%; margin: 0; padding: 14px 20px; border: solid var(--ready-edge); border-width: 1px 0; border-radius: 0; background: var(--ready-panel); color: var(--ready-ink); }
+.ready-card { box-sizing: border-box; width: 100%; margin: 0; padding: 14px calc(20px + var(--ask-w, 0px)) 14px 20px; border: solid var(--ready-edge); border-width: 1px 0; border-radius: 0; background: var(--ready-panel); color: var(--ready-ink); }
 .ready-card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
 .ready-card p { margin: 0 0 8px; font-size: 14px; }
 .ready-card .ready-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
@@ -242,9 +242,8 @@ html body > .gt-menu.leaving button { padding-left: var(--space-3); padding-righ
 .ready-card .btn.pri { border: 1px solid var(--white); padding: 5px 16px; background-color: var(--brand-navy); color: var(--white); font-weight: 800; }
 .ready-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--ready-ink); }
 .ready-picker .ready-picker-label { margin-right: 4px; font-size: 14px; }
-.ready-picker .btn { padding: 5px 12px; border-radius: 6px; font-size: 14px; border: 1px solid var(--ready-edge); background: var(--ready-panel); color: var(--ready-ink); }
 .ready-picker .btn[aria-checked="true"] { background: var(--ready-title); color: var(--ready-panel); font-weight: 600; }
-.ready-card .btn { padding: 5px 12px; border-radius: 6px; font-size: 14px; border: 1px solid var(--ready-edge); background: var(--ready-panel); color: var(--ready-ink); }
+.ready-card .btn, .ready-picker .btn { padding: 5px 12px; border-radius: 6px; font-size: 14px; border: 1px solid var(--ready-edge); background: var(--ready-panel); color: var(--ready-ink); }
 .set-cards .frame:not(#gantt-setting) .ready-card .btn:not(.pri):not(.ok), .set-cards .frame:not(#gantt-setting) .ready-card .btn:not(.pri):not(.ok):hover,
 .set-cards .frame:not(#gantt-setting) .ready-picker .btn:not(.pri):not(.ok), .set-cards .frame:not(#gantt-setting) .ready-picker .btn:not(.pri):not(.ok):hover { border-color: var(--ready-edge); }
 /* Row 1364: font colour. The six colours are design tokens (never a hex); the same classes colour the text in the editor, in the page and in the published file. */
