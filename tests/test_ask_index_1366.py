@@ -115,6 +115,19 @@ class Fixture(Base):
         self.assertTrue(self.found("zqfile300word"), "the file past MAX_FILES_READ (300) is found")
         self.assertTrue(self.found("zqfile000word"))
 
+    def test_question_from_the_index_ignores_the_raw_reader_file_byte_and_time_limits(self):      # DoD-1a (AP1): the 300 file, 60 MB and 20 s limits belong to the raw reader only
+        from clark import ask_passages
+        words = [f"zqlimit{i:02d}word" for i in range(6)]
+        for i, w in enumerate(words):
+            self.put(f"g{i}.txt", w + " " + "filler " * 40)
+        tight = dict(MAX_FILES_READ=1, MAX_BYTES_READ=50, READ_SECONDS=0.0)      # each limit made so small that the raw reader could take one file at most
+        with mock.patch.multiple(ask_passages, **tight):
+            raw = ask_passages.folder_data([str(self.box)], str(self.data), "zqlimit")
+            self.assertLess(len(raw.passages), len(words), "the three limits do bite the raw reader here, so the check below is not vacuous")
+            self.build()
+            for w in words:
+                self.assertTrue(self.found(w), w + ": a question from the index is not held to the raw reader's file, byte or time limit")
+
     def test_5_question_time_reads_no_file(self):
         self.put("a.txt", "zqquiet only here")
         self.build()
